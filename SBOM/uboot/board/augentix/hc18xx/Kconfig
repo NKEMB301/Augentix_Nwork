@@ -1,0 +1,192 @@
+if TARGET_HC18XX
+
+config SYS_CPU
+	default "arm926ejs"
+
+config SYS_VENDOR
+	default "augentix"
+
+config SYS_CONFIG_NAME
+	default "hc18xx"
+
+config SYS_BOARD
+	default "hc18xx"
+
+menu "Select HC18xx board type"
+
+choice
+	prompt "Select board type"
+
+config AGT001_2
+        bool "AGT001_2"
+
+config AGT002_1
+	bool "AGT002_1"
+
+config AGT002_2
+	bool "AGT002_2"
+
+config AGT007_1
+	bool "AGT007_1"
+
+config AGT007_2
+	bool "AGT007_2"
+
+config AGT903_3
+	bool "AGT903_3"
+
+config GT802_1
+	bool "GT802_1"
+
+config AGT804_1
+	bool "AGT804_1"
+
+config AGT804_2
+	bool "AGT804_2"
+
+config AGT804_6
+	bool "AGT804_6"
+
+config AGT804_7
+	bool "AGT804_7"
+
+config HC1782_EM1
+	bool "HC1782_EM1"
+
+config HC1702_TB003
+	bool "HC1702_TB003"
+
+config SPF003_1
+	bool "SPF003_1"
+
+config AGT801_2
+	bool "AGT801_2"
+
+config AGT804_0
+	bool "AGT804_0"
+
+config AGT804_12
+	bool "AGT804_12"
+
+config AGT804_13
+	bool "AGT804_13"
+
+config AGT804_14
+	bool "AGT804_14"
+
+config AGT804_15
+	bool "AGT804_15"
+
+config AGT800_7
+	bool "AGT800_7"
+
+config AGT100_1
+	bool "AGT100_1"
+
+endchoice
+
+config LED_SUPPORT
+	bool "LED_SUPPORT"
+
+choice
+
+	prompt "Select led control type"
+	default GPIO_CONTROL
+	depends on LED_SUPPORT
+
+config GPIO_CONTROL
+	bool "GPIO_CONTROL"
+
+config PWM_CONTROL
+	bool "PWM_CONTROL"
+
+endchoice
+
+config LED_GPIO1
+	int "Select LED start pin1"
+	range -1 73
+	depends on GPIO_CONTROL
+
+choice
+
+	prompt "Select level type for pin1"
+	default High_level
+	depends on GPIO_CONTROL
+
+config HIGH_LEVEL_GPIO1
+	bool "High_level"
+
+config LOW_LEVEL_GPIO1
+	bool "Low_level"
+
+endchoice
+
+config LED_GPIO2
+	int "Select LED start pin2"
+	range -1 73
+	depends on GPIO_CONTROL
+
+choice
+
+	prompt "Select level type for pin2"
+	default High_level
+	depends on GPIO_CONTROL
+
+config HIGH_LEVEL_GPIO2
+	bool "High_level"
+
+config LOW_LEVEL_GPIO2
+	bool "Low_level"
+
+endchoice
+
+config PWM_PERIOD
+	int "PWM PERIOD"
+	depends on PWM_CONTROL
+
+config PWM_DUTY_CYCLE
+	int "PWM DUTY_CYCLE"
+	depends on PWM_CONTROL
+
+config PWM_PIN1
+	int "Select LED start pin1"
+	range -1 73
+	depends on PWM_CONTROL
+
+config PIN1_IOMUX
+	int "Select pin1 IOMUX"
+	range -1 3
+	depends on PWM_CONTROL
+
+config PIN1_PWMID
+	int "Select pin1 PWM ID"
+	range -1 5
+	depends on PWM_CONTROL
+
+config PWM_PIN2
+	int "Select LED start pin2"
+	range -1 73
+	depends on PWM_CONTROL
+
+config PIN2_IOMUX
+	int "Select pin2 IOMUX"
+	range -1 3
+	depends on PWM_CONTROL
+
+config PIN2_PWMID
+	int "Select pin2 PWM ID"
+	range -1 5
+	depends on PWM_CONTROL
+
+endmenu
+
+config HC18XX_LED
+	bool "HC18xx LED support"
+
+config HC18XX_PWM_LED
+	bool "HC18xx PWM LED support"
+
+config AUGENTIX_SYSUPD_SOLO
+	bool "Augentix sysupd solo support"
+
+endif
