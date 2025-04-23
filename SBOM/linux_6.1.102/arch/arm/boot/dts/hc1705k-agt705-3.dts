@@ -10,7 +10,7 @@
 		};
 
 		i2c1: i2c@80080000 {
-			// status = "okay";
+			status = "disable";
 		};
 
 		uart0: uart@80820000 {
