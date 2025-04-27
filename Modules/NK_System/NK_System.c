@@ -997,12 +997,13 @@ NK_Void *WATCHER_Maintenance(void * lparam)
 			utc = time(NULL);
 			localtime_r((time_t *)(&utc), &setTm);
 			nHourTimeSec = (setTm.tm_hour * 3600 + setTm.tm_min * 60 + setTm.tm_sec);
-			//
+
 			if(EN_SYS_STATUS_DEVICEADD_OK == NK_CONFIG_GetStatus(SYS_STATUS_TYPE_DEVICEADD_STATUS)
 			&& NK_METADATA_GetBoolean("$.System.AutoUpgrade.Enabled", NK_FALSE)
 			&& !bNeedUpgradeCheck)
 			{
-				NK_Int nAutoUpgradeType = NK_METADATA_GetNumber("$.System.AutoUpgrade.AutoUpgradeType", 0);
+				
+				NK_Int nAutoUpgradeType = NK_METADATA_GetNumber("$.System.AutoUpgrade.AutoUpgradeType", 0);		
 				if(EN_AUTOGRADE_TYPE_MAINTENANCE_TIMEPERIOD == nAutoUpgradeType)
 				{
 					bNeedUpgradeCheck = NK_TRUE;
@@ -1012,10 +1013,12 @@ NK_Void *WATCHER_Maintenance(void * lparam)
 					//
 				}
 			}
-			//
+			
+			// Check if we are in the update check time period or not
 			if((MAINTEN_REBOOT_RANGE_MIN_SEC < nHourTimeSec && MAINTEN_REBOOT_RANGE_MAX_SEC + 600 > nHourTimeSec)) //1~5
 			{
-				/*  */
+				
+				// Check if it is a correct time to reboot device or not.
 				if(nHourTimeSec > MAINTEN_REBOOT_RANGE_MIN_SEC + nRandomSec)
 				{
 					NK_INFO( "System Maintenance to reboot\n");
