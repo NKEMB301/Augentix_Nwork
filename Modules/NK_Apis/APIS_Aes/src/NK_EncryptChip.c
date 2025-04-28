@@ -869,6 +869,7 @@ NK_Boolean io_protection_key_provision_unlock()
 		return NK_TRUE;
 	}
 
+	// Get the SE UID
 	rc = NK_SE_Core_info_get_uid(uid);
 	if (CMD_RET_OK != rc)
 	{
@@ -876,12 +877,14 @@ NK_Boolean io_protection_key_provision_unlock()
 		return NK_FALSE;
 	}
 
-	// generate SoC key pair
+	// Generate SoC key pair (private key)
 	rc = NK_GenEcKey(SE_ECKEY_PATH);
 	if (NK_FALSE == rc)
 	{
 		return NK_FALSE;
 	}
+
+	// Extract the public key from the generated private key
 	rc = NK_ExtractEcPubkey(SE_ECKEY_PATH, SE_ECPUBKEY_PATH);
 	if (NK_FALSE == rc)
 	{
@@ -899,7 +902,7 @@ NK_Boolean io_protection_key_provision_unlock()
 	// Seek to the last 64 bytes
 	fseek(file, -64, SEEK_END);
 
-	// Read 64 bytes into the buffer
+	// Read 64 bytes of the SoC public key into the buffer
 	size_t bytesRead = fread(soc_publicKey, 1, 64, file);
 	fclose(file);
 
@@ -917,6 +920,7 @@ NK_Boolean io_protection_key_provision_unlock()
 		return NK_FALSE;
 	}
 
+	// Generate the der file from the SE internal pubkey
 	rc = generate_der_file_from_internal_key(internal_publicKey, SE_EC_INTERNAL_PUBKEY_PATH);
 	if(NK_FALSE ==rc)
 	{

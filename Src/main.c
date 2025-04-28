@@ -96,7 +96,10 @@ NK_Int app(NK_Int argc, const char* argv[])
 	NK_System("/usr/sbin/start_mdev.sh &");
 #endif
 
-	while(1) sleep(60);
+	while(1) {
+		NK_INFO("Current Version: %d.%d.%d \n", SWVER_MAJ, SWVER_MIN, SWVER_REV);
+		sleep(60);	
+	} 
 
 }
 

@@ -392,11 +392,11 @@ static NK_Int _upgrade_CheckRom(pstSYSUPGRADE pUpgrade)
 
 	if (result != NK_TRUE)
 	{
-		NK_ERROR("ROM Signature is invalid!");
+		NK_ERROR("Firmware Signature is invalid!");
 		free(header);
 		return NK_FALSE;
 	}
-	NK_INFO("ROM Signature is valid.");
+	NK_INFO("Firmware Signature is valid.");
 #endif
 
 #ifdef SUPPORT_BATIPC
@@ -554,7 +554,7 @@ static NK_Int _upgrade_CheckRom(pstSYSUPGRADE pUpgrade)
 	}
 
 	free(header);
-	NK_ERROR("ROM version is invalid!");
+	NK_ERROR("Firmware version is invalid!");
 	return NK_FALSE;
 }
 
