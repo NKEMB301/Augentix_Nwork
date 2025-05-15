@@ -1,9 +1,0 @@
-setenv data_blocks 226
-setenv data_block_size 4096
-setenv hash_block_size 4096
-setenv hash_algo sha256
-setenv salt 8a4412d0cf73ba6e9ee87daeb6156fd2d3683f60aec62170024dc6c4946c2c4d
-setenv roothash 2ea30df337258253f52f3a4fd71b2a3829433da6e7937b58074acaa14cddaf99
-setenv num_sectors 1808
-setenv hash_offset_block 227
-setenv hash_offset 925696
