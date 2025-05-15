@@ -1,0 +1,17 @@
+{
+	"Default": {
+		"Protocol/RTSPServer/EnableTLS": true
+	},
+	"ODM": {
+		"DeviceInfo": {
+			"DevName": "AD-90ARWFBDP",
+			"Manufacturer" : "ADIANCE"
+		},
+		"Protocol": {
+			"RtspEnable": true
+		}
+	},
+	"Options" : {
+		"SyncOdm" : true
+	}
+}

@@ -1,0 +1,9 @@
+#ifndef NK_V2_IPC_WPA_CONFIG_H
+#define NK_V2_IPC_WPA_CONFIG_H
+
+
+#define CONFIG_CTRL_IFACE
+#define CONFIG_CTRL_IFACE_UNIX
+
+
+#endif //NK_V2_IPC_WPA_CONFIG_H

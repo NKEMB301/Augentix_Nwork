@@ -1,0 +1,1148 @@
+{
+	"Product": {
+		"Capability": {
+			"Max": {
+				"Video/Input/0/MaskAreaProperty": {"type": "int", "mode": "ro"},
+				"Video/Input/0/DetectArea/MultiAreaProperty": {"type": "int", "mode": "ro"},
+				"Video/InputProperty": {"type": "int", "mode": "ro"},
+				"Alarm/MsgToServer/SchProperty": {"type": "int", "mode": "ro"},
+				"Alarm/MsgToApp/SchProperty": {"type": "int", "mode": "ro"},
+				"Alarm/Call/AutoReplyVoice/SchProperty": {"type": "int", "mode": "ro"},
+				"Alarm/Sch/TRangeProperty": {"type": "int", "mode": "ro"},
+				"Audio/InputProperty": {"type": "int", "mode": "ro"},
+				"PTZ/PresetListProperty": {"type": "int", "mode": "ro"},
+				"PTZ/CruiseGroupProperty": {"type": "int"},
+				"Record/SchProperty": {"type": "int", "mode": "ro"},
+				"SmartDetect/DetectSchProperty": {"type": "int", "mode": "ro"},
+				"System/PrivateMode/SchProperty": {"type": "int", "mode": "ro"},
+				"User/ListProperty": {"type": "int", "mode": "ro"},
+				"Network/WiredProperty": {"type": "int", "mode": "ro"},
+				"Network/WifiProperty": {"type": "int", "mode": "ro"},
+				"System/AutoUpgrade/SchProperty": {"type": "int", "mode": "ro"}
+			},
+			"FishEyeProperty": {"type": "int"}
+		},
+		"ODM": {
+			"Splicing": {
+				"SplicingDirProperty": {"type": "string", "mode": "ro", "opt": ["Vertical", "Horizontal"]},
+				"Stream": [
+					{
+						"WProperty": {"type": "int", "mode": "ro"},
+						"HProperty": {"type": "int", "mode": "ro"},
+						"Channel": [
+							{
+								"XProperty": {"type": "int", "mode": "ro"},
+								"YProperty": {"type": "int", "mode": "ro"},
+								"WProperty": {"type": "int", "mode": "ro"},
+								"HProperty": {"type": "int", "mode": "ro"},
+								"TypeProperty": {"type": "string", "mode": "ro", "opt": ["Bullet", "Ptz"]}
+							},
+							{
+								"XProperty": {"type": "int"},
+								"YProperty": {"type": "int"},
+								"WProperty": {"type": "int"},
+								"HProperty": {"type": "int"},
+								"TypeProperty": {"type": "string"}
+							}
+						]
+					},
+					{
+						"WProperty": {"type": "int"},
+						"HProperty": {"type": "int"},
+						"Channel": [
+							{
+								"XProperty": {"type": "int"},
+								"YProperty": {"type": "int"},
+								"WProperty": {"type": "int"},
+								"HProperty": {"type": "int"},
+								"TypeProperty": {"type": "string"}
+							},
+							{
+								"XProperty": {"type": "int"},
+								"YProperty": {"type": "int"},
+								"WProperty": {"type": "int"},
+								"HProperty": {"type": "int"},
+								"TypeProperty": {"type": "string"}
+							}
+						]
+					}
+				]
+			},
+			"VirtualSplicing": [
+				{
+					"SplicingChannelProperty": {"type": "int", "min": 0, "max": 64},
+					"SplitScreen": {
+						"Channel": [
+							{
+								"XProperty": {"type": "int", "min": 0, "max": 100},
+								"YProperty": {"type": "int", "min": 0, "max": 100},
+								"WProperty": {"type": "int", "min": 0, "max": 100},
+								"HProperty": {"type": "int", "min": 0, "max": 100},
+								"DisplayScale": {
+									"WProperty": {"type": "int", "min": 0, "max": 64},
+									"HProperty": {"type": "int", "min": 0, "max": 64}
+								}
+							},
+							{
+								"XProperty": {"type": "int"},
+								"YProperty": {"type": "int"},
+								"WProperty": {"type": "int"},
+								"HProperty": {"type": "int"},
+								"DisplayScale": {
+									"WProperty": {"type": "int"},
+									"HProperty": {"type": "int"}
+								}
+							}
+						]
+					},
+					"FullScreen": {
+						"Channel": [
+							{
+								"XProperty": {"type": "int", "min": 0, "max": 100},
+								"YProperty": {"type": "int", "min": 0, "max": 100},
+								"WProperty": {"type": "int", "min": 0, "max": 100},
+								"HProperty": {"type": "int", "min": 0, "max": 100},
+								"DisplayScale": {
+									"WProperty": {"type": "int", "min": 0, "max": 64},
+									"HProperty": {"type": "int", "min": 0, "max": 64}
+								}
+							},
+							{
+								"XProperty": {"type": "int"},
+								"YProperty": {"type": "int"},
+								"WProperty": {"type": "int"},
+								"HProperty": {"type": "int"},
+								"DisplayScale": {
+									"WProperty": {"type": "int"},
+									"HProperty": {"type": "int"}
+								}
+							}
+						]
+					}
+				}
+			],
+			"Blend": {
+				"InnerParamFH": {
+					"Lut2dLProperty": {"type": "string"},
+					"Lut2dLMd5Property": {"type": "string"},
+					"Lut2dLTabNumProperty": {"type": "int"},
+					"Lut2dRProperty": {"type": "string"},
+					"Lut2dRMd5Property": {"type": "string"},
+					"Lut2dRTabNumProperty": {"type": "int"},
+					"WeightCProperty": {"type": "string"},
+					"WeightCMd5Property": {"type": "string"},
+					"Weight1YProperty": {"type": "string"},
+					"Weight1YMd5Property": {"type": "string"},
+					"Weight2YProperty": {"type": "string"},
+					"Weight2YMd5Property": {"type": "string"},
+					"MergeWidthProperty": {"type": "int"},
+					"ShadowLWidthProperty": {"type": "int"},
+					"ShadowRWidthProperty": {"type": "int"}
+				},
+				"Stream": [
+					{
+						"Img": {
+							"Output": {
+								"WProperty": {"type": "int"},
+								"HProperty": {"type": "int"}
+							},
+							"Input": [
+								{
+									"WProperty": {"type": "int"},
+									"HProperty": {"type": "int"},
+									"PosInfo": {
+										"LeftProperty": {"type": "int"},
+										"TopProperty": {"type": "int"},
+										"WProperty": {"type": "int"},
+										"HProperty": {"type": "int"}
+									}
+								},
+								{
+									"WProperty": {"type": "int"},
+									"HProperty": {"type": "int"},
+									"PosInfo": {
+										"LeftProperty": {"type": "int"},
+										"TopProperty": {"type": "int"},
+										"WProperty": {"type": "int"},
+										"HProperty": {"type": "int"}
+									}
+								}
+							]
+						}
+					}
+				]
+			},
+			"LensCtrl": {
+				"MaxLenMagnificationProperty": {"type": "float", "min": 0.0, "max": 1000.0},
+				"Centre": [
+					{
+						"XProperty": {"type": "float", "min": 0.0, "max": 1.0},
+						"YProperty": {"type": "float", "min": 0.0, "max": 1.0}
+					},
+					{
+						"XProperty": {"type": "float"},
+						"YProperty": {"type": "float"}
+					}
+				],
+				"SwitchPosition": [
+					{
+						"MagnificationProperty": {"type": "float", "min": 0.0, "max": 1000.0},
+						"MaxMagnificationProperty": {"type": "float", "min": 0.0, "max": 1000.0},
+						"XProperty": {"type": "float", "min": 0.0, "max": 100.0},
+						"YProperty": {"type": "float", "min": 0.0, "max": 100.0}
+					},
+					{
+						"MagnificationProperty": {"type": "float"},
+						"MaxMagnificationProperty": {"type": "float"},
+						"XProperty": {"type": "float"},
+						"YProperty": {"type": "float"}
+					},
+					null
+				],
+				"LensLinkageCtrl": {
+					"Centre": {
+						"XProperty": {"type": "float", "min": 0.0, "max": 100.0},
+						"YProperty": {"type": "float", "min": 0.0, "max": 100.0}
+					},
+					"MaxAngle": {
+						"AngleVerticalProperty": {"type": "int", "min": 0, "max": 360},
+						"AngleHorizontalProperty": {"type": "int", "min": 0, "max": 360}
+					}
+				}
+			},
+			"System": {
+				"WiFiFactoryModeProperty": {"type": "int"},
+				"BootUpPromptTypeProperty": {"type": "int"},
+				"Mac": {
+					"FirstIdProperty": {"type": "string"},
+					"Wifi": {
+						"DecStrProperty": {"type": "string"},
+						"OffsetProperty": {"type": "int"}
+					},
+					"Wire": {
+						"DecStrProperty": {"type": "string"},
+						"OffsetProperty": {"type": "int"}
+					}
+				}
+			},
+			"SmartPwm": {
+				"MaxTemperatureProperty": {"type": "int", "min": 0, "max": 1000},
+				"Ir": {
+					"DefBrightnessProperty": {"type": "int", "min": 0, "max": 100},
+					"MaxBrightnessProperty": {"type": "int", "min": 0, "max": 100}
+				},
+				"Light": {
+					"DefBrightnessProperty": {"type": "int", "min": 0, "max": 100},
+					"MaxBrightnessProperty": {"type": "int", "min": 0, "max": 100}
+				}
+			},
+			"PTZ": {
+				"TypeProperty": {"type": "string", "mode": "ro", "opt": ["Normal", "ThirdParty"]},
+				"MaxPresetProperty": {"type": "int", "min": 0, "max": 256},
+				"Pan": {
+					"MaxAngleProperty": {"type": "int", "min": 0, "max": 360},
+					"MaxStepProperty": {"type": "int", "min": 0, "max": 86400},
+					"MaxHZProperty": {"type": "int", "min": 0, "max": 1000},
+					"DefHZProperty": {"type": "int", "min": 0, "max": 1000},
+					"MtHCntProperty": {"type": "int", "min": 0, "max": 1000}
+				},
+				"Tilt": {
+					"MaxAngleProperty": {"type": "int", "min": 0, "max": 360},
+					"MaxStepProperty": {"type": "int", "min": 0, "max": 86400},
+					"MaxHZProperty": {"type": "int", "min": 0, "max": 1000},
+					"DefHZProperty": {"type": "int", "min": 0, "max": 1000},
+					"MtVCntProperty": {"type": "int", "min": 0, "max": 1000}
+				},
+				"Zoom": {
+					"MaxStepProperty": {"type": "int", "min": 0, "max": 86400}
+				},
+				"Focus": {
+					"MaxStepProperty": {"type": "int", "min": 0, "max": 86400},
+					"ICurveProperty": {"type": "int", "min": 0, "max": 2}
+				},
+				"PTBeatProperty": {"type": "int", "opt": [4, 8]},
+				"PTNoLimitProperty": {"type": "int", "opt": [0, 1]},
+				"PTSelfCheckProperty": {"type": "int", "opt": [0, 1]},
+				"UartPTZ": {
+					"ProtocolProperty": {"type": "int", "min": 0, "max": 5},
+					"BaudRateProperty": {"type": "int", "min": 0, "max": 115200},
+					"DataBitsProperty": {"type": "int", "min": 0, "max": 10},
+					"ParityProperty": {"type": "string", "max": 2},
+					"StartBitsProperty": {"type": "int", "min": 0, "max": 10},
+					"StopBitsProperty": {"type": "int", "min": 0, "max": 10}
+				},
+				"Hide": {
+					"PanProperty": {"type": "int"},
+					"TiltProperty": {"type": "int"},
+					"ZoomProperty": {"type": "int"}
+				}
+			},
+			"Video": [
+				{
+					"VirtualRes": {
+						"WProperty": {"type": "int", "min": 0, "max": 7680},
+						"HProperty": {"type": "int", "min": 0, "max": 5120}
+					},
+					"MaxRes": {
+						"WProperty": {"type": "int", "min": 0, "max": 7680},
+						"HProperty": {"type": "int", "min": 0, "max": 5120}
+					}
+				},
+				{
+					"VirtualRes": {
+						"WProperty": {"type": "int"},
+						"HProperty": {"type": "int"}
+					},
+					"MaxRes": {
+						"WProperty": {"type": "int"},
+						"HProperty": {"type": "int"}
+					}
+				}
+			],
+			"Audio": {
+				"Input": [
+					{
+						"MicTypeProperty": {"type": "string", "opt": ["Auto", "Line", "Mic"]}
+					}
+				],
+				"Output": {
+					"SoundPostAdcProperty": {"type": "int", "min": 0, "max": 5000}
+				}
+			},
+			"DeviceInfo": {
+				"DevNameProperty": {"type": "string"},
+				"DevModelProperty": {"type": "string"},
+				"DefModelProperty": {"type": "string"},
+				"DevSoftVerProperty": {"type": "string"},
+				"ManufacturerProperty": {"type": "string"},
+				"ProductIdProperty": {"type": "string"},
+				"P2PVenderProperty": {"type": "string"}
+			},
+			"SmartDetect": {
+				"Pir": {
+					"TriggerProperty": {"type": "string", "opt": ["FallingEdg", "RisingEdg", "HighLv", "LowLv"]},
+					"TypeProperty": {"type": "string"},
+					"PulseCntProperty": {"type": "int"}
+				}
+			},
+			"LightCtl": {
+				"WhiteLightLevelProperty": {"type": "int", "opt": [0, 1]},
+				"RedBlueLightLevelProperty": {"type": "int", "opt": [0, 1]},
+				"IRLevelProperty": {"type": "int", "opt": [0, 1]},
+				"AlarmLevelProperty": {"type": "int", "opt": [0, 1]},
+				"LaserLevelProperty": {"type": "int", "opt": [0, 1]},
+				"LDR": {
+					"TypeProperty": {"type": "int", "opt": [0, 1]},
+					"DayLevelProperty": {"type": "int", "opt": [0, 1]},
+					"LowProperty": {"type": "int"},
+					"HighProperty": {"type": "int"}
+				},
+				"KeepTimeProperty": {"type": "int"}
+			},
+			"Protocol": {
+				"P2P": {
+					"TypeProperty": {"type": "int"},
+					"AppBoundProperty": {"type": "string"},
+					"P2PModProperty": {"type": "string"},
+					"LV": {
+						"ProductKeyProperty": {"type": "string"},
+						"ProductSecretProperty": {"type": "string"},
+						"DeviceNameProperty": {"type": "string"},
+						"DeviceSecretProperty": {"type": "string"},
+						"DistributionNetworkTypeProperty": {"type": "int"}
+					}
+			},
+			"Battery": {
+				"MinAdProperty": {"type": "int"},
+				"MaxAdProperty": {"type": "int"},
+				"MultipleProperty": {"type": "int"}
+			},
+			"FishEye": {
+				"InstallModeProperty": {"type": "int"},
+				"CenterXProperty": {"type": "int"},
+				"CenterYProperty": {"type": "int"},
+				"RadiusProperty": {"type": "int"}
+			},
+			"Extern": {
+				"GSensor": {
+					"AngleXProperty": {"type": "int"},
+					"AngleYProperty": {"type": "int"},
+					"AngleZProperty": {"type": "int"}
+				},
+				"AdcKey": [
+					{
+						"BehaviorProperty": {"type": "int"},
+						"HighLevelProperty": {"type": "int"},
+						"LowLevelProperty": {"type": "int"}
+					},
+					{
+						"BehaviorProperty": {"type": "int"},
+						"HighLevelProperty": {"type": "int"},
+						"LowLevelProperty": {"type": "int"}
+					}
+				]
+			},
+			"LCD": {
+				"WProperty": {"type": "int"},
+				"HProperty": {"type": "int"},
+				"FpsProperty": {"type": "int"},
+				"BpsProperty": {"type": "int"},
+				"GopProperty": {"type": "int"},
+				"PlayModeProperty": {"type": "int"},
+				"StreamTypeProperty": {"type": "string"},
+				"DriveInfo": {
+					"ModuleProperty": {"type": "int"},
+					"ManufacturerProperty": {"type": "int"}
+				}
+			},
+			"CtYun": {
+				"PortProperty": {"type": "int"},
+				"ProductIDProperty": {"type": "string"},
+				"ServerProperty": {"type": "string"},
+				"PasswordProperty": {"type": "string"}
+			}
+		},
+		"Factory": {
+			"SNProperty": {"type": "string"},
+			"WifiTest": {
+				"WifiMacProperty": {"type": "string"},
+				"WifiTestCodeProperty": {"type": "int"},
+				"FreqCapacitanceProperty": {"type": "int"}
+			}
+		}
+	},
+	"Stat": {
+		"DeviceInfo": {
+			"DevNameProperty": {"type": "string"},
+			"DevModelProperty": {"type": "string"},
+			"DevMagicProperty": {"type": "string"},
+			"DevHardVerProperty": {"type": "string"},
+			"DevSoftVerProperty": {"type": "string"},
+			"DevSerialIdProperty": {"type": "string"},
+			"DevCloudIdProperty": {"type": "string"},
+			"DevOemNameProperty": {"type": "string"},
+			"DevOemIdProperty": {"type": "string"},
+			"DevOemSNProperty": {"type": "string"},
+			"UserKeyProperty": {"type": "string"},
+			"DevUidProperty": {"type": "string"},
+			"AuthkeyProperty": {"type": "string"},
+			"QrcodeurlProperty": {"type": "string"},
+			"ProductIdProperty": {"type": "string"},
+			"DomainProperty": {"type": "string"},
+			"DevMcuVerProperty": {"type": "string"},
+			"BuildDateProperty": {"type": "string"}
+		},
+		"PTZ": {
+			"RunningPos": {
+				"PanProperty": {"type": "int"},
+				"TiltProperty": {"type": "int"},
+				"ZoomProperty": {"type": "float"}
+			},
+			"CruiseStatusProperty": {"type": "string"}
+		},
+		"TF": {
+			"StatusProperty": {"type": "string"},
+			"TotalSpacesizeProperty": {"type": "int"},
+			"LeaveSpacesizeProperty": {"type": "int"}
+		},
+		"NetWork": {
+			"WIRED": {
+				"StatusProperty": {"type": "string"},
+				"IPProperty": {"type": "string"},
+				"GatewayProperty": {"type": "string"},
+				"MACProperty": {"type": "string"}
+			},
+			"WIFI": {
+				"StatusProperty": {"type": "string"},
+				"SSIDProperty": {"type": "string"},
+				"SignalProperty": {"type": "int"},
+				"IPProperty": {"type": "string"},
+				"GatewayProperty": {"type": "string"},
+				"MACProperty": {"type": "string"}
+			},
+			"GSM": {
+				"StatusProperty": {"type": "string"},
+				"SignalProperty": {"type": "int"},
+				"IPProperty": {"type": "string"},
+				"MACProperty": {"type": "string"}
+			},
+			"CurNetworkModeProperty": {"type": "string"}
+		},
+		"Alarm": {
+			"LightProperty": {"type": "string"},
+			"LightSecProperty": {"type": "int"},
+			"AlarmLightProperty": {"type": "string"},
+			"AlarmLightSecProperty": {"type": "int"},
+			"SoundProperty": {"type": "string"},
+			"SoundSecProperty": {"type": "int"}
+		},
+		"Progress": {
+			"BackupRemainCntProperty": {"type": "int"}
+		},
+		"CertInfo": {
+			"Https": {
+				"VersionProperty": {"type": "int"},
+				"SerialNumberProperty": {"type": "string"},
+				"PublicKeyTypeProperty": {"type": "string"},
+				"SignatureAlgorithmProperty": {"type": "string"},
+				"IssuerProperty": {"type": "string"},
+				"SubjectProperty": {"type": "string"},
+				"NotBeforeProperty": {"type": "string"},
+				"NotAfterProperty": {"type": "string"},
+				"KeyUsageProperty": {"type": "string"},
+				"ExtendedKeyUsageProperty": {"type": "string"},
+				"IsCaProperty": {"type": "int"},
+				"Md5Property": {"type": "string"}
+			},
+			"Rtsps": {
+				"VersionProperty": {"type": "int"},
+				"SerialNumberProperty": {"type": "string"},
+				"PublicKeyTypeProperty": {"type": "string"},
+				"SignatureAlgorithmProperty": {"type": "string"},
+				"IssuerProperty": {"type": "string"},
+				"SubjectProperty": {"type": "string"},
+				"NotBeforeProperty": {"type": "string"},
+				"NotAfterProperty": {"type": "string"},
+				"KeyUsageProperty": {"type": "string"},
+				"ExtendedKeyUsageProperty": {"type": "string"},
+				"IsCaProperty": {"type": "int"},
+				"Md5Property": {"type": "string"}
+			}
+		},
+		"TamperAlarmProperty": {"type": "string"},
+		"LightTmpModeProperty": {"type": "int"},
+		"ProductionTestProperty": {"type": "string"},
+		"TimeSyncProperty": {"type": "int"},
+		"BeforeTimeSyncProperty": {"type": "int"}
+	},
+	"System": {
+		"PowerFrequencyProperty": {"type": "int", "opt": [0, 50, 60]},
+		"NetworkModeProperty": {"type": "string", "opt": ["Auto", "Wifi", "Gsm", "Wired"]},
+		"LowBatAlarmPushThresholdProperty": {"type": "int"},
+		"PromptSoundTypeProperty": {"type": "string", "opt": ["Chinese", "English", "German", "Japanese", "Russian", "Korean", "Spanish", "Portuguese", "French", "Thai", "Vietnam"]},
+		"PromptSoundEncFmtProperty": {"type": "int", "opt": [0, 1, 2, 3, 4]},
+		"LineTypeProperty": {"type": "int"},
+		"RebootStatusProperty": {"type": "int"},
+		"RebootCntProperty": {"type": "int"},
+		"RebootReasonProperty": {"type": "string"},
+		"WorkMode": {
+			"ModeProperty": {"type": "string", "opt": ["LowPowerMode", "AutoLongAliveMode", "UltraLowPowerMode", "LongAliveMode", "ApMode"]},
+			"DescribeProperty": {"type": "string"},
+			"AliveDurationProperty": {"type": "int"},
+			"SleepDurationProperty": {"type": "int"},
+			"DelayedWakeUpProperty": {"type": "int"}
+		},
+		"Time": {
+			"TimeUtcProperty": {"type": "int"},
+			"TimeZoneProperty": {"type": "int"},
+			"Dst": {
+				"CountryProperty": {"type": "string"},
+				"OffsetProperty": {"type": "int"},
+				"Week": [
+					{
+						"TypeProperty": {"type": "string", "opt": ["Start", "End"]},
+						"MonthProperty": {"type": "int"},
+						"WeekProperty": {"type": "int"},
+						"WeekdayProperty": {"type": "int"},
+						"HourProperty": {"type": "int"},
+						"MinuteProperty": {"type": "int"}
+					},
+					{
+						"TypeProperty": {"type": "string"},
+						"MonthProperty": {"type": "int"},
+						"WeekProperty": {"type": "int"},
+						"WeekdayProperty": {"type": "int"},
+						"HourProperty": {"type": "int"},
+						"MinuteProperty": {"type": "int"}
+					}
+				]
+			}
+		},
+		"SoftProbe": {
+			"UploadHealth": {
+				"UploadPeriodProperty": {"type": "int", "min": 0, "max": 86400}
+			},
+			"UploadEvent": {
+				"UploadPeriodProperty": {"type": "int", "min": 0, "max": 86400}
+			}
+		},
+		"UlinkTokenProperty": {"type": "string"},
+		"NetModeProperty": {"type": "int"},
+		"WifiModeProperty": {"type": "int"},
+		"PrivateMode": {
+			"Sch": [
+				{
+					"WeekdayProperty": {"type": "string"},
+					"BeginTimeProperty": {"type": "string"},
+					"EndTimeProperty": {"type": "string"}
+				}
+			]
+		},
+		"DbgAlarmProperty": {"type": "int"},
+		"TalkModeProperty": {"type": "string"},
+		"Maintenance": {
+			"NextTimeProperty": {"type": "string"}
+		},
+		"AutoUpgrade": {
+			"AutoUpgradeTypeProperty": {"type": "int", "mode": "rw", "opt": [0, 1]},
+			"Sch": [
+				{
+					"WeekdayProperty": {"type": "string"},
+					"BeginTimeProperty": {"type": "string"},
+					"EndTimeProperty": {"type": "string"}
+				}
+			]
+		},
+		"Screen": {
+			"IntervalProperty": {"type": "int"},
+			"BGImage": {
+				"IndexProperty": {"type": "int"}
+			},
+			"DateFmtProperty": {"type": "int"}
+		}
+	},
+	"Alarm": {
+		"MsgToServer": {
+			"IntervalProperty": {"type": "int"},
+			"SnoozeEndTimeProperty": {"type": "int"},
+			"EventProperty": [
+				{"type": "string"}
+			],
+			"Sch": [
+				{
+					"WeekdayProperty": {"type": "string"},
+					"BeginTimeProperty": {"type": "string", "max": 64},
+					"EndTimeProperty": {"type": "string", "max": 64}
+				}
+			]
+		},
+		"MsgToApp": {
+			"IntervalProperty": {"type": "int", "min": 0, "max": 86400},
+			"EventProperty": [
+				{"type": "string", "opt": ["MotionDetect", "HumanDetect", "FaceDetect", "CarDetect", "DoorbellCall", ""]}
+			],
+			"Sch": [
+				{
+					"WeekdayProperty": {"type": "string"},
+					"BeginTimeProperty": {"type": "string", "max": 64},
+					"EndTimeProperty": {"type": "string", "max": 64}
+				}
+			]
+		},
+		"Call": {
+			"AutoReplyVoice": {
+				"VoiceUseIndexProperty": {"type": "int"},
+				"VoiceData": [
+					{
+						"indexProperty": {"type": "int"},
+						"ContentProperty": {"type": "string"}
+					},
+					{
+						"indexProperty": {"type": "int"},
+						"ContentProperty": {"type": "string"}
+					},
+					{
+						"indexProperty": {"type": "int"},
+						"ContentProperty": {"type": "string"}
+					}
+				],
+				"Sch": [
+					{
+						"WeekdayProperty": {"type": "string"},
+						"BeginTimeProperty": {"type": "string", "max": 64},
+						"EndTimeProperty": {"type": "string", "max": 64}
+					}
+				]
+			}
+		},
+		"Sch": {
+			"TypeProperty": {"type": "int"},
+			"BitProperty": [
+				{"type": "int"}
+			],
+			"TRange": [
+				{
+					"WeekdayProperty": {"type": "string"},
+					"BeginTimeProperty": {"type": "string", "max": 64},
+					"EndTimeProperty": {"type": "string", "max": 64}
+				}
+			]
+		},
+		"AlarmSound": {
+			"ModeProperty": {"type": "string", "opt": ["Default", "Custom"]},
+			"DurSecProperty": {"type": "int"},
+			"EncTypeProperty": {"type": "string", "opt": [0, 1, 2, 3, 4]},
+			"SampleRateProperty": {"type": "int", "opt": [8000, 16000, 32000, 48000, 11025, 22050, 44100]},
+			"AudioPlayFileProperty": {"type": "string"},
+			"ManCtlDurSecProperty": {"type": "int"}
+		},
+		"AlarmWhiteLight": {
+			"ModeProperty": {"type": "string", "opt": ["Flash", "Solid"]},
+			"DurSecProperty": {"type": "int"},
+			"ManCtlDurSecProperty": {"type": "int"}
+		},
+		"AlarmLight": {
+			"DurSecProperty": {"type": "int"},
+			"ManCtlDurSecProperty": {"type": "int"}
+		}
+	},
+	"Video": {
+		"Input": [
+			{
+				"SensorIdProperty": {"type": "string"},
+				"BrightnessProperty": {"type": "int", "min": 0, "max": 100},
+				"ContrastProperty": {"type": "int", "min": 0, "max": 100},
+				"TonalityProperty": {"type": "int", "min": 0, "max": 100},
+				"SaturationProperty": {"type": "int", "min": 0, "max": 100},
+				"SharpnessProperty": {"type": "int", "min": 0, "max": 100},
+				"ImgStyleProperty": {"type": "int"},
+				"ImgLsc": {
+					"XrefProperty": {"type": "int"},
+					"YrefProperty": {"type": "int"},
+					"RangeProperty": {"type": "int"}
+				},
+				"SensorIndexProperty": {"type": "int"},
+				"Venc": [
+					{
+						"ProfileTypeProperty": {"type": "int", "opt": [0, 1, 2, 3]},
+						"EncodeTypeProperty": {"type": "int", "opt": [1, 2, 3, 4, 5]},
+						"ResolutionProperty": {"type": "string", "opt": ["2304x1296", "1920x1080", "1280x720"]},
+						"BrModeProperty": {"type": "int"},
+						"QualityProperty": {"type": "int"},
+						"BitrateProperty": {"type": "int"},
+						"FrameRateProperty": {"type": "int"},
+						"FrameGopProperty": {"type": "int"},
+						"FrameIntervalProperty": {"type": "int"},
+						"FrameDepthProperty": {"type": "int"},
+						"MinQpProperty": {"type": "int"},
+						"MaxQpProperty": {"type": "int"},
+						"IFrameMinQpProperty": {"type": "int"},
+						"IFrameMaxQpProperty": {"type": "int"},
+						"IFrameMaxSizeProperty": {"type": "int"},
+						"SmartModeProperty": {"type": "int"},
+						"SmartGoplenProperty": {"type": "int"},
+						"SmartQualityProperty": {"type": "int"},
+						"SmartStaticValueProperty": {"type": "int"}
+					},
+					{
+						"ProfileTypeProperty": {"type": "int"},
+						"EncodeTypeProperty": {"type": "int"},
+						"ResolutionProperty": {"type": "string", "opt": ["800x448", "640x360"]},
+						"BrModeProperty": {"type": "int"},
+						"QualityProperty": {"type": "int"},
+						"BitrateProperty": {"type": "int"},
+						"FrameRateProperty": {"type": "int"},
+						"FrameGopProperty": {"type": "int"},
+						"FrameIntervalProperty": {"type": "int"},
+						"FrameDepthProperty": {"type": "int"},
+						"MinQpProperty": {"type": "int"},
+						"MaxQpProperty": {"type": "int"},
+						"IFrameMinQpProperty": {"type": "int"},
+						"IFrameMaxQpProperty": {"type": "int"},
+						"IFrameMaxSizeProperty": {"type": "int"},
+						"SmartModeProperty": {"type": "int"},
+						"SmartGoplenProperty": {"type": "int"},
+						"SmartQualityProperty": {"type": "int"},
+						"SmartStaticValueProperty": {"type": "int"}
+					}
+				],
+				"MaskArea": [
+					{
+						"StartXProperty": {"type": "float", "min": 0.0, "max": 100.0},
+						"StartYProperty": {"type": "float", "min": 0.0, "max": 100.0},
+						"EndXProperty": {"type": "float", "min": 0.0, "max": 100.0},
+						"EndYProperty": {"type": "float", "min": 0.0, "max": 100.0},
+						"ColorProperty": {"type": "int"}
+					}
+				],
+				"DetectArea": {
+					"AreaTypeProperty": {"type": "string", "opt": ["MultiArea", "FixedGrid"]},
+					"MultiArea": [
+						{
+							"TypeProperty": {"type": "string", "opt": ["Line", "Grid", "None"]},
+							"StartXProperty": {"type": "float", "min": 0.0, "max": 100.0},
+							"StartYProperty": {"type": "float", "min": 0.0, "max": 100.0},
+							"EndXProperty": {"type": "float", "min": 0.0, "max": 100.0},
+							"EndYProperty": {"type": "float", "min": 0.0, "max": 100.0}
+						}
+					],
+					"FixedGridProperty": [
+						{"type": "int"}
+					]
+				},
+				"Osd": {
+					"ChnName": {
+						"TextProperty": {"type": "string"},
+						"OsdAttr": {
+							"OsdAttribProperty": {"type": "int"},
+							"FontColorProperty": {"type": "int"},
+							"BackColorProperty": {"type": "int"},
+							"PercentXProperty": {"type": "float", "min": 0.0, "max": 100.0},
+							"PercentYProperty": {"type": "float", "min": 0.0, "max": 100.0}
+						}
+					},
+					"Logo": {
+						"LogoFilePathProperty": {"type": "string"},
+						"LogoFilePath1Property": {"type": "string"},
+						"OsdAttr": {
+							"OsdAttribProperty": {"type": "int"},
+							"FontColorProperty": {"type": "int"},
+							"BackColorProperty": {"type": "int"},
+							"PercentXProperty": {"type": "float", "min": 0.0, "max": 100.0},
+							"PercentYProperty": {"type": "float", "min": 0.0, "max": 100.0}
+						}
+					},
+					"Time": {
+						"HourTypeProperty": {"type": "int"},
+						"DateOsdTypeProperty": {"type": "int"},
+						"OsdAttr": {
+							"OsdAttribProperty": {"type": "int"},
+							"FontColorProperty": {"type": "int"},
+							"BackColorProperty": {"type": "int"},
+							"PercentXProperty": {"type": "float", "min": 0.0, "max": 100.0},
+							"PercentYProperty": {"type": "float", "min": 0.0, "max": 100.0}
+						}
+					},
+					"Signal": {
+						"OsdAttr": {
+							"OsdAttribProperty": {"type": "int"},
+							"FontColorProperty": {"type": "int"},
+							"BackColorProperty": {"type": "int"},
+							"PercentXProperty": {"type": "float", "min": 0.0, "max": 100.0},
+							"PercentYProperty": {"type": "float", "min": 0.0, "max": 100.0}
+						}
+					},
+					"Power": {
+						"PowerFilePathProperty": {"type": "string"},
+						"PowerFilePath1Property": {"type": "string"},
+						"OsdAttr": {
+							"OsdAttribProperty": {"type": "int"},
+							"FontColorProperty": {"type": "int"},
+							"BackColorProperty": {"type": "int"},
+							"PercentXProperty": {"type": "float", "min": 0.0, "max": 100.0},
+							"PercentYProperty": {"type": "float", "min": 0.0, "max": 100.0}
+						}
+					}
+				}
+			}
+		]
+	},
+	"Audio": {
+		"Input": [
+			{
+				"EncodeTypeProperty": {"type": "int", "opt": [0, 1, 2, 3, 4]},
+				"SampleSizeProperty": {"type": "int", "opt": [8, 16, 32]},
+				"SampleSpeedProperty": {"type": "int", "opt": [8000, 16000, 32000, 48000, 11025, 22050, 44100]},
+				"StereoProperty": {"type": "int", "opt": [0, 1]},
+				"VolumeProperty": {"type": "int", "min": 0, "max": 100},
+				"GainProperty": {"type": "int", "min": 0, "max": 100}
+			}
+		],
+		"Output": {
+			"EncodeTypeProperty": {"type": "int", "opt": [0, 1, 2, 3, 4]},
+			"SampleSizeProperty": {"type": "int", "opt": [8, 16, 32]},
+			"SampleSpeedProperty": {"type": "int", "opt": [8000, 16000, 32000, 48000, 11025, 22050, 44100]},
+			"StereoProperty": {"type": "int", "opt": [0, 1]},
+			"VolumeProperty": {"type": "int", "min": 0, "max": 100},
+			"GainProperty": {"type": "int", "min": 0, "max": 100},
+			"AlarmVolumeProperty": {"type": "int", "min": 0, "max": 100},
+			"AlarmGainProperty": {"type": "int", "min": 0, "max": 100}
+		}
+	},
+	"LightCtl": {
+		"IrcutTypeProperty": {"type": "int", "opt": [0, 1]},
+		"LightTypeProperty": {"type": "int", "opt": [1, 2, 4, 8]},
+		"NightModeProperty": {"type": "string", "opt": ["Auto", "Light", "Smart", "DayLight", "Night"]},
+		"PwmModeProperty": {"type": "string", "opt": ["auto", "manual"]},
+		"PwmBrightnessProperty": {"type": "int", "min": 0, "max": 100},
+		"Schedule": {
+			"Segmentlist": [
+				{
+					"WeekdayProperty": {"type": "int"},
+					"StartTimeProperty": {"type": "int"},
+					"StopTimeProperty": {"type": "int"}
+				},
+				{
+					"WeekdayProperty": {"type": "int"},
+					"StartTimeProperty": {"type": "int"},
+					"StopTimeProperty": {"type": "int"}
+				}
+			]
+		},
+		"Ircut": {
+			"IrCutModeProperty": {"type": "int", "opt": [0, 1, 2, 3]},
+			"DayToNightLevelProperty": {"type": "int", "opt": [0, 1, 2]},
+			"NightToDayLevelProperty": {"type": "int", "opt": [0, 1, 2]}
+		}
+	},
+	"Record": {
+		"StreamProperty": {"type": "string", "opt": ["Main", "Sub"]},
+		"RecordDurationProperty": {"type": "int"},
+		"Sch": [
+			{
+				"WeekdayProperty": {"type": "string"},
+				"BeginTimeProperty": {"type": "string", "max": 64},
+				"EndTimeProperty": {"type": "string", "max": 64},
+				"SchIDProperty": {"type": "string"}
+			}
+		]
+	},
+	"SmartDetect": {
+		"DetectLevelProperty": {"type": "string", "opt": ["Inherit", "Highest", "High", "Normal", "Low", "Lowest"]},
+		"Human": {
+			"DetectLevelProperty": {"type": "string"},
+			"ConfidenceProperty": {"type": "int"},
+			"SensitivityProperty": {"type": "int"}
+		},
+		"Motion": {
+			"DetectLevelProperty": {"type": "string"},
+			"SensitivityProperty": {"type": "int"}
+		},
+		"Sound": {
+			"DetectLevelProperty": {"type": "string"}
+		},
+		"Pir": {
+			"DetectLevelProperty": {"type": "string"}
+		},
+		"Vehicle": {
+			"DetectLevelProperty": {"type": "string"},
+			"ConfidenceProperty": {"type": "int"},
+			"IntersectProperty": {"type": "int"},
+			"SensitivityProperty": {"type": "int"}
+		},
+		"DetectSch": [
+			{
+				"WeekdayProperty": {"type": "string"},
+				"BeginTimeProperty": {"type": "string", "max": 64},
+				"EndTimeProperty": {"type": "string", "max": 64}
+			}
+		]
+	},
+	"PTZ": {
+		"SpeedProperty": {"type": "int"},
+		"Guard": {
+			"StayTimeSecondsProperty": {"type": "int"},
+			"PresetIndexProperty": {"type": "int"},
+			"BitScheduleProperty": [
+				{"type": "int"}
+			]
+		},
+		"CruiseProperty": {"type": "string", "opt": ["None", "AllRound", "Preset", "Group"]},
+		"CruiseGroup": [
+			{
+				"SpeedProperty": {"type": "int"},
+				"IntervalProperty": {"type": "int"},
+				"PrsetIndexProperty": [
+					{"type": "int"}
+				]
+			}
+		],
+		"PresetMaxProperty": {"type": "int"},
+		"PresetList": [
+			{
+				"PanProperty": {"type": "int", "min": 0, "max": 360},
+				"TiltProperty": {"type": "int", "min": 0, "max": 360},
+				"ZoomProperty": {"type": "float", "min": 0.0, "max": 1000.0}
+			}
+		],
+		"DeviceCap": {
+			"PanProperty": {"type": "int", "min": 0, "max": 360},
+			"TiltProperty": {"type": "int", "min": 0, "max": 360},
+			"ZoomProperty": {"type": "float", "min": 0.0, "max": 1000.0}
+		},
+		"CurrentPos": {
+			"PanProperty": {"type": "int", "min": 0, "max": 360},
+			"TiltProperty": {"type": "int", "min": 0, "max": 360},
+			"ZoomProperty": {"type": "float", "min": 0.0, "max": 1000.0}
+		},
+		"Linkage": {
+			"Current": {
+				"XProperty": {"type": "float", "min": 0.0, "max": 100.0},
+				"YProperty": {"type": "float", "min": 0.0, "max": 100.0}
+			}
+		}
+	},
+	"User": {
+		"DevIDProperty": {"type": "string", "max": 14},
+		"List": [
+			{
+				"UserProperty": {"type": "string"},
+				"PasswordProperty": {"type": "string"}
+			}
+		],
+		"Monoply": {
+			"DevicePskProperty": {"type": "string"}
+		}
+	},
+	"Cloud": {
+		"ChNumProperty": {"type": "int"},
+		"TypeProperty": {"type": "int"},
+		"TimeProperty": {"type": "int"},
+		"ServerProperty": {"type": "string"},
+		"ServerIpProperty": {"type": "string", "normal": "^(([0-9]|[1-9][0-9]|1[0-9]{1,2}|2[0-4][0-9]|25[0-5])\\.){3}([0-9]|[1-9][0-9]|1[0-9]{1,2}|2[0-4][0-9]|25[0-5])$"}
+	},
+	"Network": {
+		"Wired": [
+			{
+				"IfNameProperty": {"type": "string"},
+				"MACProperty": {"type": "string", "normal": "^([a-fA-F0-9]{2}:){5}([a-fA-F0-9]{2})$"},
+				"IP": {
+					"IPv4Property": {"type": "string", "normal": "^(([0-9]|[1-9][0-9]|1[0-9]{1,2}|2[0-4][0-9]|25[0-5])\\.){3}([0-9]|[1-9][0-9]|1[0-9]{1,2}|2[0-4][0-9]|25[0-5])$"},
+					"IPv6Property": {"type": "string"}
+				},
+				"Mask": {
+					"IPv4Property": {"type": "string", "normal": "^(([0-9]|[1-9][0-9]|1[0-9]{1,2}|2[0-4][0-9]|25[0-5])\\.){3}([0-9]|[1-9][0-9]|1[0-9]{1,2}|2[0-4][0-9]|25[0-5])$"},
+					"IPv6Property": {"type": "string"}
+				},
+				"Gateway": {
+					"IPv4Property": {"type": "string", "normal": "^(([0-9]|[1-9][0-9]|1[0-9]{1,2}|2[0-4][0-9]|25[0-5])\\.){3}([0-9]|[1-9][0-9]|1[0-9]{1,2}|2[0-4][0-9]|25[0-5])$"},
+					"IPv6Property": {"type": "string"}
+				},
+				"MTUProperty": {"type": "int"}
+			}
+		],
+		"Wifi": [
+			{
+				"IfNameProperty": {"type": "string"},
+				"MACProperty": {"type": "string", "normal": "^([a-fA-F0-9]{2}:){5}([a-fA-F0-9]{2})$"},
+				"IP": {
+					"IPv4Property": {"type": "string", "normal": "^(([0-9]|[1-9][0-9]|1[0-9]{1,2}|2[0-4][0-9]|25[0-5])\\.){3}([0-9]|[1-9][0-9]|1[0-9]{1,2}|2[0-4][0-9]|25[0-5])$"},
+					"IPv6Property": {"type": "string"}
+				},
+				"Mask": {
+					"IPv4Property": {"type": "string", "normal": "^(([0-9]|[1-9][0-9]|1[0-9]{1,2}|2[0-4][0-9]|25[0-5])\\.){3}([0-9]|[1-9][0-9]|1[0-9]{1,2}|2[0-4][0-9]|25[0-5])$"},
+					"IPv6Property": {"type": "string"}
+				},
+				"Gateway": {
+					"IPv4Property": {"type": "string", "normal": "^(([0-9]|[1-9][0-9]|1[0-9]{1,2}|2[0-4][0-9]|25[0-5])\\.){3}([0-9]|[1-9][0-9]|1[0-9]{1,2}|2[0-4][0-9]|25[0-5])$"},
+					"IPv6Property": {"type": "string"}
+				},
+				"MTUProperty": {"type": "int"},
+				"WiFiModeProperty": {"type": "int"},
+				"RepeaterIdProperty": {"type": "string"},
+				"OdmBandTypeProperty": {"type": "string"},
+				"ApLocalModeProperty": {"type": "int"},
+				"AP": {
+					"SSIDProperty": {"type": "string"},
+					"PassphraseProperty": {"type": "string"},
+					"ChannelProperty": {"type": "int"},
+					"Channel5GProperty": {"type": "int"}
+				},
+				"STA": {
+					"SSIDProperty": {"type": "string"},
+					"PassphraseProperty": {"type": "string"}
+				},
+				"STABackup": {
+					"SSIDProperty": {"type": "string"},
+					"PassphraseProperty": {"type": "string"}
+				}
+			}
+		],
+		"GSM": {
+			"SevrerIPProperty": [
+				{"type": "string"}
+			],
+			"CountryMCCProperty": {"type": "string"},
+			"GsmVersionProperty": {"type": "string"},
+			"ICCIDProperty": {"type": "string"},
+			"IP": {
+				"IPv4Property": {"type": "string", "normal": "^(([0-9]|[1-9][0-9]|1[0-9]{1,2}|2[0-4][0-9]|25[0-5])\\.){3}([0-9]|[1-9][0-9]|1[0-9]{1,2}|2[0-4][0-9]|25[0-5])$"},
+				"IPv6Property": {"type": "string"}
+			},
+			"Mask": {
+				"IPv4Property": {"type": "string", "normal": "^(([0-9]|[1-9][0-9]|1[0-9]{1,2}|2[0-4][0-9]|25[0-5])\\.){3}([0-9]|[1-9][0-9]|1[0-9]{1,2}|2[0-4][0-9]|25[0-5])$"},
+				"IPv6Property": {"type": "string"}
+			},
+			"Gateway": {
+				"IPv4Property": {"type": "string", "normal": "^(([0-9]|[1-9][0-9]|1[0-9]{1,2}|2[0-4][0-9]|25[0-5])\\.){3}([0-9]|[1-9][0-9]|1[0-9]{1,2}|2[0-4][0-9]|25[0-5])$"},
+				"IPv6Property": {"type": "string"}
+			},
+			"APN": {
+				"ApnProperty": {"type": "string"},
+				"UsernameProperty": {"type": "string"},
+				"PasswordProperty": {"type": "string"},
+				"EncryptProperty": {"type": "int"}
+			},
+			"DNS": {
+				"SuffixProperty": {"type": "string"}
+			}
+		},
+		"DNS": {
+			"ServerIp": [
+				{
+					"IPv4Property": {"type": "string", "normal": "^(([0-9]|[1-9][0-9]|1[0-9]{1,2}|2[0-4][0-9]|25[0-5])\\.){3}([0-9]|[1-9][0-9]|1[0-9]{1,2}|2[0-4][0-9]|25[0-5])$"},
+					"IPv6Property": {"type": "string"}
+				},
+				{
+					"IPv4Property": {"type": "string"},
+					"IPv6Property": {"type": "string"}
+				},
+				{
+					"IPv4Property": {"type": "string"},
+					"IPv6Property": {"type": "string"}
+				}
+			]
+		},
+		"NTP": {
+			"PortProperty": {"type": "int"},
+			"IntervalProperty": {"type": "int"},
+			"ServerProperty": {"type": "string"},
+			"TimeZoneProperty": {"type": "int"}
+		},
+		"Port": {
+			"HikPortProperty": {"type": "int"},
+			"RtspPortProperty": {"type": "int"},
+			"N1PortProperty": {"type": "int"},
+			"HttpPortProperty": {"type": "int"}
+		}
+	},
+	"Protocol": {
+		"N1Server": {
+ 			"SearchNetTypeProperty": {"type": "int"},
+ 			"SearchNetPortProperty": {"type": "int"},
+ 			"ServerNetTypeProperty": {"type": "int"},
+			"ServerNetPortProperty": {"type": "int"}
+ 		},
+		"RTSPServer": {
+			"SearchNetTypeProperty": {"type": "int"},
+			"SearchNetPortProperty": {"type": "int"},
+			"ServerNetTypeProperty": {"type": "int"},
+			"ServerNetPortProperty": {"type": "int"}
+		},
+		"OnvifServer": {
+			"SearchNetTypeProperty": {"type": "int"},
+			"SearchNetPortProperty": {"type": "int"},
+			"ServerNetTypeProperty": {"type": "int"},
+			"ServerNetPortProperty": {"type": "int"}
+		},
+		"P2PServer": {
+			"SearchNetTypeProperty": {"type": "int"},
+			"SearchNetPortProperty": {"type": "int"},
+			"ServerNetTypeProperty": {"type": "int"},
+			"ServerNetPortProperty": {"type": "int"}
+		},
+		"RTMPClinet": {
+ 			"StreamProperty": {"type": "int"},
+ 			"UrlProperty": {"type": "string"},
+ 			"SearchNetTypeProperty": {"type": "int"},
+ 			"SearchNetPortProperty": {"type": "int"},
+ 			"ServerNetTypeProperty": {"type": "int"},
+			"ServerNetPortProperty": {"type": "int"}
+ 		}
+	},
+	"StressTest": {
+		"GSMStressTest": {
+			"TestCntProperty": {"type": "int"},
+			"TypeProperty": {"type": "int"},
+			"TestCurCntProperty": {"type": "int"},
+			"StartTimeProperty": {"type": "string"},
+			"EndTimeProperty": {"type": "string"},
+			"RebootCntProperty": {"type": "int"},
+			"UsbDetectErrCntProperty": {"type": "int"},
+			"AtErrCntProperty": {"type": "int"},
+			"SimDetectErrCntProperty": {"type": "int"},
+			"PingErrCntProperty": {"type": "int"},
+			"WkReasonExceptionCntProperty": {"type": "int"}
+		}
+	}
+}

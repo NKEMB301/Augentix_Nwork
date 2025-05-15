@@ -1,0 +1,68 @@
+{
+	"$schema": "http://json-schema.org/draft-06/schema#",
+	"type": "object",
+	"title": "AGTX_DIP_ISO_CONF_S",
+	"ini_name": "DIP_ISO",
+	"comments": [
+		"===================================",
+		"== DIP EFFECTIVE ISO parameters ===",
+		"===================================",
+		"ALSO SEE: MPI_setDipIsoAttr"
+	],
+	"properties": {
+		"video_dev_idx": {
+			"ui_type": "number",
+			"type": "integer",
+			"default": 0,
+			"minimum": 0,
+			"maximum": 0
+		},
+		"mode": {
+			"comments": "Operation mode, 0: auto, 2: manual",
+			"ui_type": "enum",
+			"type": "integer",
+			"enum": [0, 2],
+			"default": 0
+		},
+		"manual_iso": {
+			"ini_name": "iso_manual.effective_iso",
+			"comments": [
+				"--- Manual mode attribute ---",
+				"manual effective iso"
+			],
+			"ui_type": "number",
+			"type": "integer",
+			"default": 100,
+			"minimum": 100,
+			"maximum": 2147483647
+		},
+		"auto_iso_table": {
+			"ini_name": "iso_auto.effective_iso",
+			"comments": "--- auto mode attribute ---",
+			"subcomments": {
+				"0": "iso = 100",
+				"1": "iso = 200",
+				"2": "iso = 400",
+				"3": "iso = 800",
+				"4": "iso = 1600",
+				"5": "iso = 3200",
+				"6": "iso = 6400",
+				"7": "iso = 12800",
+				"8": "iso = 25600",
+				"9": "iso = 51200",
+				"10": "iso = 102400"
+			},
+			"ui_type": "table",
+			"type": "array",
+			"minItems": 11,
+			"maxItems": 11,
+			"items": {
+				"type": "integer",
+				"default": 100,
+				"minimum": 100,
+				"maximum": 2147483647
+			},
+			"defaultItems": [100, 200, 400, 800, 1600, 3200, 6400, 12800, 25600, 51200, 102400]
+		}
+	}
+}

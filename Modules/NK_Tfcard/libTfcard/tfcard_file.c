@@ -1,0 +1,527 @@
+
+#include "tfcard_export.h"
+#include <dirent.h>
+
+
+/////
+NK_Void Second2time(NK_Size nlocalSec, struct tm* plocaltime)
+{
+	localtime_r((time_t *)(&nlocalSec), plocaltime);
+}
+
+NK_Int TFFILE_HasFile(NK_PChar path)
+{
+	NK_Int hasFile = NK_FALSE;
+	if(NK_Nil == path || strlen(path) <= 0)
+	{
+		return NK_FALSE;
+	}
+	hasFile = (-1 != access(path, F_OK));
+	return (hasFile ? NK_TRUE : NK_FALSE);
+}
+
+NK_Size TFFILE_GetLocaltime()
+{
+	NK_Size utc;
+	struct tm setTm;
+	utc = time(NULL);
+	localtime_r((time_t *)(&utc), &setTm);
+	return (setTm.tm_hour * 3600 + setTm.tm_min * 60 + setTm.tm_sec);
+}
+
+static inline int REMOVE_FILE(const char *filePath)
+{
+	if(0 == unlink(filePath)){
+		if(0 == remove(filePath)){
+			return 0;
+		}
+	}
+	return -1;
+}
+
+NK_Int TFFILE_RemoveFile(NK_PChar pFilePath)
+{
+	if(NK_Nil == pFilePath)
+	{
+		return NK_FALSE;
+	}
+	if(0 > access(pFilePath, F_OK))
+	{
+		//NK_ERROR("access file[%s] err=0x%x \n", pFilePath, errno);
+		return NK_FALSE;
+	}
+	REMOVE_FILE(pFilePath);
+	printf("[%s]unlink file %s\n",__func__,pFilePath);
+	return NK_TRUE;
+}
+
+
+/**
+* ()
+* @dir:
+*/
+static int _s_remove_dir(const char *dir)
+{
+    char cur_dir[] = ".";
+    char up_dir[] = "..";
+    char dir_name[128] = {0};
+    DIR *dirp = NULL;
+    struct dirent *dp = NULL;
+    struct stat dir_stat;
+
+    // 
+    if ( 0 != access(dir, F_OK) )
+    {
+        return 0;
+    }
+
+    // 
+    if ( 0 > stat(dir, &dir_stat) )
+    {
+        perror("get directory stat error");
+        return -1;
+    }
+
+    if ( S_ISREG(dir_stat.st_mode) )
+    {
+	////
+	remove(dir);
+    }
+    else if ( S_ISDIR(dir_stat.st_mode) )
+    {
+	////
+        if(NULL == (dirp = opendir(dir)))
+	{
+		return -1;
+	}
+        while((dp=readdir(dirp)) != NULL)
+        {
+			//  .  ..
+			if((0 == strcmp(cur_dir, dp->d_name)) || (0 == strcmp(up_dir, dp->d_name)))
+			{
+				continue;
+			}
+			snprintf(dir_name,sizeof(dir_name),"%s/%s", dir, dp->d_name);
+			_s_remove_dir(dir_name);   // 
+        }
+		closedir(dirp);
+		rmdir(dir);     // 
+    }
+    else
+    {
+        printf("unknow file type!");
+    }
+
+    return 0;
+}
+
+
+NK_Int TFFILE_RemoveDir(NK_PChar pDirPath)
+{
+	if(0 > _s_remove_dir(pDirPath))
+	{
+		return NK_FALSE;
+	}
+	return NK_TRUE;
+}
+
+NK_Int TFFILE_MakeDir(NK_PChar sPathName)
+{
+	NK_Char DirName[256] = {0};
+	NK_Int i, len;
+	snprintf(DirName, sizeof(DirName), "%s", sPathName);
+	len = strlen(DirName);
+	if('/' != DirName[len-1])
+	{
+		snprintf(DirName + strlen(DirName), sizeof(DirName) - strlen(DirName), "/");
+	    len++;
+	}
+
+	for(i=1; i<len; i++)
+	{
+	    if('/' == DirName[i])
+	    {
+	        DirName[i] = '\0';
+	        if(access(DirName, F_OK) != 0)
+	        {
+	            if(mkdir(DirName, 0777) == -1)
+	            {
+	             //   NK_ERROR("mkdir() failed!");
+	                return NK_FALSE;
+	            }
+	        }
+	        DirName[i] = '/';
+	     }
+	}
+	return NK_TRUE;
+}
+
+NK_Int TFFILE_PareFileName(NK_PChar pstrFileName, NK_Size* nSecStart ,NK_Size* nUsedTime, NK_Int* nFileMode,NK_Int* nFileType)
+{
+	////HHMMSS-00005-T.mp4 
+	////113425-00060-M.TS 113425-00060-M-0002.TS
+	NK_Int nSecDay = 0;
+	NK_PChar pStr = NULL;
+	NK_PChar pSaveStr = NULL;
+	NK_Int i = 0;
+	NK_Char chrMode = 0;
+	NK_Char strtmp[4] = {0};
+	if(NK_Nil == pstrFileName)
+	{
+		return NK_FALSE;
+	}
+	////
+	if(strlen("HHMMSS-00005-T-0001.TS") != strlen(pstrFileName) && strlen("HHMMSS-00005-T.TS") != strlen(pstrFileName))
+	{
+		return NK_FALSE;
+	}
+	////
+	NK_Int bOldFlag = NK_FALSE;
+	if(strlen("HHMMSS-00005-T.TS") == strlen(pstrFileName))
+	{
+		bOldFlag = NK_TRUE;
+	}
+
+	pStr = strtok_r(pstrFileName, "-",&pSaveStr);;
+	if(!pStr || strlen("HHMMSS") != strlen(pStr))
+	{
+		return NK_FALSE;
+	}
+	memset(&strtmp, 0 , sizeof(strtmp));
+	strtmp[0] = pStr[0];
+	strtmp[1] = pStr[1];
+	nSecDay += atoi(strtmp) * 60 * 60;
+
+	memset(&strtmp, 0 , sizeof(strtmp));
+	strtmp[0] = pStr[2];
+	strtmp[1] = pStr[3];
+	nSecDay += atoi(strtmp) * 60;
+
+	memset(&strtmp, 0 , sizeof(strtmp));
+	strtmp[0] = pStr[4];
+	strtmp[1] = pStr[5];
+	nSecDay += atoi(strtmp);
+	while((pStr = strtok_r(NULL, "-",&pSaveStr)))
+	{
+		i++;
+		if(1 == i) *nUsedTime = atoi(pStr);
+		if(2 == i) chrMode = pStr[0]; /////T
+		if(3 == i && !bOldFlag)
+		{
+			snprintf(strtmp,sizeof(strtmp)+1,"%s",pStr);
+			*nFileType = atoi(strtmp);
+		}
+	}
+	*nFileMode = chrMode;
+	*nSecStart = nSecDay;
+
+	if(bOldFlag)
+	{
+		////
+		*nFileType = TFPLAY_GetFileMode(*nFileMode);
+	}
+	return NK_TRUE;
+}
+
+#if defined(SUPPORT_INDIA_PROJECT)
+// 
+static int convertToSeconds(const char *timeStr)
+{
+	int hour, minute, second;
+	sscanf(timeStr, "%2d%2d%2d", &hour, &minute, &second);
+	return hour * 3600 + minute * 60 + second;
+}
+NK_Int TFFILE_PareFileName2(NK_PChar pstrFileName, NK_Size* nSecStart ,NK_Size* nUsedTime, NK_Int* nFileMode,NK_Int* nFileType)
+{
+	////130443-00017-T-0001.TS  CP4GJ00001_151259_151521.mp
+	if(NK_Nil == pstrFileName)
+	{
+		return NK_FALSE;
+	}
+	if (strlen(pstrFileName) < 6)
+	{
+		return NK_FALSE;
+	}
+	int startTime, endTime;
+	if (sscanf(pstrFileName, "%*[^_]_%d_%d", &startTime, &endTime) != 2)
+	{
+		return NK_FALSE;
+	}
+
+	char *saveptr; // strtok_r
+	char *token; // 
+	char *startTimeStr, *endTimeStr; // 
+	int nSecEnd; // 
+
+	token = strtok_r(pstrFileName, "_", &saveptr); //userKey
+	if(NK_Nil == token)
+	{
+		return NK_FALSE;
+	}
+
+	token = strtok_r(NULL, "_", &saveptr); // 
+	if(NK_Nil == token || strlen("HHMMSS") != strlen(token))
+	{
+		return NK_FALSE;
+	}
+	startTimeStr = token;
+
+	// 
+	token = strtok_r(NULL, "_", &saveptr);
+	if(NK_Nil == token)
+	{
+		return NK_FALSE;
+	}
+	endTimeStr = token;
+
+	// 
+	*nSecStart = convertToSeconds(startTimeStr);
+	nSecEnd = convertToSeconds(endTimeStr);
+
+	// 
+	*nUsedTime = nSecEnd - *nSecStart;
+
+	//
+	*nFileType = 1;
+
+	return NK_TRUE;
+}
+#endif
+
+////
+NK_Int  TFFILE_GetOldDir(NK_PChar pFilePath, NK_PChar pOldDirPath, NK_Int PathLen, NK_PChar pOldDirName, NK_Int NameLen)
+{
+	struct dirent **entry_list;
+	NK_Int count;
+	struct stat buf;
+	NK_Int result = 0;
+	NK_Int i = 0, j = 0;
+	NK_Int nRmNumber = 0;
+
+	NK_Char strRmFile[128] = {0};
+	NK_Char strCmpPath[128] = {0};
+	if(NK_Nil == pFilePath)
+	{
+		return NK_FALSE;
+	}
+
+	count = scandir(pFilePath, &entry_list, 0, alphasort);
+	if (count < 0)
+	{
+		return NK_FALSE;
+	}
+
+    if((count == 2 && (0 == strcmp(entry_list[0]->d_name,".")) && (0 == strcmp(entry_list[1]->d_name,".."))) || count == 0)
+    {
+        if(NK_Nil != entry_list)
+        {
+            for(i = 0; i < count; i++)
+            {
+                free(entry_list[i]);
+            }
+            free(entry_list);
+        }
+        return NK_FALSE;
+    }
+
+	for (i = 0; i < count; i++)
+	{
+        struct dirent *entry;
+        entry = entry_list[i];
+
+		memset(strRmFile, 0 , sizeof(strRmFile));
+		snprintf(strRmFile,sizeof(strRmFile),"%s/%s",pFilePath,entry->d_name);
+		memset(&buf, 0 , sizeof(struct stat));
+		if(0 != (result = stat(strRmFile,&buf)))
+		{
+       		free(entry);
+			continue;
+		}
+		if((0 == strcmp(entry->d_name,".")) || (0 == strcmp(entry->d_name,"..")))
+		{
+			free(entry);
+			continue;
+		}
+		if(S_ISDIR(buf.st_mode)) ////
+		{
+			snprintf(pOldDirPath, PathLen, "%s",strRmFile);
+			snprintf(pOldDirName, NameLen, "%s", entry->d_name);
+            for(j = i; j < count; j++)
+            {
+                free(entry_list[j]);
+            }
+			break;
+		}
+       free(entry);
+    }
+    free(entry_list);
+
+    //
+    count = scandir(pOldDirPath, &entry_list, 0, alphasort);
+    if(count < 0)
+    {
+       return NK_TRUE;
+    }
+
+    if((count == 2 && (0 == strcmp(entry_list[0]->d_name,".")) && (0 == strcmp(entry_list[1]->d_name,".."))) || count == 0)
+    {
+        if(NK_Nil != entry_list)
+        {
+            for(i = 0; i < count; i++)
+            {
+                free(entry_list[i]);
+            }
+            free(entry_list);
+        }
+        return NK_TRUE;
+    }
+
+    for (i = 0; i < count; i++)
+    {
+        struct dirent *entry;
+        entry = entry_list[i];
+
+        memset(strRmFile, 0 , sizeof(strRmFile));
+        snprintf(strRmFile, sizeof(strRmFile), "%s/%s",pOldDirPath,entry->d_name);
+        memset(&buf, 0 , sizeof(struct stat));
+        if(0 != (result = stat(strRmFile,&buf)))
+        {
+            free(entry);
+            continue;
+        }
+        if((0 == strcmp(entry->d_name,".")) || (0 == strcmp(entry->d_name,"..")))
+        {
+            free(entry);
+            continue;
+        }
+        if(S_ISDIR(buf.st_mode)) ////
+        {
+            printf("get old hour:%s\n", strRmFile);
+            snprintf(pOldDirPath, PathLen, "%s",strRmFile);
+            snprintf(pOldDirName, NameLen, "%s/%s", strCmpPath, entry->d_name);
+            for(j = i; j < count; j++)
+            {
+                free(entry_list[j]);
+            }
+            break;
+        }
+        free(entry);
+    }
+    free(entry_list);
+	return NK_TRUE;
+}
+
+
+NK_Int  TFFILE_RemoveOldfile(NK_PChar pFilePath, NK_Int nTotal)
+{
+	struct dirent **entry_list;
+	NK_Int count;
+	struct stat buf;
+	NK_Int result = 0;
+	NK_Int i = 0, j = 0;
+	NK_Int nRmNumber = 0;
+
+	NK_Char strRmFile[128] = {0};
+	if(NK_Nil == pFilePath)
+	{
+		return NK_FALSE;
+	}
+
+	count = scandir(pFilePath, &entry_list, 0, alphasort);
+	if (count < 0)
+	{
+//		NK_ERROR("scandir err[%d] ERR!\n", count);
+		return NK_FALSE;
+	}
+	else if(count > 1000)
+	{
+		////1000
+		////1024
+		NK_ERROR("Directory file exception(count > 1024), forced to delete directory(count:%d To 0)\n",count);
+		count = 0;
+	}
+	else if(count == 1 && strlen((entry_list[i]->d_name)) == 0)
+	{
+		//count1 name  0 
+		count = 0;
+		NK_ERROR("Directory file exception(count = 1 name_len = 0) forced to delete directory");
+	}
+    if((count == 2 && (0 == strcmp(entry_list[0]->d_name,".")) && (0 == strcmp(entry_list[1]->d_name,".."))) || count == 0)
+    {
+        if(NK_Nil != entry_list)
+        {
+            for(i = 0; i < count; i++)
+            {
+                free(entry_list[i]);
+            }
+            free(entry_list);
+        }
+
+        if(rmdir(pFilePath) < 0)
+        {
+            return NK_FALSE;
+        }
+        return NK_TRUE;
+    }
+
+	for (i = 0; i < count; i++)
+	{
+        struct dirent *entry;
+        entry = entry_list[i];
+
+		memset(strRmFile, 0 , sizeof(strRmFile));
+		snprintf(strRmFile, sizeof(strRmFile), "%s/%s",pFilePath,entry->d_name);
+		memset(&buf, 0 , sizeof(struct stat));
+		if(0 != (result = stat(strRmFile,&buf)))
+		{
+			if(count -1 == i)
+			{
+				if(rmdir(pFilePath) < 0)
+				{
+					free(entry);
+					free(entry_list);
+					return NK_FALSE;
+				}
+			}
+			free(entry);
+			continue;
+		}
+		if((0 == strcmp(entry->d_name,".")) || (0 == strcmp(entry->d_name,"..")))
+		{
+       		free(entry);
+			continue;
+		}
+		if(S_ISREG(buf.st_mode)) ////
+		{
+			if(nRmNumber < nTotal)
+			{
+
+				TFFILE_RemoveFile(strRmFile); ////
+			}
+			else
+			{
+                for(j = i; j < count; j++)
+                {
+                    free(entry_list[j]);
+                }
+				break;
+			}
+
+			nRmNumber ++;
+//			NK_INFO(" rm %s is file \n", strRmFile);
+		}
+		if(S_ISDIR(buf.st_mode)) ////
+		{
+//			NK_INFO("%s is dir \n", strRmFile);
+		}
+       free(entry);
+    }
+    free(entry_list);
+    sync();
+	return NK_TRUE;
+}
+
+
+
+
+
