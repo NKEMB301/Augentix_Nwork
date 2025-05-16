@@ -1042,7 +1042,9 @@ static NK_Void *_WIFI_NetMatch_proc(void *arg)
 		memset(&stInfo, 0, sizeof(stInfo));
 		stInfo.bApLocalMode = 1;
 		stInfo.nAPPMatchType = u8BleFlag ? EN_NETMATCH_TYPE_BLUETOOTH : EN_NETMATCH_TYPE_QRCODE;
-		NK_DEBUG("rawData:%s", szData);
+		NK_DEBUG("Raw QR Code Data:%s", szData);
+
+		// Parse the scanned QR code data
 		if(_ParseDataInfo(szData, sizeof(szData), &stInfo) < 0)
 		{
 			nErrorCheckCnt++;
@@ -1057,6 +1059,7 @@ static NK_Void *_WIFI_NetMatch_proc(void *arg)
 			continue;
 		}
 
+		// Check whether it is a 4G mode or WiFi mode
 		if(NETMATCH_NET_MODE_4G == stInfo.mode)
 		{
 			NK_INFO("V=%c M=%d Token:%s apn:%s usr:%s psk:%s Lan:%s Zone:%d",
@@ -1078,12 +1081,15 @@ static NK_Void *_WIFI_NetMatch_proc(void *arg)
 			_SetParam(&stInfo, NK_Nil, EN_NETMATCH_TYPE_WIFI);
 		}
 
+		// Send the scanned QR info to the WiFi driver
 		if(_SetMode(stInfo.mode, &stInfo) < 0)
 		{
 			continue;
 		}
 		sleep(5);
 		nTimeout = 0;
+
+		// Check the connection status of the WiFi
 		while(_GetLinkStatus() == 0 && nTimeout < 35)
 		{
 			sleep(2);

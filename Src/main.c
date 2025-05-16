@@ -28,14 +28,16 @@ NK_Int app(NK_Int argc, const char* argv[])
 	NK_PVoid lParam = NK_NULL;
 	char SoftVer[32] = {0}, Build_time[32] = {0};
 
-	////
+	// Start the daemon_server
 	APIS_PROCESS_Init();
-	NK_KRand_Init();
+	
+	// Init the custom random number generator
+	// NK_KRand_Init();
 
-	////
+	//
 	APIS_THDManage_Init();
 
-	//////
+	// Setup the logging system
 	NK_LogV2()->setTerminalLevel(NKL_ERROR);
 #ifdef NK_TEST_FLAG
 	NK_LogV2()->setTerminalLevel(NK_LOG_ALL);
@@ -56,12 +58,14 @@ NK_Int app(NK_Int argc, const char* argv[])
 
 	NK_REGSDK_Init(NK_Nil);
 
+	// Init the Message queue and Timer
 	if(NK_FALSE == NK_MSG_Init(lParam))
 	{
 		printf("\033[41m%s:%d NK_MSG_Init failed!!!\033[0m\n", __FUNCTION__, __LINE__);
 	}
 
 	NK_CONFIG_SetStatus(SYS_STATUS_TYPE_AWAKEN_REASON, -1);
+	
 	//
 	SYSTEM_MODULE_E module = SYSTEM_MODULE_NET_INIT_BEFORE;
 	for(module = SYSTEM_MODULE_NET_INIT_BEFORE; module < SYSTEM_MODULE_END; module++)
@@ -105,5 +109,9 @@ NK_Int app(NK_Int argc, const char* argv[])
 
 NK_Int main (NK_Int argc, const char* argv[])
 {
+	NK_ERROR("\n\n\n=================================\n");
+	NK_ERROR("          Main Function         \n");
+	NK_ERROR("          Arg Count:%d          \n", argc);
+	NK_ERROR("\n\n\n=================================\n");
     return app(argc, argv);
 }

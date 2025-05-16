@@ -30,17 +30,17 @@
 
 
 typedef struct mq_attrib {
-char name[20];                 //name
+    char name[20];                 //name
 
-int maxElements;              //maxElements
-int elementLength;            //elementLength
-int curElementNum;            //curElementNum
+    int maxElements;              //maxElements
+    int elementLength;            //elementLength
+    int curElementNum;            //curElementNum
 
-caddr_t buff;                 //buff
-pthread_mutex_t mutex_buff;//mutex_buff
-pthread_cond_t cond;//cond
-//sem_t   clean_sem;        //sendmessage
-int bNoWaitingFlag;  //
+    caddr_t buff;                 //buff
+    pthread_mutex_t mutex_buff;//mutex_buff
+    pthread_cond_t cond;//cond
+    //sem_t   clean_sem;        //sendmessage
+    int bNoWaitingFlag;  //
 
 }mq_attrib,mq_attribstruct,mq_attrib_t;
 
