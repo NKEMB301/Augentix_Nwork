@@ -34,6 +34,8 @@ endif
 
 ## Build project
 all:
+# Run the install bash script
+	@bash install.sh
 	rm -rf $(PROGRAM) ${PROGRAM}_nostrip
 	rm -rf $(PROJ_ROOT_DIR)Bin/*.so $(PROJ_ROOT_DIR)Bin/*.a
 	rm -rf $(CONF_MID_LIB_PATH)
