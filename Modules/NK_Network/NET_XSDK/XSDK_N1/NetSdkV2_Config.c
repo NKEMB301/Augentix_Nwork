@@ -1063,6 +1063,7 @@ NK_Boolean SetFileData(NK_Int FileIndex, NK_PVoid Buf, NK_Int BufLen)
 			{
 				snprintf(strcmd, sizeof(strcmd), "mkdir -p %s", HTTPS_SERVER_CERT_DIR);
 				NK_System(strcmd);
+				NK_DEBUG("Cert dir is not exist, created a new dir\n");
 			}
 
 			if(0 == access(strFileName, F_OK))
@@ -1070,7 +1071,9 @@ NK_Boolean SetFileData(NK_Int FileIndex, NK_PVoid Buf, NK_Int BufLen)
 				memset(strcmd, 0, sizeof(strcmd));
 				snprintf(strcmd,sizeof(strcmd),"rm -rf %s",strFileName);
 				NK_System(strcmd);
+				NK_DEBUG("Certs are already exist, removing the existing one\n");
 			}
+
 			if(NK_FALSE == NK_AESAPI_EncryptDataToFile_Aes256((NK_UInt8 *)Buf,BufLen,strFileName))
 			{
 				Ret = NK_FALSE;
@@ -1207,33 +1210,46 @@ NetsdkV2_R_Certfile(NK_Int is_set, NK_JSON *reqJson, NK_JSON *resJson)
 	NK_N1Error nRet = NK_N1_ERR_NONE;
 	NK_PChar Date = NULL, DateMd5 = NULL, Name = NULL;
 	NK_PChar buffer = NULL;
+	NK_Char err_code[100] = "Invalid Operation";
 	NK_Int nMalloclen = 0, nDecodeDataLen = 0, nDataLen = 0, i = 0;
 	NK_Boolean bReInit = NK_FALSE;
 	static NK_Boolean LsatFilePem = NK_FALSE;
+	
+	NK_DEBUG("Received request on /netsdk/v2/R/Certfile \n");
 
 	// Fetch the Name info from the request
 	Name = NK_JSON_GetStringOnPath(reqJson, "$.Name", NK_Nil);
 	if(Name == NK_Nil)
 	{
 		nRet = NK_N1_ERR_INVALID_PARAM;
+		strncpy(err_code, "Invalid Request", sizeof(err_code));
 		goto EncryptFile_Response;
 	}
-
+	
 	// Fetch the Data info from the request
 	Date = NK_JSON_GetStringOnPath(reqJson, "$.Data", NK_Nil);
 	if(Date == NK_Nil)
 	{
 		nRet = NK_N1_ERR_INVALID_PARAM;
+		strncpy(err_code, "Invalid Request", sizeof(err_code));
 		goto EncryptFile_Response;
 	}
-
+	
 	// Fetch the Md5 info from the request
 	DateMd5 = NK_JSON_GetStringOnPath(reqJson, "$.Md5", NK_Nil);
 	if(DateMd5 == NK_Nil)
 	{
 		nRet = NK_N1_ERR_INVALID_PARAM;
+		strncpy(err_code, "Invalid Request", sizeof(err_code));
 		goto EncryptFile_Response;
 	}
+
+	// Print the received request body
+	NK_DEBUG("Request Body:\nName: %s\nData: ", Name);
+	for (int i = 0; i < strlen(Date); i++) {
+		printf("%c", Date[i]);
+	}
+	printf("\nMd5: %s\n", DateMd5);
 
 	// Find what certificate request we got
 	for(i = EN_PROTOCOL_CERTIFICATE_MAX - 1; i >= EN_PROTOCOL_CERTIFICATE_UNKNOWN; i--)
@@ -1247,6 +1263,7 @@ NetsdkV2_R_Certfile(NK_Int is_set, NK_JSON *reqJson, NK_JSON *resJson)
 	if(i < 0 || strlen(g_EncryptFile.strEncryptFile[i]) <= 0)
 	{
 		nRet = NK_N1_ERR_INVALID_PARAM;
+		strncpy(err_code, "Invalid Cert/key Type", sizeof(err_code));
 		goto EncryptFile_Response;
 	}
 
@@ -1255,6 +1272,7 @@ NetsdkV2_R_Certfile(NK_Int is_set, NK_JSON *reqJson, NK_JSON *resJson)
 		if(strlen(Date) == 0 || strlen(DateMd5) == 0)
 		{
 			nRet = NK_N1_ERR_INVALID_PARAM;
+			strncpy(err_code, "Invalid Data", sizeof(err_code));
 			goto EncryptFile_Response;
 		}
 
@@ -1270,6 +1288,13 @@ NetsdkV2_R_Certfile(NK_Int is_set, NK_JSON *reqJson, NK_JSON *resJson)
 		memset(buffer, 0, nMalloclen);
 		nDecodeDataLen = NK_Base64_DecodeV2(Date, buffer, nMalloclen);
 
+		// Print the decoded data
+		NK_DEBUG("Decoded Data: ");
+		for (int i = 0; i < nDecodeDataLen; i++) {
+			printf("%c", buffer[i]);
+		}
+		printf("\n");
+
 		if(nDecodeDataLen != -1)
 		{
 
@@ -1277,8 +1302,10 @@ NetsdkV2_R_Certfile(NK_Int is_set, NK_JSON *reqJson, NK_JSON *resJson)
 			if(NK_FALSE == SetFileData(i, buffer, nDecodeDataLen))
 			{
 				nRet = NK_N1_ERR_INVALID_PARAM;
+				strncpy(err_code, "Encrypt Failed", sizeof(err_code));
 				goto EncryptFile_Response;
 			}
+			NK_DEBUG("Data successfully encrypted and stored in the device\n");
 
 			// Get the file once it is store to cross verify
 			memset(buffer, 0, nMalloclen);
@@ -1286,8 +1313,23 @@ NetsdkV2_R_Certfile(NK_Int is_set, NK_JSON *reqJson, NK_JSON *resJson)
 			if(NK_FALSE == GetFileData(i, buffer, &nDataLen))
 			{
 				nRet = NK_N1_ERR_INVALID_PARAM;
+				strncpy(err_code, "Decrypt Failed", sizeof(err_code));
 				goto EncryptFile_Response;
 			}
+
+			// Print the stored data after decryption
+			NK_DEBUG("Stored Data after Decryption: ");
+			for (int i = 0; i < nDataLen; i++) {
+				printf("%c", buffer[i]);
+			}
+			printf("\n");
+
+			// Print the stored data after decryption in Hex
+			NK_DEBUG("Stored Data after Decryption in Hex\n");
+			for (int i = 0; i < nDataLen; i++) {
+				printf("%02X ", buffer[i]);
+			}
+			printf("\n");
 
 			// Calculate the Md5 hash for the decrypted cert/key data
 			NK_Char fw_md5[64] = {0};
@@ -1295,17 +1337,21 @@ NetsdkV2_R_Certfile(NK_Int is_set, NK_JSON *reqJson, NK_JSON *resJson)
 			NK_MD5_HASH_BUF(buffer, nDataLen, 1, fw_md5);
 			if(strlen(fw_md5) > 0)
 			{
+				NK_DEBUG("Calculated Md5: %s\n", fw_md5);
 				
 #ifdef NETSDK_CERT_MD5_CHECK
 				// Compare the calculated Md5 and received Md5 data
 				if(NK_False == NK_STRCMP(fw_md5, DateMd5))
 				{
 					printf("NK_STRCMP fail fw_md5:%s--DateMd5:%s\n",fw_md5,DateMd5);
+					strncpy(err_code, "Invalid Md5 Hash", sizeof(err_code));
 					nRet = NK_N1_ERR_INVALID_PARAM;
 				}
 				else
 #endif
 				{
+					NK_INFO("Valid Md5\n");
+
 					char *szCertName = NULL, *tmp;
 					szCertName = strtok_r(Name,".",&tmp);
 					if(NULL != szCertName)
@@ -1348,6 +1394,7 @@ NetsdkV2_R_Certfile(NK_Int is_set, NK_JSON *reqJson, NK_JSON *resJson)
 			else
 			{
 				nRet = NK_N1_ERR_INVALID_PARAM;
+				strncpy(err_code, "Md5 Calculate Failed", sizeof(err_code));
 				goto EncryptFile_Response;
 			}
 		}
@@ -1355,6 +1402,7 @@ NetsdkV2_R_Certfile(NK_Int is_set, NK_JSON *reqJson, NK_JSON *resJson)
 		{
 			nRet = NK_N1_ERR_INVALID_PARAM;
 			NK_ERROR("Decode Fail\n");
+			strncpy(err_code, "Decode Failed", sizeof(err_code));
 			goto EncryptFile_Response;
 		}
 	}
@@ -1379,14 +1427,14 @@ EncryptFile_Response:
 		if(NK_N1_ERR_NONE == nRet)
 		{
 
-			// Setting up the RTSP(s) server
+			// Update the RTSP(s) server
 			Update_CertFile();
 			NK_JSON_AddStringToObject(resJson, "StatusCode", "ok");
 		}
 		else
 		{
 			NK_JSON_AddStringToObject(resJson, "StatusCode", "error");
-			NK_JSON_AddStringToObject(resJson, "RetDetail", "Invalid Operation");
+			NK_JSON_AddStringToObject(resJson, "RetDetail", err_code);
 		}
 	}
 
