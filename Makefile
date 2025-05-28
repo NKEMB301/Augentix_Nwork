@@ -80,3 +80,7 @@ endif
 ## Clean rootfs
 clean_fs:
 	$(MAKE) -C $(BUILD_IMAGE_DIR)$(PLATFORM_SOC) clean_fs
+
+
+key:
+	@bash key_gen.sh
