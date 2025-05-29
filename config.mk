@@ -6,7 +6,7 @@
 PLATFORM := AUGENTIX
 
 ############################################
-CROSS_COMPILER = /home/vmukti/toolchains/arm-augentix-linux-uclibcgnueabihf/bin/arm-augentix-linux-uclibcgnueabihf-
+CROSS_COMPILER = /home/vmukti/toolchain/arm-augentix-linux-uclibcgnueabihf/bin/arm-augentix-linux-uclibcgnueabihf-
 PLATFORM_COMPILER_NICK = arm_augentix
 LSP_DIR =
 PLATFORM_CORP := Augentix
@@ -88,7 +88,7 @@ MK_FWMAGIC := "HC1705K_C3_VM"
 MK_BASE64_FWMAGIC := "SEMxNzA1S19DM19WTQ0K"
 BUILD_BIN_MODEL := AD-90ARWFBDP
 BUILD_ROM_MODEL := AD-90ARWFBDP
-BUILD_BIN_MODEL_EXT := AD-90ARWFBDP
+BUILD_BIN_MODEL_EXT := AD-90ARWFBDP_UN
 DEF_EXT += "-DSUPPORT_CONSUMER"
 DEF_EXT += "-DSUPPORT_AAC_DECODE"
 DEF_EXT += "-DBUILD_EXT_BIN"
