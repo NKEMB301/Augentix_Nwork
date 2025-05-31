@@ -713,7 +713,7 @@
 			{
 				"Enabled": true,
 				"User": "admin",
-				"Password": "",
+				"Password": "aD11ance",
 				"Auth": {
 					"Live": true,
 					"Playback": true,

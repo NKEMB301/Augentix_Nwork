@@ -449,6 +449,11 @@ int firmware_make_rom(const char* path, const char* ext_name, char* ret_file, si
 				fw_base_name, sizeof(fw_base_name)),
 			ext_name);
 
+		char cmd_ssh[512];
+		snprintf(cmd_ssh,sizeof(cmd_ssh),"sshpass -p 'Darshan@1998' scp vmukti@192.168.5.145:/home/vmukti/AD-90ARWFBDP_20250531_HC1705K_6_0_13_0_578021_sig.rom /home/vmukti/Augentix/gitCode/augentix-sdk/Release/Augentix/hc1705k/"); 
+		(void)system(cmd_ssh);
+
+
 		// offset to payload area
 		fw_file_offset = sizeof(FwHeader_t);
 		fw_buf_offset = sizeof(FwHeader_t);

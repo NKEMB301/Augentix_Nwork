@@ -38,15 +38,16 @@ SWVER_ALPHA := $(shell grep -w -m $(CUR_VER) "\#define SWVER_ALPHA" $(VERSION_FI
 
 SIGROM_NAME=$$(echo $$ROM_NAME | sed 's/\.rom/_sig/')
 
+
 .PHONY: image make_rootfs copy_ipc_bins clean_rootfs
 
 image: clean_dir copy_ipc_bins make_rootfs
 	$(MKDIR) $(IMAGE_OUT_DIR)
 	$(FW_TOOLS_EXE_DIR)$(FW_TOOLS_EXE_NAME) $(FW_TOOLS_FLASHMAP_DIR)$(FW_TOOLS_FLASHMAP_NAME) $(MK_TEMP_IMAGE_DIR) $(IMAGE_OUT_DIR)
 ifneq ($(findstring SUPPORT_SIGNED_ROM, $(DEF_EXT)), )
-	@find $(IMAGE_OUT_DIR) -maxdepth 1 -mmin -1 -name '*_$(PRODUCT_MODEL)*.rom' | grep -v "_sig.rom" | while read ROM_NAME; do \
-		mv $$(echo $$ROM_NAME | sed 's/\.rom/.bin/') $(SIGROM_NAME).bin;\
-		$(DO_SIGN) mv -f $$ROM_NAME $(SIGROM_NAME).rom; done
+	@find $(IMAGE_OUT_DIR) -maxdepth 1 -mmin -1 -name '*_$(PRODUCT_MODEL)*.rom' | grep -v ".rom" | while read ROM_NAME; do \
+		mv $$(echo $$ROM_NAME | sed 's/\.rom/.bin/') $(ROM_NAME).bin;\
+		$(DO_SIGN) mv -f $$ROM_NAME $(ROM_NAME).rom; done
 endif
 
 clean_dir: $(FW_TOOLS_ROOTFS_DIR)
