@@ -1,5 +1,7 @@
 # Ignore build output
 Release/
+mkfirmware_tool_x86
+daemon_server
 
 # Ignore external repo's
 SBOM/
