@@ -105,14 +105,23 @@ NK_Int NK_METADATA_ReadUser(pstCFG_USERINFO pConfigUser)
 		}
 		snprintf(szJosnPath, sizeof(szJosnPath), "$.User.List[%d].Auth.Live", i);
 		pConfigUser->stUser[*cnt].LivePermission = NK_METADATA_GetBoolean(szJosnPath, NK_True);
+		//printf("pConfigUser->stUser[*cnt].LivePermission :- %d\n\n",pConfigUser->stUser[*cnt].LivePermission);
+
 		snprintf(szJosnPath, sizeof(szJosnPath), "$.User.List[%d].Auth.Playback", i);
 		pConfigUser->stUser[*cnt].PlayPermission = NK_METADATA_GetBoolean(szJosnPath, NK_True);
+		//printf("pConfigUser->stUser[*cnt].PlayPermission :- %d\n\n",pConfigUser->stUser[*cnt].PlayPermission);
+
 		snprintf(szJosnPath, sizeof(szJosnPath), "$.User.List[%d].Auth.Setting", i);
 		pConfigUser->stUser[*cnt].SetPermission = NK_METADATA_GetBoolean(szJosnPath, NK_True);
+		//printf("pConfigUser->stUser[*cnt].SetPermission :- %d\n\n",pConfigUser->stUser[*cnt].SetPermission);
+
 		snprintf(szJosnPath, sizeof(szJosnPath), "$.User.List[%d].Auth.Backup", i);
 		pConfigUser->stUser[*cnt].BackupPermission = NK_METADATA_GetBoolean(szJosnPath, NK_True);
+		//printf("pConfigUser->stUser[*cnt].BackupPermission :- %d\n\n",pConfigUser->stUser[*cnt].BackupPermission);
+
 		snprintf(szJosnPath, sizeof(szJosnPath), "$.User.List[%d].Auth.PTZ", i);
 		pConfigUser->stUser[*cnt].PtzCtrlPermission = NK_METADATA_GetBoolean(szJosnPath, NK_True);
+		//printf("pConfigUser->stUser[*cnt].PtzCtrlPermission :- %d\n\n",pConfigUser->stUser[*cnt].PtzCtrlPermission);
 		(*cnt)++;
 	}
 
@@ -135,8 +144,11 @@ NK_Int NK_METADATA_SaveUser(pstCFG_USERINFO pConfigUser)
 	NK_Char szJsonPath[64] = {0};
 
 	NK_METADATA_UpdateString("$.User.DevID", pConfigUser->stEncrypt.strDevID);
+	//printf("SaveUser pConfigUser->stEncrypt.strDevID,:- %s\n\n",pConfigUser->stEncrypt.strDevID);
+
 	for(i = 0; i < NK_METADATA_GetMaxSize("$.User.List", USER_LIST_MAX); i++)
 	{
+		//printf("Inside for Loop of SaveUser\n\n");
 		snprintf(szJsonPath, sizeof(szJsonPath), "$.User.List[%d].Enabled", i);
 		NK_METADATA_UpdateBoolean(szJsonPath, pConfigUser->stUser[i].bEnable);
 		
@@ -168,25 +180,37 @@ NK_Int NK_METADATA_SaveUser(pstCFG_USERINFO pConfigUser)
 										strlen(pConfigUser->stUser[i].strUserpaswd), (NK_Byte *)strPass, &nLen))
 		{
 			snprintf(szJsonPath, sizeof(szJsonPath), "$.User.List[%d].Password", i);
+			printf("SaveUser strPass:- %s\n\n",strPass);
 			NK_METADATA_UpdateString(szJsonPath, strPass);
 		}
 #else
 		if(NK_TRUE == _AesEncrypt(pConfigUser->stUser[i].strUserpaswd, strPass, &nLen, pConfigUser->stEncrypt.strDevID))
 		{
 			snprintf(szJsonPath, sizeof(szJsonPath), "$.User.List[%d].Password", i);
+			//printf("SaveUser strPass_1:- %s\n\n",strPass);
 			NK_METADATA_UpdateString(szJsonPath, strPass);
 		}
 #endif
 		snprintf(szJsonPath, sizeof(szJsonPath), "$.User.List[%d].Auth.Live", i);
 		NK_METADATA_UpdateBoolean(szJsonPath, pConfigUser->stUser[i].LivePermission);
+		//printf("pConfigUser->stUser[i].LivePermission :- %d\n\n",pConfigUser->stUser[i].LivePermission);
+
+
 		snprintf(szJsonPath, sizeof(szJsonPath), "$.User.List[%d].Auth.Playback", i);
 		NK_METADATA_UpdateBoolean(szJsonPath, pConfigUser->stUser[i].PlayPermission);
+		//printf("pConfigUser->stUser[i].PlayPermission :- %d\n\n",pConfigUser->stUser[i].PlayPermission);
+
 		snprintf(szJsonPath, sizeof(szJsonPath), "$.User.List[%d].Auth.Setting", i);
 		NK_METADATA_UpdateBoolean(szJsonPath, pConfigUser->stUser[i].SetPermission);
+		//printf("pConfigUser->stUser[i].SetPermission :- %d\n\n",pConfigUser->stUser[i].SetPermission);
+
 		snprintf(szJsonPath, sizeof(szJsonPath), "$.User.List[%d].Auth.Backup", i);
 		NK_METADATA_UpdateBoolean(szJsonPath, pConfigUser->stUser[i].BackupPermission);
+		//printf("pConfigUser->stUser[i].BackupPermission :- %d\n\n",pConfigUser->stUser[i].BackupPermission);
+
 		snprintf(szJsonPath, sizeof(szJsonPath), "$.User.List[%d].Auth.PTZ", i);
 		NK_METADATA_UpdateBoolean(szJsonPath, pConfigUser->stUser[i].PtzCtrlPermission);
+		//printf("pConfigUser->stUser[i].PtzCtrlPermission :- %d\n\n",pConfigUser->stUser[i].PtzCtrlPermission);
 
 		//Monopoly
 		//MonopolyKey
