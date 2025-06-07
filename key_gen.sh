@@ -20,7 +20,7 @@ else
     # Certificate details
     DAYS_VALID=730
     KEY_SIZE=2048
-    SUBJECT="/C=IN/ST=Gujarat/L=Ahmedabad/O=Adiance/OU=YourDept/CN=yourdomain.com"
+    SUBJECT="/C=IN/ST=Gujarat/L=Ahmedabad/O=Adiance/OU=YourDept/CN=camera.local"
 
     # Generate private key
     openssl genrsa -out "$HTTPS_KEY" $KEY_SIZE
