@@ -9,6 +9,8 @@ NK_Int NK_METADATA_ReadUser(pstCFG_USERINFO pConfigUser)
 
 	NK_Int i = 0, *cnt = &pConfigUser->nUserCount;
 	NK_Char szJosnPath[64] = {0};
+	static NK_Bool user_first_read = true;
+	static NK_Bool pwd_first_read = true;
 
 	NK_METADATA_GetString("$.User.DevID", pConfigUser->stEncrypt.strDevID, sizeof(pConfigUser->stEncrypt.strDevID),"");
 	*cnt = 0;
@@ -21,35 +23,86 @@ NK_Int NK_METADATA_ReadUser(pstCFG_USERINFO pConfigUser)
 		{
 			continue;
 		}
+		
+		// Read the user name and decrypt the data if it is not it's first read
 		snprintf(szJosnPath, sizeof(szJosnPath), "$.User.List[%d].User", i);
-		NK_METADATA_GetString(szJosnPath, pConfigUser->stUser[*cnt].strUserName, sizeof(pConfigUser->stUser[*cnt].strUserName), "admin");
+		NK_Char strName[256] = {0};
+		NK_Char strOutName[128] = {0};
+		NK_Int nLen = sizeof(strOutName);
+		NK_METADATA_GetString(szJosnPath, strName, sizeof(strName), "");
+
+		if (user_first_read) {
+				
+			// Ignore the decryption for the first read,
+			// since the data in the User.json file actually is a plain text
+			// after this, the data will be encrypted and needed the decryption.
+			snprintf(pConfigUser->stUser[*cnt].strUserName, sizeof(pConfigUser->stUser[*cnt].strUserName), "%s", strName);
+			user_first_read = false;
+			
+		} else {
+			
+			#if (defined(AUGENTIX))
+					if(NK_TRUE == NK_AESAPI_DecryptData_Aes256Base64((NK_Byte *)strName, strlen(strName), (NK_Byte *)strOutName, &nLen))
+					{
+						snprintf(pConfigUser->stUser[*cnt].strUserName, sizeof(pConfigUser->stUser[*cnt].strUserName), "%s", strOutName);
+					}
+					else
+					{
+						memset(strOutName, 0, sizeof(strOutName));
+						nLen =  sizeof(strOutName);
+						if(NK_TRUE == _AesDecrypt(strName, strOutName, &nLen, pConfigUser->stEncrypt.strDevID))
+						{
+							snprintf(pConfigUser->stUser[*cnt].strUserName, sizeof(pConfigUser->stUser[*cnt].strUserName), "%s", strOutName);
+						}
+					}
+					memset(strOutName, 0, sizeof(strOutName));
+			#else
+					if(NK_TRUE == _AesDecrypt(strName, strOutName, &nLen, pConfigUser->stEncrypt.strDevID))
+					{
+						snprintf(pConfigUser->stUser[i].strUserName, sizeof(pConfigUser->stUser[i].strUserName), "%s", strOutName);
+					}
+			#endif
+		}
+
+		// Read the user password and decrypt the data if it is not it's first read
 		snprintf(szJosnPath, sizeof(szJosnPath), "$.User.List[%d].Password", i);
-		//
 		NK_Char strPass[256] = {0};
 		NK_Char strOutPass[128] = {0};
-		NK_Int nLen = sizeof(strOutPass);
+		nLen = sizeof(strOutPass);
 		NK_METADATA_GetString(szJosnPath, strPass, sizeof(strPass), "");
-#if (defined(AUGENTIX))
-		if(NK_TRUE == NK_AESAPI_DecryptData_Aes256Base64((NK_Byte *)strPass, strlen(strPass), (NK_Byte *)strOutPass, &nLen))
-		{
-			snprintf(pConfigUser->stUser[*cnt].strUserpaswd, sizeof(pConfigUser->stUser[*cnt].strUserpaswd), "%s", strOutPass);
+		
+		if (pwd_first_read) {
+			
+			// Ignore the decryption for the first read,
+			// since the data in the User.json file actually is a plain text
+			// after this, the data will be encrypted and needed the decryption.
+			snprintf(pConfigUser->stUser[*cnt].strUserpaswd, sizeof(pConfigUser->stUser[*cnt].strUserpaswd), "%s", strPass);
+			pwd_first_read = false;
+			
+		} else {
+			
+			#if (defined(AUGENTIX))
+					if(NK_TRUE == NK_AESAPI_DecryptData_Aes256Base64((NK_Byte *)strPass, strlen(strPass), (NK_Byte *)strOutPass, &nLen))
+					{
+						snprintf(pConfigUser->stUser[*cnt].strUserpaswd, sizeof(pConfigUser->stUser[*cnt].strUserpaswd), "%s", strOutPass);
+					}
+					else
+					{
+						memset(strOutPass, 0, sizeof(strOutPass));
+						nLen =  sizeof(strOutPass);
+						if(NK_TRUE == _AesDecrypt(strPass, strOutPass, &nLen, pConfigUser->stEncrypt.strDevID))
+						{
+							snprintf(pConfigUser->stUser[*cnt].strUserpaswd, sizeof(pConfigUser->stUser[*cnt].strUserpaswd), "%s", strOutPass);
+						}
+					}
+					memset(strOutPass, 0, sizeof(strOutPass));
+			#else
+					if(NK_TRUE == _AesDecrypt(strPass, strOutPass, &nLen, pConfigUser->stEncrypt.strDevID))
+					{
+						snprintf(pConfigUser->stUser[i].strUserpaswd, sizeof(pConfigUser->stUser[i].strUserpaswd), "%s", strOutPass);
+					}
+			#endif
 		}
-		else
-		{
-			memset(strOutPass, 0, sizeof(strOutPass));
-			nLen =  sizeof(strOutPass);
-			if(NK_TRUE == _AesDecrypt(strPass, strOutPass, &nLen, pConfigUser->stEncrypt.strDevID))
-			{
-				snprintf(pConfigUser->stUser[*cnt].strUserpaswd, sizeof(pConfigUser->stUser[*cnt].strUserpaswd), "%s", strOutPass);
-			}
-		}
-		memset(strOutPass, 0, sizeof(strOutPass));
-#else
-		if(NK_TRUE == _AesDecrypt(strPass, strOutPass, &nLen, pConfigUser->stEncrypt.strDevID))
-		{
-			snprintf(pConfigUser->stUser[i].strUserpaswd, sizeof(pConfigUser->stUser[i].strUserpaswd), "%s", strOutPass);
-		}
-#endif
 		snprintf(szJosnPath, sizeof(szJosnPath), "$.User.List[%d].Auth.Live", i);
 		pConfigUser->stUser[*cnt].LivePermission = NK_METADATA_GetBoolean(szJosnPath, NK_True);
 		snprintf(szJosnPath, sizeof(szJosnPath), "$.User.List[%d].Auth.Playback", i);
@@ -86,12 +139,31 @@ NK_Int NK_METADATA_SaveUser(pstCFG_USERINFO pConfigUser)
 	{
 		snprintf(szJsonPath, sizeof(szJsonPath), "$.User.List[%d].Enabled", i);
 		NK_METADATA_UpdateBoolean(szJsonPath, pConfigUser->stUser[i].bEnable);
-		snprintf(szJsonPath, sizeof(szJsonPath), "$.User.List[%d].User", i);
-		NK_METADATA_UpdateString(szJsonPath, pConfigUser->stUser[i].strUserName);
-		//
-		NK_Char strPass[256] = {0};
-		NK_Int nLen = sizeof(strPass);
+		
+		// Encrypt and save the user name	
+		NK_Char strName[256] = {0};
+		NK_Int nLen = sizeof(strName);
 #if (defined(AUGENTIX))
+
+		if(NK_TRUE == NK_AESAPI_EncryptData_Aes256Base64((NK_Byte *)pConfigUser->stUser[i].strUserName,
+										strlen(pConfigUser->stUser[i].strUserName), (NK_Byte *)strName, &nLen))
+		{
+			snprintf(szJsonPath, sizeof(szJsonPath), "$.User.List[%d].User", i);
+			NK_METADATA_UpdateString(szJsonPath, strName);
+		}
+#else
+		if(NK_TRUE == _AesEncrypt(pConfigUser->stUser[i].strUserName, strName, &nLen, pConfigUser->stEncrypt.strDevID))
+		{
+			snprintf(szJsonPath, sizeof(szJsonPath), "$.User.List[%d].User", i);
+			NK_METADATA_UpdateString(szJsonPath, strName);
+		}
+#endif
+
+		// Encrypt and save the password
+		NK_Char strPass[256] = {0};
+		nLen = sizeof(strPass);
+#if (defined(AUGENTIX))
+
 		if(NK_TRUE == NK_AESAPI_EncryptData_Aes256Base64((NK_Byte *)pConfigUser->stUser[i].strUserpaswd,
 										strlen(pConfigUser->stUser[i].strUserpaswd), (NK_Byte *)strPass, &nLen))
 		{

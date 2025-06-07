@@ -1694,24 +1694,32 @@ static int rtsp_venc_hook(char *stream_name,VENC_t* channal_venc)
 	stCFG_VIDEOINFO stCfgVideo;
 	memset(&stCfgVideo, 0, sizeof(stCfgVideo));
 	NK_CONFIG_GetParam(EN_CFG_CMD_SYS_VIDEOCFG, &stCfgVideo, sizeof(stCFG_VIDEOINFO));
+
 	if ((0 == strcmp(stream_name, "ch0_0.264"))
 		|| (0 == strcmp(stream_name, "ch1/main/av_stream"))) {
+
 		if (EN_ENCODE_H265 == stCfgVideo.stVideoEncode[0].enEncodeType
 		|| EN_ENCODE_H265_PLUS == stCfgVideo.stVideoEncode[0].enEncodeType)
 		{
 			channal_venc->codeType = RTP_TYPE_DYNAMIC_H265;
-		}else if (EN_ENCODE_H264 == stCfgVideo.stVideoEncode[0].enEncodeType
+		
+		} else if (EN_ENCODE_H264 == stCfgVideo.stVideoEncode[0].enEncodeType
 		|| EN_ENCODE_H264_PLUS == stCfgVideo.stVideoEncode[0].enEncodeType)
 		{
 			channal_venc->codeType = RTP_TYPE_DYNAMIC;
 		}
+		
 		channal_venc->resWidth = stCfgVideo.stVideoEncode[0].nWidth;
 		channal_venc->resHeight = stCfgVideo.stVideoEncode[0].nHeight;
 		channal_venc->resWidth = stCfgVideo.stVideoEncode[0].nFrameRate;
+	
 	}else {
+	
 		if (EN_ENCODE_H265 == stCfgVideo.stVideoEncode[1].enEncodeType
 		|| EN_ENCODE_H265_PLUS == stCfgVideo.stVideoEncode[1].enEncodeType)
+		{
 			channal_venc->codeType = RTP_TYPE_DYNAMIC_H265;
+		}	
 		else if (EN_ENCODE_H264 == stCfgVideo.stVideoEncode[1].enEncodeType
 		|| EN_ENCODE_H264_PLUS == stCfgVideo.stVideoEncode[1].enEncodeType)
 		{

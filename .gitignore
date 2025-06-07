@@ -1,0 +1,8 @@
+# Ignore build output
+Release/
+
+# Ignore external repo's
+SBOM/
+
+# Ignore editor files
+.vscode/

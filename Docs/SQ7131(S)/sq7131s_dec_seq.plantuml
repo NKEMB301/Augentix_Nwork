@@ -1,0 +1,122 @@
+@startuml
+
+title SQ7131S Decryption Flow
+
+== SE Decryption ==
+
+group Check MAC
+
+    ' generate the MAC value for the IO key and cipher inData
+    note over SoC: Cipher data: Mac[32bytes] + Actual encrypted data
+    SoC -> SE: Generate the MAC value for the encrypted data and IO key
+    return MAC value
+    SoC -> SoC: Compare the generated Mac from SE with the Mac in cipher data
+    |||
+
+    alt Mac mismatched
+
+        SoC -> SoC: Stop the decryption process
+
+    else Mac matched
+
+        group Generate IO Protection Key
+
+            SoC -> SE: Read the UID
+            return SE_UID
+            |||
+
+            SoC -> SoC: Compute the SHA256 hash for the **SE_UID**
+            note left: **SE_UID_HASH**
+            |||
+
+            SoC -> SoC: Concatenate the\n **SE_UID**, **SE_UID_HASH**, **APP_MAGIC_NUM**
+            SoC -> SoC: Compute the SHA256 hash of the concatenated values
+            note left: **ioKey**
+            |||
+        end
+        |||
+
+        ' Process the ecnrypted data from the cipher to be decrypt
+        loop Process ecnrypted data
+
+            group Encrypt the cipher on SoC
+
+                SoC -> SE: Read the UID
+                return UID
+                |||
+
+                SoC -> SE: Get the Random number
+                return Random number [32 bytes]
+                note left: **trng1**
+                |||
+
+                ' Generate the nonce value for the SE inernal key buffer
+                SoC -> SE: Trigger the nonce generation from **trng1**
+                return Random number used as a second input\n to the nonce generation
+                note right: Store the Nonce in\n **SE_Internal_Key** buffer
+                note left: **trng2**
+                |||
+
+                ' Generate the Nonce on the SoC using the TRNG_1, TRNG_2 & Def_values
+                SoC -> SoC: Concatenate the,\n **trng2**, **trng1**[20bytes]\n **CommandCode**[0x16], **MODE**[0x00], 0x00}
+                SoC -> SoC: Compute the SHA256 hash for the concatenated value.
+                note over SoC: This hash value is our **trng3**.
+                |||
+
+                ' Generate the encryption key which will used to encrypt the inData
+                SoC -> SoC: Concatenate the **ioKey** and **trng3**[16bytes]
+                SoC -> SoC: Compute the SHA256 hash for the concatenated value.
+                note over SoC: **encryptionKey**
+                |||
+
+                ' Generate the MAC value for the inData
+                SoC -> SoC: Concatenate the **trng3**, **ioKey**, and **inData**
+                SoC -> SoC: Compute the SHA256 hash for the concatenated value.
+                note over SoC: **MAC** value for the inData
+                |||
+
+                ' Encrypt the inData
+                SoC -> SoC: XOR the **inData** with **encryptionKey**
+                SoC -> SoC: Append the **MAC** value in the XOR'ed inData
+                |||
+            end
+            |||
+
+            group Decrypt cipher on SE 
+                
+                SoC -> SE: Trigger the decryption for **inData**
+                note left: Decrypt Config: MODE-0x15, Slot-0x08, AES-256
+                return SE **outData** + **trng4**[nonce]
+                note right: Decrypted with AES key and encrypted with the Protection_key\n this protection key is generated\n from ioKey and trng4[nonce]
+                |||
+            end
+            |||
+
+            group Decrypt AES outData on SoC
+
+                ' Generate the decryption key which will used to decrypt the outData
+                SoC -> SoC: Concatenate the **ioKey** and **trng4**[16bytes]
+                SoC -> SoC: Compute the SHA256 hash for the concatenated value.
+                note over SoC: **Protection_key** on SoC
+                |||
+
+                ' Decrypt the data
+                SoC -> SoC: XOR the **outData** with **Protection_key**
+                note over SoC: Plain text data
+                |||
+            end
+            |||
+        end
+        |||
+
+        note over SoC: Clear the IO key fron SoC
+        |||
+
+        SoC -> SoC: Remove the padded data from the final plain text data
+        note over SoC: Decrypted data
+    end
+
+end
+
+
+@enduml

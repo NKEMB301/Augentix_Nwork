@@ -34,8 +34,8 @@ endif
 
 ## Build project
 all:
-# Run the install bash script
-	@bash install.sh
+# Run the bash script to install SBOM
+# @bash install.sh
 	rm -rf $(PROGRAM) ${PROGRAM}_nostrip
 	rm -rf $(PROJ_ROOT_DIR)Bin/*.so $(PROJ_ROOT_DIR)Bin/*.a
 	rm -rf $(CONF_MID_LIB_PATH)
@@ -61,6 +61,9 @@ endif
 	-rm -rf $(PROJ_ROOT_DIR)Bin/*.so
 	-rm -rf $(PROJ_ROOT_DIR)Bin/*.a
 	-rm -rf $(CONF_MID_LIB_PATH)
+	-rm -rf $(MK_TOOLS_DIR)/usr.jffs2
+	-rm -rf $(MK_TOOLS_DIR)/usr.sig
+	-rm -rf $(MK_TOOLS_DIR)/usr.sqsh4
 
 ## Make image
 image: all
@@ -82,5 +85,6 @@ clean_fs:
 	$(MAKE) -C $(BUILD_IMAGE_DIR)$(PLATFORM_SOC) clean_fs
 
 
+## Generate the default Https key pair
 key:
 	@bash key_gen.sh

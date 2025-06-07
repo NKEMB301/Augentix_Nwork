@@ -34,12 +34,14 @@ NK_Int NK_CONFIG_Init(NK_PChar strFileDir)
 		}
 	#endif
 	NK_Boolean bUpdateKey = NK_TRUE;
+	NK_DEBUG("Going to update the SE keys\n");
 	if(NK_FALSE == NK_AESAPI_SE_UpdateKey(EN_AES_KEY_HTTPS))
 	{
 		NK_ERROR("NK_AESAPI_SE_UpdateKey Failed!");
 	}
 	else
 	{
+		NK_INFO("NK_AESAPI_SE_UpdateKey Success!");
 		if(NK_FALSE == NK_AESAPI_SetUpdatedKey(bUpdateKey))
 		{
 			NK_ERROR("NK_AESAPI_SetUpdatedKey Failed!");

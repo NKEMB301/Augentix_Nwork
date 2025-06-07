@@ -4,8 +4,6 @@
 #include <NkEmbedded/stdlib.h>
 #include <NkEmbedded/logv2.h>
 
-int EncryptTwoFiles(void);
-
 #define NK_LOG_CONFIG "/etc/jffs2/config/log.config"
 
 void _main_handle_sig(NK_Int signo)
@@ -77,8 +75,6 @@ NK_Int app(NK_Int argc, const char* argv[])
 			printf("\033[41m%s:%d NK_SYSTEM_Start %d failed!!!\033[0m\n", __FUNCTION__, __LINE__, module);
 		}
 	}
-
-	EncryptTwoFiles();
 
 	/////
 	if(NK_FALSE == NK_DISPATCH_Start(lParam))

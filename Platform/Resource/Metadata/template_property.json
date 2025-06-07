@@ -519,7 +519,7 @@
 		"PowerFrequencyProperty": {"type": "int", "opt": [0, 50, 60]},
 		"NetworkModeProperty": {"type": "string", "opt": ["Auto", "Wifi", "Gsm", "Wired"]},
 		"LowBatAlarmPushThresholdProperty": {"type": "int"},
-		"PromptSoundTypeProperty": {"type": "string", "opt": ["Chinese", "English", "German", "Japanese", "Russian", "Korean", "Spanish", "Portuguese", "French", "Thai", "Vietnam"]},
+		"PromptSoundTypeProperty": {"type": "string", "opt": ["English", "German", "Japanese", "Russian", "Korean", "Spanish", "Portuguese", "French", "Thai", "Vietnam"]},
 		"PromptSoundEncFmtProperty": {"type": "int", "opt": [0, 1, 2, 3, 4]},
 		"LineTypeProperty": {"type": "int"},
 		"RebootStatusProperty": {"type": "int"},

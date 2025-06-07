@@ -145,6 +145,8 @@ NK_Boolean NK_SE_Init()
 		NK_ERROR("NK_SE_Core_info_get_uid failed ret:%d", ret);
 		return NK_FALSE;
 	}
+	NK_INFO("SE UID: %s\n", uid);
+
 #if defined(SUPPORT_SQ7131S)
 	if(EN_SE_CHIP_TYPE_SQ7131S == NK_SE_GetSEType())
 	{
@@ -154,6 +156,8 @@ NK_Boolean NK_SE_Init()
 			NK_ERROR("io_protection_key_provision_unlock failed");
 			return NK_FALSE;
 		}
+		NK_DEBUG("io_protection_key_provision_unlock Done\n");
+		
 		if(0 == access(SE_EC_SHAREKEY_PATH, F_OK))
 		{
 			pthread_mutex_lock(&SE_TRNG_Mutex_Lock);
@@ -164,15 +168,15 @@ NK_Boolean NK_SE_Init()
 				NK_ERROR("io_protection_key_provision_lock failed");
 				return NK_FALSE;
 			}
+			NK_DEBUG("io_protection_key_provision_lock Done\n");
 		}
 	}
 #endif
 
 	bSupportIC = NK_TRUE;
-	NK_INFO("The secure element libarary is initialized. i2c_bus_id : %d", DEV_GPIO_SE_I2C);
+	NK_INFO("The secure element is initialized. i2c_bus_id : %d", DEV_GPIO_SE_I2C);
 
 	return NK_TRUE;
-
 }
 
 NK_Boolean sha256_openssl(const unsigned char *input, size_t input_len, unsigned char *output)
@@ -193,10 +197,13 @@ NK_Boolean sha256_openssl(const unsigned char *input, size_t input_len, unsigned
 
 static NK_Boolean secure_storage_provision(enSESlotNum enSlotNum, NK_Byte *secret_key, NK_Int nKeySize)
 {
+	
 	if (NK_Nil == secret_key || SE_AES_KEY_LEN != nKeySize)
 	{
 		return NK_FALSE;
 	}
+	NK_DEBUG("secure_storage_provision\n");
+	
 	int ret = 0, offset = 0;
 	unsigned char uid[16] = {0};
 	unsigned char io_protection_key[32] = {0};
@@ -208,12 +215,14 @@ static NK_Boolean secure_storage_provision(enSESlotNum enSlotNum, NK_Byte *secre
 	unsigned char write_input[64] = {0};
 	unsigned char dataSlotZoneConfigState[2] = {0};
 
+	// Get the SE UID
 	ret = NK_SE_GetUid(uid, sizeof(uid));
 	if (NK_TRUE != ret)
 	{
 		NK_ERROR("Cannot get the UID");
 		return NK_FALSE;
 	}
+	NK_INFO("SE UID: %s\n", uid);
 
 #if defined(SUPPORT_SQ7131S)
 	if(EN_SE_CHIP_TYPE_SQ7131S == NK_SE_GetSEType())
@@ -224,22 +233,29 @@ static NK_Boolean secure_storage_provision(enSESlotNum enSlotNum, NK_Byte *secre
 			NK_ERROR("Core_read_config_zone failed");
 			return NK_FALSE;
 		}
-
+		
 		if (dataSlotZoneConfigState[1] == 0xFF)
 		{
-			NK_ERROR("Please lock dataSlotZoneConfig");
+			NK_ERROR("Please lock Data Slot Zone\n");
 			return NK_FALSE;
 		}
+		NK_ERROR("Data Slot Zone is unlocked, can proceed with the key update\n");
+
 		unsigned char app_magic_num[32] = {0};
 		memcpy(app_magic_num, APP_MAGIC_NUM, sizeof(app_magic_num));
 		ret = gen_io_protection_key(app_magic_num, sizeof(app_magic_num), io_protection_key);
+		
+		// Generating the IO protection key from the APP_MAGIC_NUM
 		if (NK_FALSE == ret)
 		{
 			NK_ERROR("gen_io_protectio_key failed");
 			return NK_FALSE;
 		}
+		NK_DEBUG("Successfully derived the IO key from the SoC\n");
 	}
 #else
+
+	// Use the TRN as an IO protection key
 	if (EN_SE_CHIP_TYPE_SQ7131 == NK_SE_GetSEType())
 	{
 		ret = NK_SE_GetRandom(io_protection_key, sizeof(io_protection_key));
@@ -247,34 +263,45 @@ static NK_Boolean secure_storage_provision(enSESlotNum enSlotNum, NK_Byte *secre
 		{
 			return NK_FALSE;
 		}
+		NK_DEBUG("Got the Random number from the SE\n");
 
+		// Writing the io_protection_key in slot_22
 		ret = NK_SE_Core_write_zone(WRITE_MODE_DATA_32, EN_SE_SLOT_22, 0, io_protection_key);
 		if (ret)
 		{
 			NK_ERROR("Core_write_zone failed ret:0X%02X", ret);
 			return NK_FALSE;
 		}
+		NK_DEBUG("Writing IO protection key on SE is Success\n");
 	}
-#endif // defined(SUPPORT_SQ7131S)
+#endif
 	else
 	{
 		return NK_FALSE;
 	}
 
-	/* Step 4: Encrypted Write Secret Key into slot08 */
-	/* Step 4.1: Nonce */
+	/* Step 4: Encrypted Write of Secret Key into slot08 */
+	/* Step 4.1: Generate temp internal_key: SHA256(TRNG_2 + TRNG_1:20 + \x16\x00\x00) */
 	ret = NK_SE_Core_randomEX(random_output);
 	if (ret)
 	{
 		NK_ERROR("Core_random failed ret:0X%02X", ret);
 		return NK_FALSE;
 	}
+	NK_DEBUG("Got the first random number from SE\n");
+
+	// Trigger the Nonce generation on SE using the "random_output"
+	// The Nonce will be stored in the SE internal key buffer temporarly
+	// Then it will return the second random number which is used to generate the Nonce
 	ret = NK_SE_Core_nonce_randEX(random_output, nonce_output);
 	if (ret)
 	{
 		NK_ERROR("Core_nonce_rand failed ret:0X%02X", ret);
 		return NK_FALSE;
 	}
+	NK_DEBUG("Generated the Nonce on SE from random number\n");
+	
+	// Deriving the Nonce from the SoC side using the "nonce_output + random_output + some constants"
 	memset(sha256_input, 0, sizeof(sha256_input));
 	offset = 0;
 	memcpy(sha256_input + offset, nonce_output, sizeof(nonce_output));
@@ -290,8 +317,9 @@ static NK_Boolean secure_storage_provision(enSESlotNum enSlotNum, NK_Byte *secre
 	}
 	memset(internal_key, 0, sizeof(internal_key));
 	memcpy(internal_key, sha256_output, sizeof(internal_key));
+	NK_DEBUG("Derived the Nonce on SoC side\n");
 
-	/* Step 4.2: Gendig */
+	/* Step 4.2: Generate digest and update the internal key [final Internal key on SE] */
 	ret = NK_SE_Core_gendig(GENDIG_ZONE_DATA, 22 << 8, NULL, 0);
 	if (ret)
 	{
@@ -299,6 +327,9 @@ static NK_Boolean secure_storage_provision(enSESlotNum enSlotNum, NK_Byte *secre
 		return NK_FALSE;
 	}
 	offset = 0;
+	NK_DEBUG("Generated the Internal key on SE side\n");
+
+	// Derive the final Internal key on the SoC side
 	memset(sha256_input, 0, sizeof(sha256_input));
 	memcpy(sha256_input + offset, io_protection_key, sizeof(io_protection_key));
 	offset += sizeof(io_protection_key);
@@ -312,6 +343,7 @@ static NK_Boolean secure_storage_provision(enSESlotNum enSlotNum, NK_Byte *secre
 	offset += 25;
 	memcpy(sha256_input + offset, internal_key, sizeof(internal_key));
 	offset += sizeof(internal_key);
+	
 	ret = sha256_openssl(sha256_input, offset, sha256_output);
 	if (NK_FALSE == ret)
 	{
@@ -319,6 +351,7 @@ static NK_Boolean secure_storage_provision(enSESlotNum enSlotNum, NK_Byte *secre
 	}
 	memset(internal_key, 0, sizeof(internal_key));
 	memcpy(internal_key, sha256_output, sizeof(internal_key));
+	NK_DEBUG("Derived the Internal key on the SoC side\n");
 
 	/* Step 4.3: Encrypted Write Secret Key into slot08
 	 * Noted: The secret key is encrypted with the internal key by xor-ing the secret key with the the internal key
@@ -347,22 +380,28 @@ static NK_Boolean secure_storage_provision(enSESlotNum enSlotNum, NK_Byte *secre
 	{
 		return NK_FALSE;
 	}
+	NK_DEBUG("Calculated the MAC for the AES key\n");
 
-	/* Step 4.3.2: Write to slot08 */
+	/* Step 4.3.2: XOR the AES key using the internal key */
 	offset = 0;
 	for (size_t i = 0; i < nKeySize; i++)
 	{
 		write_input[offset++] = secret_key[i] ^ internal_key[i];
 	}
+
+	// Append the MAC in the encrypted data
 	memcpy(write_input + offset, sha256_output, sizeof(sha256_output));
 	offset += sizeof(sha256_output);
-	NK_INFO("Call NK_SE_Core_write");
+	NK_DEBUG("Successfully encrypted the AES key and append the MAC with it\n");
+	
+	// Trigger the AES key enc write to the SE
 	ret = NK_SE_Core_write(WRITE_MODE_DATA_32, enSlotNum << 8, write_input, offset);
 	if (ret)
 	{
 		NK_ERROR("Core_write failed ret:0X%02X", ret);
 		return NK_FALSE;
 	}
+	NK_DEBUG("AES key update Success\n");
 
 	return NK_TRUE;
 }
@@ -373,6 +412,8 @@ NK_Boolean NK_SE_UpdateKey_EX(int nSlotUsed)
 	{
 		return NK_FALSE;
 	}
+	NK_DEBUG("Going to update the SE keys\n");
+
 	static NK_Boolean bInit[SE_SLOT_NUM] = {0};
 	if (NK_TRUE == bInit[nSlotUsed])
 	{
@@ -382,6 +423,8 @@ NK_Boolean NK_SE_UpdateKey_EX(int nSlotUsed)
 	int ret = 0;
 	NK_Byte strKey[32] = {0};
 	uint8_t out_data[4] = {0};
+
+	// Get the slot-08 lock status.
 	ret = NK_SE_Core_info_base(0x06, enSlotNum << 8, out_data);
 	if (ret)
 	{
@@ -395,11 +438,14 @@ NK_Boolean NK_SE_UpdateKey_EX(int nSlotUsed)
 		return NK_TRUE;
 	}
 
+	// This random number will be used as an AES key for the SE
 	ret = NK_SE_GetRandom(strKey, sizeof(strKey));
 	if (NK_TRUE != ret)
 	{
 		return NK_FALSE;
 	}
+	NK_DEBUG("Got the Random number from SE\n");
+
 	pthread_mutex_lock(&SE_TRNG_Mutex_Lock);
 	ret = secure_storage_provision(enSlotNum, strKey, sizeof(strKey));
 	pthread_mutex_unlock(&SE_TRNG_Mutex_Lock);
@@ -408,23 +454,32 @@ NK_Boolean NK_SE_UpdateKey_EX(int nSlotUsed)
 		NK_ERROR("secure_storage_provision fail");
 		return NK_FALSE;
 	}
+	NK_DEBUG("secure_storage_provision success\n");
 
 #if defined(SUPPORT_SQ7131S)
+
+	NK_DEBUG("Proceeding with validating the updated AES key\n");
 	NK_Byte inData[SE_SIZE_DATA_BLOCK_32] = SE_INPUT_TEST_31, outData[SE_SIZE_DATA_BLOCK_32 + SE_MAC_DATA_LEN] = {0}, outData_EX[SE_SIZE_DATA_BLOCK_32] = {0};
 	memcpy(outData_EX, inData, sizeof(inData));
 
+	// Padding the inData
 	if (0 >= NK_AesPKCS7_32(outData_EX, sizeof(outData_EX), strlen((char *)outData_EX)))
 	{
 		return NK_FALSE;
 	}
 
+	// Encrypt the sample data locally using the SE AES256 key from RAM
 	struct AES_ctx ctx;
 	AES_init_CtxECB(&ctx, strKey, AES_KEYLEN_256);
 	AES_ECB_encrypt(&ctx, outData_EX);		//16 Byte Enc per time
 	AES_ECB_encrypt(&ctx, outData_EX + 16);
+	NK_DEBUG("SW AES Encryption of sample data is success\n");
 
+	// Clear the AES key RAM memory
 	memset(strKey, 0, sizeof(strKey));
+	NK_DEBUG("Cleared the AES key from SoC\n");
 
+	// Encrypt the same inData usign SE
 	memset(outData, 0, sizeof(outData));
 	int nOutDataLen = sizeof(outData);
 	ret = NK_SQ7131S_EncData(nSlotUsed, inData, strlen((char *)inData), outData, &nOutDataLen);
@@ -433,25 +488,38 @@ NK_Boolean NK_SE_UpdateKey_EX(int nSlotUsed)
 		NK_ERROR("NK_SQ7131S_EncData failed");
 		return NK_FALSE;
 	}
+	NK_DEBUG("SE Encryption of sample data is success\n");
+	NK_DEBUG("Comparing the encrypted data...\n");
+	
+	// Compare the SE encrypted data and locally encrypted data, both should be same
 	if (0 != memcmp(outData + SE_MAC_DATA_LEN, outData_EX, SE_SIZE_DATA_BLOCK_32))
 	{
 		NK_ERROR("Fail to NK_SE_Core_write. ret:%d", ret);
 		return NK_FALSE;
 	}
-#else
+	NK_DEBUG("AES key is valid\n");
+	
+	#else
 	NK_Byte inData[SE_SIZE_DATA_BLOCK] = SE_INPUT_TEST, outData[SE_SIZE_DATA_BLOCK] = {0}, outData_EX[SE_SIZE_DATA_BLOCK] = {0};
+	
+	// Padding the inData
 	if (0 >= NK_AesPKCS7(inData, sizeof(inData), strlen((char *)inData)))
 	{
 		return NK_FALSE;
 	}
 	memcpy(outData_EX, inData, sizeof(inData));
-
+	
+	// Encrypt the sample data locally using the SE AES256 key 
 	struct AES_ctx ctx;
 	AES_init_CtxECB(&ctx, strKey, AES_KEYLEN_256);
 	AES_ECB_encrypt(&ctx, outData_EX);
-
+	NK_DEBUG("SW AES Encryption of sample data is success\n");
+	
+	// Clear the AES key RAM memory
 	memset(strKey, 0, sizeof(strKey));
-
+	NK_DEBUG("Cleared the AES key from SoC\n");
+	
+	// Encrypt the same inData using SE
 	memset(outData, 0, sizeof(outData));
 	ret = NK_SE_Core_aesEX(AES_MODE_ENC, enSlotNum, 0x04, inData, outData);
 	if (ret)
@@ -459,14 +527,20 @@ NK_Boolean NK_SE_UpdateKey_EX(int nSlotUsed)
 		NK_ERROR("NK_SE_Core_aes failed ret:%d", ret);
 		return NK_FALSE;
 	}
+	NK_DEBUG("SE Encryption of sample data is success\n");
+	NK_DEBUG("Comparing the encrypted data...\n");
+	
+	// Compare the SE encrypted data and locally encrypted data, both should be same
 	if (0 != memcmp(outData, outData_EX, SE_SIZE_DATA_BLOCK))
 	{
 		NK_ERROR("Fail to NK_SE_Core_write. ret:%d", ret);
 		return NK_FALSE;
 	}
+	NK_DEBUG("AES key is valid\n");
+
 #endif
 
-
+	// Lock the AES key slot(08)
 	ret = NK_SE_Core_lock_data_slot(enSlotNum);
 	if (ret)
 	{
@@ -474,9 +548,9 @@ NK_Boolean NK_SE_UpdateKey_EX(int nSlotUsed)
 		return NK_FALSE;
 	}
 	bInit[nSlotUsed] = NK_TRUE;
+	NK_DEBUG("AES key slot(08) is successfully locked\n");
 
 	return NK_TRUE;
-
 }
 
 NK_Boolean NK_SE_GetUid(NK_Byte *uid, int nSize)
@@ -546,6 +620,8 @@ NK_Boolean NK_SE_EncryptData_Aes256_EX(int nSlotUsed, NK_Byte *inData, int nInDa
 		NK_ERROR("NK_Aes256Encrypt Input Error");
 		return NK_FALSE;
 	}
+	NK_DEBUG("Encrypting Begins...\n");
+	
 	enSESlotNum enSlotNum = _SE_GetSlotNum(nSlotUsed);
 	if (NK_TRUE != NK_SE_Init())
 	{
@@ -554,7 +630,8 @@ NK_Boolean NK_SE_EncryptData_Aes256_EX(int nSlotUsed, NK_Byte *inData, int nInDa
 	int paddedLen;
 	int processedBytes = 0;
 	int ret = 0;
-
+	
+	// Padding the inData
 	memcpy(outData, inData, nInDataLen);
 	paddedLen = NK_AesPKCS7(outData, *nOutDataLen, nInDataLen);
 	if (0 >= paddedLen || *nOutDataLen < paddedLen)
@@ -562,7 +639,8 @@ NK_Boolean NK_SE_EncryptData_Aes256_EX(int nSlotUsed, NK_Byte *inData, int nInDa
 		return NK_FALSE;
 	}
 	*nOutDataLen = paddedLen;
-
+	
+	// Proceeding with the encryption process with 16bytes blocks
 	while (processedBytes < paddedLen)
 	{
 		ret = NK_SE_Core_aesEX(AES_MODE_ENC, enSlotNum, 0x04, outData + processedBytes, outData + processedBytes);
@@ -571,10 +649,11 @@ NK_Boolean NK_SE_EncryptData_Aes256_EX(int nSlotUsed, NK_Byte *inData, int nInDa
 			NK_ERROR("NK_SE_Core_aes failed ret:%d", ret);
 			return NK_FALSE;
 		}
-
+		
 		processedBytes += SE_SIZE_DATA_BLOCK;
 	}
-
+	NK_DEBUG("Encryption Done!\n");
+	NK_DEBUG("Before Enc: %s, After Enc: %s\n", inData, outData);
 	return NK_TRUE;
 }
 
@@ -590,7 +669,7 @@ NK_Boolean NK_SE_DecryptData_Aes256_EX(int nSlotUsed, NK_Byte *inData, int nInDa
 		NK_ERROR("In data size is not aligned to block size %d!", SE_SIZE_DATA_BLOCK);
 		return NK_FALSE;
 	}
-
+	
 	enSESlotNum enSlotNum = _SE_GetSlotNum(nSlotUsed);
 	if (NK_TRUE != NK_SE_Init())
 	{
@@ -601,10 +680,12 @@ NK_Boolean NK_SE_DecryptData_Aes256_EX(int nSlotUsed, NK_Byte *inData, int nInDa
 	int paddedLen;
 	int szOutputSize = *nOutDataLen;
 	unsigned char szTail[SE_SIZE_DATA_BLOCK];
-
+	
+	NK_DEBUG("Decrypting Begins...\n");
+	
 	*nOutDataLen = 0;
 	memset(szTail, SE_SIZE_DATA_BLOCK, SE_SIZE_DATA_BLOCK);
-
+	
 	while (processedBytes < NK_MIN(szOutputSize, nInDataLen))
 	{
 		if (processedBytes + SE_SIZE_DATA_BLOCK <= NK_MIN(szOutputSize, nInDataLen - 1))
@@ -620,10 +701,11 @@ NK_Boolean NK_SE_DecryptData_Aes256_EX(int nSlotUsed, NK_Byte *inData, int nInDa
 			NK_ERROR("NK_SE_Core_aes failed ret:%d", ret);
 			return NK_FALSE;
 		}
-
+		
 		processedBytes += SE_SIZE_DATA_BLOCK;
 	}
-
+	
+	// Removing the padded data
 	if (processedBytes < nInDataLen)
 	{
 		NK_WARN("nOutDataLen %d is too small, need about %d~%d bytes.", nOutDataLen, nInDataLen - SE_SIZE_DATA_BLOCK, nInDataLen);
@@ -637,7 +719,7 @@ NK_Boolean NK_SE_DecryptData_Aes256_EX(int nSlotUsed, NK_Byte *inData, int nInDa
 		{
 			return NK_FALSE;
 		}
-
+		
 		int data_len = processedBytes - SE_SIZE_DATA_BLOCK + paddedLen;
 		int over_len = 0;
 		if (data_len > szOutputSize)
@@ -645,16 +727,18 @@ NK_Boolean NK_SE_DecryptData_Aes256_EX(int nSlotUsed, NK_Byte *inData, int nInDa
 			NK_WARN("nOutDataLen %d is too small, need %d bytes.", nOutDataLen, data_len);
 			over_len = data_len - szOutputSize;
 		}
-
+		
 		memcpy(outData + processedBytes - SE_SIZE_DATA_BLOCK, szTail, paddedLen - over_len);
 		*nOutDataLen = data_len - over_len;
-
+		
 		if (szOutputSize > data_len)
 		{
 			outData[data_len] = '\0';
 		}
 	}
-
+	NK_DEBUG("Decryption Done!\n");
+	NK_DEBUG("Before Dec: %s, After Dec: %s\n", inData, outData);
+	
 	return NK_TRUE;
 }
 
@@ -665,6 +749,7 @@ enEncrytChipType NK_SE_GetSEType()
 	{
 		return enChipType;
 	}
+	
 	int ret = 0;
 	uint8_t szSEName[32] = {0};
 	ret = NK_SE_Core_info_base(0x00, 0x0002, szSEName);
@@ -673,6 +758,8 @@ enEncrytChipType NK_SE_GetSEType()
 		NK_ERROR("Fail to NK_SE_Core_info_base ret:%d", ret);
 		enChipType = EN_SE_CHIP_TYPE_NONE;
 	}
+	NK_INFO("Device Name: %s\n", szSEName);
+	
 	if(0 == strcasecmp(SE_NAME_SQ7131, (char *)szSEName))
 	{
 		enChipType = EN_SE_CHIP_TYPE_SQ7131;
@@ -681,6 +768,7 @@ enEncrytChipType NK_SE_GetSEType()
 	{
 		enChipType = EN_SE_CHIP_TYPE_SQ7131S;
 	}
+	
 	return enChipType;
 }
 
@@ -699,6 +787,7 @@ NK_Boolean gen_io_protection_key(const unsigned char *app_magic_num, const size_
 	{
 		return NK_FALSE;
 	}
+
 	int ret;
 	uint8_t se_uid[SE_UID_MAX_LEN] = {0};
 	uint8_t soc_uuid_hash[SHA256_LEN] = {0};
@@ -706,20 +795,25 @@ NK_Boolean gen_io_protection_key(const unsigned char *app_magic_num, const size_
 	size_t offset = 0;
 	uint8_t concatenated[SE_UID_MAX_LEN + SHA256_LEN + SE_APP_MAGIC_SIZE] = {0};
 
+	NK_DEBUG("gen_io_protection_key\n");
+
 	ret = NK_SE_Core_info_get_uid(se_uid);
 	if (CMD_RET_OK != ret)
 	{
 		NK_ERROR("NK_SE_Core_info_get_uid failed ret:%d", ret);
 		return NK_FALSE;
 	}
+	NK_DEBUG("Got the SE UID\n");
 
+	// Calculate the SHA256 for the SE_UID
 	ret = sha256_openssl((const unsigned char *)se_uid, SE_UID_MAX_LEN, soc_uuid_hash);
 	if (ret != NK_TRUE)
 	{
 		NK_ERROR("SHA256 computation failed.");
 		return NK_FALSE;
 	}
-
+	NK_DEBUG("Calculated the SHA256 hash for the UID\n");
+	
 	/* Concatenate se_uid, soc_uuid_hash, and app_magic_num */
 	memcpy(concatenated + offset, se_uid, sizeof(se_uid));
 	offset += sizeof(se_uid);
@@ -728,7 +822,7 @@ NK_Boolean gen_io_protection_key(const unsigned char *app_magic_num, const size_
 	offset += sizeof(soc_uuid_hash);
 
 	memcpy(concatenated + offset, app_magic_num, SE_APP_MAGIC_SIZE);
-
+	
 	/* Compute the SHA256 hash of the concatenated values */
 	ret = sha256_openssl(concatenated, concat_len, key);
 	if (ret != NK_TRUE)
@@ -736,7 +830,8 @@ NK_Boolean gen_io_protection_key(const unsigned char *app_magic_num, const size_
 		NK_ERROR("SHA256 computation failed.");
 		return NK_FALSE;
 	}
-
+	NK_DEBUG("Calculated the SHA256 hash for [UID + HashofUID + AppMagicNum\n");
+	
 	return NK_TRUE;
 }
 
@@ -827,7 +922,7 @@ NK_Boolean generate_der_file_from_internal_key(const unsigned char internal_publ
 }
 
 /**
- * @brief IO PROTECTION KEY provision which config is unlock
+ * @brief IO PROTECTION KEY provision when data slot zone config is unlock
  * @retval NK_TRUE:success NK_FALSE:failed
  */
 NK_Boolean io_protection_key_provision_unlock()
@@ -845,7 +940,9 @@ NK_Boolean io_protection_key_provision_unlock()
 	unsigned char lock[4] = {0};
 	unsigned char dataSlotZoneConfigState[2];
 
-	// Check if the IO Protection key is locked
+	NK_DEBUG("io_protection_key_provision_unlock\n");
+
+	// Check if the IO Protection key slot(22) is locked
 	rc = NK_SE_Core_info_base(0x06, 0x1600, lock);
 	if (rc)
 	{
@@ -854,7 +951,7 @@ NK_Boolean io_protection_key_provision_unlock()
 	}
 
 	// Confirm if the data slot zone config is unlocked.
-	// This example cannot be used if it is locked.
+	// This part cannot be used if it is locked.
 	memset(dataSlotZoneConfigState, 0x00, sizeof(dataSlotZoneConfigState));
 	rc = NK_SE_Core_read_config_zone(READ_MODE_CONFIG_ZONE_2, 0x000d, dataSlotZoneConfigState);
 	if (rc)
@@ -865,10 +962,11 @@ NK_Boolean io_protection_key_provision_unlock()
 
 	if (dataSlotZoneConfigState[1] != 0xFF)
 	{
-		NK_INFO("DataSlotZoneConfig has been locked");
+		NK_DEBUG("Data Slot Zone has been locked");
 		return NK_TRUE;
 	}
-
+	NK_DEBUG("Data Slot Zone is not locked");
+	
 	// Get the SE UID
 	rc = NK_SE_Core_info_get_uid(uid);
 	if (CMD_RET_OK != rc)
@@ -876,6 +974,7 @@ NK_Boolean io_protection_key_provision_unlock()
 		NK_ERROR("NK_SE_Core_info_get_uid failed ret:%d", rc);
 		return NK_FALSE;
 	}
+	NK_DEBUG("Got the SE UID\n");
 
 	// Generate SoC key pair (private key)
 	rc = NK_GenEcKey(SE_ECKEY_PATH);
@@ -883,6 +982,7 @@ NK_Boolean io_protection_key_provision_unlock()
 	{
 		return NK_FALSE;
 	}
+	NK_DEBUG("Successfully generated the SoC private key\n");
 
 	// Extract the public key from the generated private key
 	rc = NK_ExtractEcPubkey(SE_ECKEY_PATH, SE_ECPUBKEY_PATH);
@@ -890,7 +990,9 @@ NK_Boolean io_protection_key_provision_unlock()
 	{
 		return NK_FALSE;
 	}
+	NK_DEBUG("Successfully extracted the public key\n");
 
+	// Open the binary file in read mode (rb)
 	FILE *file = fopen(SE_ECPUBKEY_PATH, "rb");
 
 	if (file == NULL)
@@ -912,32 +1014,39 @@ NK_Boolean io_protection_key_provision_unlock()
 		return NK_FALSE;
 	}
 
+	// 9.2.2 Private Key – Stored in InternalKey
 	// Generate a key pair (public and private) on the chip itself and store it in the internal key
+	// return the corresponding pub ley
 	rc = NK_SE_Core_genkey(0xFF, CORE_ECCTARGET_P256, internal_publicKey);
 	if (rc)
 	{
 		NK_ERROR("Core_genkey internalkey failed");
 		return NK_FALSE;
 	}
+	NK_DEBUG("Successfully generated the key pair on the SE side\n");
+	NK_DEBUG("SE pub key: %s\n", internal_publicKey);
 
-	// Generate the der file from the SE internal pubkey
+	// Generate the .der file from the SE internal pubkey
 	rc = generate_der_file_from_internal_key(internal_publicKey, SE_EC_INTERNAL_PUBKEY_PATH);
 	if(NK_FALSE ==rc)
 	{
 		return NK_FALSE;
 	}
 
-	// Use the soc_publicKey and internal key to exchange and generate the shared key,
-	// then store it in the IO Protection key (0x16)
+	// Use the soc_publicKey and internal_key to generate the shared key,
+	// then store the shared key in the IO Protection key (slot-22)
 	rc = NK_SE_Core_ecdh_baseEX(ECDH_MODE_SPECIFIEDSLOT, 0x1600, soc_publicKey, NULL, NULL);
 	if (rc)
 	{
 		NK_ERROR("Core_ecdh_base store soc_publicKey failed");
 		return NK_FALSE;
 	}
-
-	// Use the IO Protection key on the chip to generate the MAC,
+	NK_DEBUG("Successfully generated the shared key on SE side\n");
+	
+	// 10.5.1 Non-Diversified MAC
+	// Generate the MAC value fot the IO Protection key on SE and macchallenge, and return it to SoC
 	// allowing the SoC to perform the verification
+	// macchallenge: challenge input; chipOutMAC: generated MAC for IO key
 	memset(macchallenge, 0x01, 32);
 	rc = NK_SE_Core_mac(MAC_MODE_CHALLENGE, 0x16, macchallenge, chipOutMAC);
 	if (rc)
@@ -945,13 +1054,16 @@ NK_Boolean io_protection_key_provision_unlock()
 		NK_ERROR("Core_mac failed");
 		return NK_FALSE;
 	}
-
-	// Get sharedKey
+	
+	// Generate the sharedKey on SoC (openssl) side using the SoC private key and SE internal pub key
+	// And stored in the /etc/jffs2/shared_secret.bin
 	rc = NK_GenEcShareKey(SE_ECKEY_PATH, SE_EC_INTERNAL_PUBKEY_PATH, SE_EC_SHAREKEY_PATH);
 	if(NK_FALSE == rc)
 	{
+		NK_ERROR("Failed to generate the shared key on SoC side\n");
 		return NK_FALSE;
 	}
+	NK_DEBUG("Successfully generated the shared key on SoC side\n");
 
 	file = fopen(SE_EC_SHAREKEY_PATH, "rb");
 
@@ -963,7 +1075,7 @@ NK_Boolean io_protection_key_provision_unlock()
 
 	fseek(file, 0, SEEK_SET);
 
-	// Read 32 bytes into the buffer
+	// Read first 32 bytes of the shared key into the buffer
 	bytesRead = fread(testSharedKey, 1, 32, file);
 	fclose(file);
 
@@ -1003,10 +1115,12 @@ NK_Boolean io_protection_key_provision_unlock()
 			return NK_FALSE;
 		}
 	}
-
 	NK_INFO("MAC OK!!!");
-	// Please make sure to perform Core_lock after generating the IOProtectionKey on your product side
-	NK_SE_Core_lock(0x02, 0x0000); // DataSlotZoneConfig Lock 0x02 is the data slot zone config lock
+	NK_DEBUG("Generated shared key is valid\n");
+
+	// 8.3.3 Data Zone Lock
+	// Please make sure to perform Core_lock after generating the IOProtectionKey
+	NK_SE_Core_lock(0x02, 0x0000); // DataSlotZoneConfig Lock 0x02 is the data slot zone
 
 	// Remove all key info
 	NK_RmFile(SE_ECKEY_PATH);
@@ -1016,7 +1130,7 @@ NK_Boolean io_protection_key_provision_unlock()
 }
 
 /**
- * @brief IO PROTECTION KEY provision while the config is locked
+ * @brief IO PROTECTION KEY provision while the data slot zone config is locked
  * @details NOTE: this should be executed right after io_protection_key_provision_unlock
  * @retval NK_TRUE:success NK_FALSE:failed
  */
@@ -1039,6 +1153,8 @@ NK_Boolean io_protection_key_provision_lock(void)
 	unsigned char lock[4] = {0};
 	unsigned char dataSlotZoneConfigState[2] = {0};
 
+	NK_DEBUG("io_protection_key_provision_lock\n");
+
 	// Check if IOProtectionKey is locked; it should be 00 if locked
 	rc = NK_SE_Core_info_base(0x06, 0x1600, lock);
 	if (rc)
@@ -1058,9 +1174,10 @@ NK_Boolean io_protection_key_provision_lock(void)
 
 	if (dataSlotZoneConfigState[1] == 0xFF)
 	{
-		NK_ERROR("Please lock dataSlotZoneConfig");
+		NK_ERROR("Please lock Data Slot Zone\n");
 		return NK_FALSE;
 	}
+	NK_DEBUG("Data Slot Zone is locked\n");
 
 	rc = NK_SE_Core_info_get_uid(uid);
 	if (CMD_RET_OK != rc)
@@ -1068,6 +1185,7 @@ NK_Boolean io_protection_key_provision_lock(void)
 		NK_ERROR("NK_SE_Core_info_get_uid failed ret:%d", rc);
 		return NK_FALSE;
 	}
+	NK_DEBUG("Got the SE UID\n");
 
 	// Get app magic num
 	memcpy(app_magic_num, APP_MAGIC_NUM, sizeof(app_magic_num));
@@ -1079,8 +1197,9 @@ NK_Boolean io_protection_key_provision_lock(void)
 		NK_ERROR("gen_io_protectio_key failed");
 		return NK_FALSE;
 	}
+	NK_DEBUG("Successfully generated the new IO key in SoC side\n");
 
-	// defaultecdh_io_protection_key comes from the SharedKey generated by SQ713xS/EncWrite_IO_Protection_key/Unlock_DataSlotConfig.
+	// defaultecdh_io_protection_key comes from the SharedKey generated by SQ7131S/EncWrite_IO_Protection_key/Unlock_DataSlotConfig.
 	char *pdata = NULL;
 	size = NK_ReadFile2Buffer(SE_EC_SHAREKEY_PATH, (char**)&defaultecdh_io_protection_key);
 	if (size <= 0)
@@ -1088,9 +1207,9 @@ NK_Boolean io_protection_key_provision_lock(void)
 		NK_ERROR("NK_ReadFile2Buffer %s err", SE_EC_SHAREKEY_PATH);
 		return NK_FALSE;
 	}
+	NK_DEBUG("Fetched the shared key from %s\n", SE_EC_SHAREKEY_PATH);
 
-
-	// Start the synchronization of trng3
+	// Get the random number
 	rc = NK_SE_Core_randomEX(random_output);
 	if (rc)
 	{
@@ -1098,6 +1217,10 @@ NK_Boolean io_protection_key_provision_lock(void)
 		NK_FREE(defaultecdh_io_protection_key);
 		return NK_FALSE;
 	}
+	NK_DEBUG("Generated the first random number\n");
+
+	// Trigger the Nonce genartion from the random_output,
+	// It will store the Nonce in Internal key buffer on SE (temp internal key).
 	rc = NK_SE_Core_nonce_randEX(random_output, nonce_output);
 	if (rc)
 	{
@@ -1105,6 +1228,10 @@ NK_Boolean io_protection_key_provision_lock(void)
 		NK_FREE(defaultecdh_io_protection_key);
 		return NK_FALSE;
 	}
+	NK_DEBUG("Generated the Nonce on SE from the first random number\n");
+
+	// Generate the Nonce value from the SoC,
+	// Which is stored in the SE internal key (Temporary internal key).
 	memset(sha256_input, 0, sizeof(sha256_input));
 	offset = 0;
 	memcpy(sha256_input + offset, nonce_output, sizeof(nonce_output));
@@ -1122,8 +1249,11 @@ NK_Boolean io_protection_key_provision_lock(void)
 	}
 	memset(internal_key, 0, sizeof(internal_key));
 	memcpy(internal_key, sha256_output, sizeof(internal_key));
+	NK_DEBUG("Generated the Nonce on SoC side\n");
 
-	// Complete the synchronization and calculation of trng4 for chip
+	// 10.3.3 GenDig – Data
+	// Trigger the Digest generation on the SE side using the IO protection key data (slot-22)
+	// It will be the final internal key
 	rc = NK_SE_Core_gendig(GENDIG_ZONE_DATA, 22 << 8, NULL, 0);
 	if (rc)
 	{
@@ -1131,14 +1261,14 @@ NK_Boolean io_protection_key_provision_lock(void)
 		NK_FREE(defaultecdh_io_protection_key);
 		return NK_FALSE;
 	}
-
-	// Complete the synchronization and calculation of trng4 for SoC
+	NK_DEBUG("Successfully generated the Internal Key on SE side\n");
+	
+	// Generate the final internal key for the SoC side
+	// It uses the defaultecdh_io_protection_key(shared key), other datas, UID, zeros, SoC temp internal key
 	offset = 0;
 	memset(sha256_input, 0, sizeof(sha256_input));
 	memcpy(sha256_input + offset, defaultecdh_io_protection_key, 32);
 	offset += 32;
-	NK_FREE(defaultecdh_io_protection_key);
-	defaultecdh_io_protection_key = NULL;
 	memcpy(sha256_input + offset, "\x15\x02\x16\x00", 4);
 	offset += 4;
 	sha256_input[offset++] = uid[3];
@@ -1148,6 +1278,8 @@ NK_Boolean io_protection_key_provision_lock(void)
 	offset += 25;
 	memcpy(sha256_input + offset, internal_key, sizeof(internal_key));
 	offset += sizeof(internal_key);
+	
+	// Compute the hash value for the concatenated value
 	rc = NK_SE_se_sw_sha2_256(sha256_input, offset, sha256_output);
 	if (rc)
 	{
@@ -1155,9 +1287,15 @@ NK_Boolean io_protection_key_provision_lock(void)
 		return NK_FALSE;
 	}
 	memset(internal_key, 0, sizeof(internal_key));
-	memcpy(internal_key, sha256_output, sizeof(internal_key));
-
-	// Calculate the MAC to be written to the chip
+	memcpy(internal_key, sha256_output, sizeof(internal_key)); // Final SoC Internal key
+	NK_DEBUG("Successfully generated the Internal Key on SoC side\n");
+	
+	// Free the SoC shared key buffer
+	NK_FREE(defaultecdh_io_protection_key);
+	defaultecdh_io_protection_key = NULL;
+	
+	// 8.13.2.2 MAC Input Generation
+	// Calculate the MAC to the new IO protection key
 	memset(write_input, 0, sizeof(write_input));
 	offset = 0;
 	memcpy(sha256_input + offset, internal_key, sizeof(internal_key));
@@ -1174,21 +1312,29 @@ NK_Boolean io_protection_key_provision_lock(void)
 	offset += 25;
 	memcpy(sha256_input + offset, new_ioKey, sizeof(new_ioKey));
 	offset += sizeof(new_ioKey);
+	
+	// Compute the SHA256 for the concatenated value (MAC of IO key)
 	rc = NK_SE_se_sw_sha2_256(sha256_input, offset, sha256_output);
 	if (rc)
 	{
 		NK_ERROR("se_sw_sha2_256 failed");
 		return NK_FALSE;
 	}
-	// Prepare to calculate the IOProtectionKey for the chip
+	NK_DEBUG("Generated the MAC for the IO key\n");
+
+	// XOR the IO protection key with the internal key
 	offset = 0;
 	for (size_t i = 0; i < sizeof(new_ioKey); i++)
 	{
 		write_input[offset++] = new_ioKey[i] ^ internal_key[i];
 	}
 	memset(new_ioKey, 0, sizeof(new_ioKey));
+	NK_DEBUG("Encrypted the IO key using internal key on SoC side\n");
+
+	// Append the MAC value of the new_ioKey 
 	memcpy(write_input + offset, sha256_output, sizeof(sha256_output));
 	offset += sizeof(sha256_output);
+	NK_DEBUG("Append the MAC in the encrypted IO key\n");
 
 	// Use Core_write to perform encWrite and write the official IOProtectionKey
 	rc = NK_SE_Core_write(WRITE_MODE_DATA_32, io_protection_key_slot << 8, write_input, offset);
@@ -1197,10 +1343,14 @@ NK_Boolean io_protection_key_provision_lock(void)
 		NK_ERROR("Core_write failed");
 		return NK_FALSE;
 	}
+	NK_DEBUG("Securely updated the IO key in SE\n");
+
 	// In real development, make sure to lock the IOProtectionKey after replacing it
 	// Core_lock_data_slot(io_protection_key_slot);
-	NK_ERROR("App_write_ioProtectionKey done");
+	NK_INFO("App_write_ioProtectionKey done");
 	NK_RmFile(SE_EC_SHAREKEY_PATH);
+	NK_DEBUG("Removed the Shared key from SoC\n");
+
 	return NK_TRUE;
 }
 
@@ -1226,33 +1376,39 @@ NK_Boolean handleInputData(uint8_t *input, size_t input_size, unsigned char *io_
 	unsigned char write_input[32 + input_size];
 	memset(sha256_input, 0, sizeof(sha256_input));
 	memset(write_input, 0, sizeof(write_input));
+	NK_DEBUG("Begins to encrypt the data on SoC using IO key\n");
 
-	/* Step 1: Get chip UID */
+	/* Step 1: Get SE UID */
 	rc = NK_SE_GetUid(uid, sizeof(uid));
 	if (NK_TRUE != rc)
 	{
 		NK_ERROR("Cannot get the UID");
 		return NK_FALSE;
 	}
+	NK_DEBUG("Got SE UID\n");
 
 	/* Step 2: set inData [plaintext]*/
-
-	//  Update trng1
+	//  Get the random number
 	rc = NK_SE_GetRandom(trng1, sizeof(trng1));
 	if (NK_FALSE == rc)
 	{
 		NK_ERROR("Cannot generate TRNG 1");
 		return NK_FALSE;
 	}
+	NK_DEBUG("Got the Random number\n");
 
-	// TRNG3 sha256(trng2 + trng1 first 20 bytes + 0x16 0x00 0x00)
+	// Generate the nonce from trng1 and return the second trng2
+	// which used in generating the nonce
 	rc = NK_SE_Core_nonce_randEX(trng1, trng2);
 	if (rc)
 	{
 		NK_ERROR("Core_nonce_rand failed");
 		return NK_FALSE;
 	}
-
+	NK_DEBUG("Generated the Nonce in SE side\n");
+	
+	// Generate the internal key (trng3) from SoC side using
+	// SHA256(trng2 + trng1[20 bytes] + CommandCode[0x16] + MODE[0x00] + 0x00)
 	memset(sha256_input, 0, sizeof(sha256_input));
 	offset = 0;
 	memcpy(sha256_input + offset, trng2, sizeof(trng2));
@@ -1269,8 +1425,10 @@ NK_Boolean handleInputData(uint8_t *input, size_t input_size, unsigned char *io_
 	}
 	memset(trng3, 0, sizeof(trng3));
 	memcpy(trng3, sha256_output, sizeof(trng3));
+	NK_DEBUG("Derived the Nonce from SoC\n");
 
-	// Encryption key SHA256 (I/O protection key + first 16 bytes of RNG3)
+	// Encryption key: SHA256(IO protection key + first 16 bytes of TRNG3)
+	// This will used to encrypt the inData on SoC side
 	offset = 0;
 	memset(sha256_input, 0, sizeof(sha256_input));
 	memcpy(sha256_input + offset, io_protection_key, 32);
@@ -1285,10 +1443,11 @@ NK_Boolean handleInputData(uint8_t *input, size_t input_size, unsigned char *io_
 	}
 	memset(encryptionKey, 0, sizeof(encryptionKey));
 	memcpy(encryptionKey, sha256_output, sizeof(encryptionKey));
-	// MAC SHA ( TRNG3 + I/O protection key + inData )
+	NK_DEBUG("Protection key Done\n");
+
+	// MAC: SHA256( TRNG3 + I/O protection key + inData )
 	memset(write_input, 0, sizeof(write_input));
 	offset = 0;
-
 	memcpy(sha256_input + offset, trng3, sizeof(trng3));
 	offset += sizeof(trng3);
 	memcpy(sha256_input + offset, io_protection_key, 32);
@@ -1301,8 +1460,9 @@ NK_Boolean handleInputData(uint8_t *input, size_t input_size, unsigned char *io_
 		NK_ERROR("se_sw_sha2_256 failed");
 		return NK_FALSE;
 	}
+	NK_DEBUG("Derived the MAC for the inData is Done\n");
 
-	// Cipher inData XOR Encryption Key
+	// XOR the inData and append the MAC value in the end
 	offset = 0;
 	for (size_t i = 0; i < input_size; i++)
 	{
@@ -1311,12 +1471,14 @@ NK_Boolean handleInputData(uint8_t *input, size_t input_size, unsigned char *io_
 	memcpy(write_input + offset, sha256_output, sizeof(sha256_output));
 	offset += sizeof(sha256_output);
 	memcpy(outData, write_input, offset);
+	NK_DEBUG("Encrypted and Append the MAC with inData Done\n");
+	NK_DEBUG("Actual Data: %s, SoC Enc Data: %s\n", input, outData);
 
 	return NK_TRUE;
 }
 
 /**
- * @brief Decrypt the encoded data using the IO protection key and a random number
+ * @brief Decrypt the encrypted data using the IO protection key and a random number
  * @details 
  * @param[in] enc: encoded data
  * @param[in] trng: random number
@@ -1329,6 +1491,7 @@ NK_Boolean handleDecEncCipher(uint8_t *enc, uint8_t *trng, unsigned char *io_pro
 	int rc = 0, offset = 0, i = 0;
 	unsigned char sha256_input[96] = {0};
 	unsigned char sha256_output[32] = {0};
+	NK_DEBUG("Begins the Dec of SE Enc Data....\n");
 
 	// get aesout Cipher
 	memset(sha256_input, 0, sizeof(sha256_input));
@@ -1349,6 +1512,9 @@ NK_Boolean handleDecEncCipher(uint8_t *enc, uint8_t *trng, unsigned char *io_pro
 	{
 		outData[offset++] = enc[i] ^ sha256_output[i % sizeof(sha256_output)];
 	}
+	
+	NK_DEBUG("Dec of SE Enc data is Done\n");
+	NK_DEBUG("SoC Dec Data: %s\n", outData);
 	return NK_TRUE;
 }
 
@@ -1373,6 +1539,8 @@ NK_Boolean NK_SQ7131S_EncData(int nSlotUsed, NK_Byte *inData, int nInDataLen, NK
 		NK_ERROR("NK_SQ7131S_EncData Input Error");
 		return NK_FALSE;
 	}
+	NK_DEBUG("Encryption Begins...\n");
+
 	enSESlotNum enSlotNum = _SE_GetSlotNum(nSlotUsed);
 	int ret = 0;
 	size_t aligned_size = 0;
@@ -1403,6 +1571,7 @@ NK_Boolean NK_SQ7131S_EncData(int nSlotUsed, NK_Byte *inData, int nInDataLen, NK
 	memset(aligned_input, 0, aligned_size);
 	memcpy(aligned_input, inData, nInDataLen);
 
+	// Padding the inData
 	nPaddingLen = NK_AesPKCS7_32(aligned_input, aligned_size, nInDataLen);
 	if(0 >= nPaddingLen)
 	{
@@ -1419,9 +1588,9 @@ NK_Boolean NK_SQ7131S_EncData(int nSlotUsed, NK_Byte *inData, int nInDataLen, NK
 		NK_ERROR("gen_io_protectio_key failed");
 		return NK_FALSE;
 	}
+	NK_DEBUG("Derived the IO key on SoC side\n");
 
 	cipher = outData + SE_MAC_DATA_LEN;
-
 	for (i = 0; i < aligned_size; i += nBolckSize)
 	{
 		if(SE_SIZE_DATA_BLOCK_128 <= (aligned_size - i))
@@ -1431,9 +1600,11 @@ NK_Boolean NK_SQ7131S_EncData(int nSlotUsed, NK_Byte *inData, int nInDataLen, NK
 		}
 		else
 		{
-			nBolckSize = SE_SIZE_DATA_BLOCK_32;
 			nAesMode = AES_MODE_ECB_32 | AES_MODE_ENC_CIPHERMAC;
+			nBolckSize = SE_SIZE_DATA_BLOCK_32;
 		}
+
+		// Encrypt the inData on SoC side with the ioKey for transmission protection
 		pthread_mutex_lock(&SE_TRNG_Mutex_Lock);
 		ret = handleInputData(aligned_input + i, nBolckSize, ioKey, write_input);
 		if(NK_FALSE == ret)
@@ -1444,7 +1615,7 @@ NK_Boolean NK_SQ7131S_EncData(int nSlotUsed, NK_Byte *inData, int nInDataLen, NK
 			return NK_FALSE;
 		}
 
-		// Get EncCipher and TRNG4
+		// Get the SE Encrypted (Cipher data + MAC) data for the inData
 		ret = NK_SE_Core_aesEX(nAesMode, enSlotNum, AES_TYPE256, write_input, aes_out);
 		pthread_mutex_unlock(&SE_TRNG_Mutex_Lock);
 		if (ret)
@@ -1453,10 +1624,15 @@ NK_Boolean NK_SQ7131S_EncData(int nSlotUsed, NK_Byte *inData, int nInDataLen, NK
 			NK_ERROR("Core_aes write failed 0x%02x ", ret);
 			return NK_FALSE;
 		}
-
+		
+		// Split the cipher data and trng4 value
 		memcpy(encCipher, &aes_out[0], nBolckSize);
 		memcpy(trng4, &aes_out[nBolckSize], SE_MAC_DATA_LEN);
-
+		
+		NK_DEBUG("SE Enc Done!\n");
+		NK_DEBUG("inData: %s, AES outData: %s\n", write_input, encCipher);
+		
+		// The encrypted cipher data will be stored in the outData from byte-32
 		ret = handleDecEncCipher(encCipher, trng4, ioKey, cipher + i, nBolckSize);
 		if(NK_FALSE == ret)
 		{
@@ -1465,9 +1641,13 @@ NK_Boolean NK_SQ7131S_EncData(int nSlotUsed, NK_Byte *inData, int nInDataLen, NK
 			return NK_FALSE;
 		}
 	}
+	NK_DEBUG("Cipher Data: %s\n", cipher);
+	
+	// Clear the IO key from SoC
 	memset(ioKey, 0, sizeof(ioKey));
-
-	// MAC
+	NK_DEBUG("Clear the IO key from the SoC\n");
+	
+	// Trigger the MAC on SE for the final cipher data
 	ret = NK_SE_Core_mac(MAC_MODE_CHALLENGE, 0x16, cipher, mac);
 	if (ret)
 	{
@@ -1475,11 +1655,13 @@ NK_Boolean NK_SQ7131S_EncData(int nSlotUsed, NK_Byte *inData, int nInDataLen, NK
 		free(aligned_input);
 		return NK_FALSE;
 	}
-
+	NK_DEBUG("Got the MAC value for the SE Enc data\n");
+	
+	// Copy the Mac value in the first 32bytes on the final cipher data
 	memcpy(outData, mac, SE_MAC_DATA_LEN);
 	*nOutDataLen = (aligned_size + SE_MAC_DATA_LEN);
-
-
+	NK_DEBUG("Final Cipher Data with MAC: %s\n", outData);
+	
 	// Free dynamically allocated buffer
 	free(aligned_input);
 	return NK_TRUE;
@@ -1503,66 +1685,73 @@ NK_Boolean NK_SQ7131S_DecData(int nSlotUsed, NK_Byte *inData, int nInDataLen, NK
 {
 	if (NULL == inData || 0 >= nInDataLen || NULL == outData || NULL == nOutDataLen ||
 		*nOutDataLen < AES_GET_PLAINTEXT_SIZE(nInDataLen))
-	{
-		NK_ERROR("NK_Aes256Encrypt Input Error");
-		return NK_FALSE;
-	}
-	if (nInDataLen % SE_SIZE_DATA_BLOCK_32 != 0)
-	{
-		NK_ERROR("In data size %d is not aligned to block size %d!", nInDataLen, SE_SIZE_DATA_BLOCK_32);
-		return NK_FALSE;
-	}
-	enSESlotNum enSlotNum = _SE_GetSlotNum(nSlotUsed);
+		{
+			NK_ERROR("NK_Aes256Encrypt Input Error");
+			return NK_FALSE;
+		}
+		if (nInDataLen % SE_SIZE_DATA_BLOCK_32 != 0)
+		{
+			NK_ERROR("In data size %d is not aligned to block size %d!", nInDataLen, SE_SIZE_DATA_BLOCK_32);
+			return NK_FALSE;
+		}
+		enSESlotNum enSlotNum = _SE_GetSlotNum(nSlotUsed);
+		
+		unsigned char *cipher = inData + SE_MAC_DATA_LEN;
+		const size_t cipher_size = nInDataLen - SE_MAC_DATA_LEN;
+		size_t aligned_size = 0;
+		aligned_size = AES_ALIGN_UP_32(cipher_size);
+		int nBolckSize = (SE_SIZE_DATA_BLOCK_128 <= aligned_size) ? SE_SIZE_DATA_BLOCK_128 : SE_SIZE_DATA_BLOCK_32;
+		unsigned char *mac = inData;
+		
+		int rc = 0;
+		unsigned char ioKey[32] = {0};
+		unsigned char app_magic_num[32] = {0};
+		unsigned char trng4[32] = {0};
+		unsigned char aes_out[SE_MAC_DATA_LEN + nBolckSize];
+		memset(aes_out, 0, sizeof(aes_out));
+		unsigned char encData[nBolckSize];
+		memset(encData, 0 , sizeof(encData));
+		uint8_t nAesMode = 0;
+		unsigned char *aligned_cipher = malloc(aligned_size);
+		unsigned char write_input[nBolckSize];
+		memset(write_input, 0, sizeof(write_input));
+		unsigned char tmp_mac[32] = {0};
+		NK_Int retlen = 0;
+		
+		NK_DEBUG("Decryption Begins...\n");
+		
+		if (!aligned_cipher)
+		{
+			NK_ERROR("Failed to allocate memory");
+			return NK_FALSE;
+		}
 
-	unsigned char *cipher = inData + SE_MAC_DATA_LEN;
-	const size_t cipher_size = nInDataLen - SE_MAC_DATA_LEN;
-	size_t aligned_size = 0;
-	aligned_size = AES_ALIGN_UP_32(cipher_size);
-	int nBolckSize = (SE_SIZE_DATA_BLOCK_128 <= aligned_size) ? SE_SIZE_DATA_BLOCK_128 : SE_SIZE_DATA_BLOCK_32;
-	unsigned char *mac = inData;
-
-	int rc = 0;
-	unsigned char ioKey[32] = {0};
-	unsigned char app_magic_num[32] = {0};
-	unsigned char trng4[32] = {0};
-	unsigned char aes_out[SE_MAC_DATA_LEN + nBolckSize];
-	memset(aes_out, 0, sizeof(aes_out));
-	unsigned char encData[nBolckSize];
-	memset(encData, 0 , sizeof(encData));
-	uint8_t nAesMode = 0;
-	unsigned char *aligned_cipher = malloc(aligned_size);
-	unsigned char write_input[nBolckSize];
-	memset(write_input, 0, sizeof(write_input));
-	unsigned char tmp_mac[32] = {0};
-	NK_Int retlen = 0;
-
-	if (!aligned_cipher)
-	{
-		NK_ERROR("Failed to allocate memory");
-		return NK_FALSE;
-	}
-
-	memset(aligned_cipher, 0, aligned_size);
-	memcpy(aligned_cipher, cipher, cipher_size);
-
-	// Check MAC
-	rc = NK_SE_Core_mac(MAC_MODE_CHALLENGE, 0x16, aligned_cipher, tmp_mac);
-	if (rc)
-	{
-		free(aligned_cipher);
-		NK_ERROR("Core_mac failed rc:%d", rc);
-		return NK_FALSE;
-	}
-	for (size_t i = 0; i < 32; i++)
-	{
-		if (tmp_mac[i] != mac[i])
+		memset(aligned_cipher, 0, aligned_size);
+		memcpy(aligned_cipher, cipher, cipher_size);
+		
+		// Trigger the MAC generation for the inData excluding it's MAC value on SE side
+		// To check the actual encrypted MAC
+		rc = NK_SE_Core_mac(MAC_MODE_CHALLENGE, 0x16, aligned_cipher, tmp_mac);
+		if (rc)
+		{
+			free(aligned_cipher);
+			NK_ERROR("Core_mac failed rc:%d", rc);
+			return NK_FALSE;
+		}
+		NK_DEBUG("Got the MAC for the inData\n");
+		
+		NK_DEBUG("Validating the MAC's...\n");
+		for (size_t i = 0; i < 32; i++)
+		{
+			if (tmp_mac[i] != mac[i])
 		{
 			free(aligned_cipher);
 			NK_ERROR("MAC mismatch");
 			return NK_FALSE;
 		}
 	}
-
+	NK_DEBUG("Valid MAC!\n");
+	
 	// Generate IO PROTECTION KEY
 	memcpy(app_magic_num, APP_MAGIC_NUM, sizeof(app_magic_num));
 	rc = gen_io_protection_key(app_magic_num, sizeof(app_magic_num), ioKey);
@@ -1572,9 +1761,8 @@ NK_Boolean NK_SQ7131S_DecData(int nSlotUsed, NK_Byte *inData, int nInDataLen, NK
 		NK_ERROR("gen_io_protectio_key failed");
 		return rc;
 	}
-
 	memset(outData, 0, *nOutDataLen);
-
+	
 	for (size_t i = 0; i < aligned_size; i += nBolckSize)
 	{
 		if(SE_SIZE_DATA_BLOCK_128 <= (aligned_size - i))
@@ -1587,6 +1775,8 @@ NK_Boolean NK_SQ7131S_DecData(int nSlotUsed, NK_Byte *inData, int nInDataLen, NK
 			nBolckSize = SE_SIZE_DATA_BLOCK_32;
 			nAesMode = AES_MODE_ECB_32 | AES_MODE_DEC_CIPHERMAC;
 		}
+		
+		// Encrypt the cipher data with the protection key
 		pthread_mutex_lock(&SE_TRNG_Mutex_Lock);
 		rc = handleInputData(aligned_cipher + i, nBolckSize, ioKey, write_input);
 		if(NK_FALSE == rc)
@@ -1596,8 +1786,8 @@ NK_Boolean NK_SQ7131S_DecData(int nSlotUsed, NK_Byte *inData, int nInDataLen, NK
 			pthread_mutex_unlock(&SE_TRNG_Mutex_Lock);
 			return NK_FALSE;
 		}
-
-		// Get EncData and TRNG4
+		
+		// Decrypt the inData with SE and get EncData and TRNG4
 		rc = NK_SE_Core_aesEX(nAesMode, enSlotNum, AES_TYPE256, write_input, aes_out);
 		pthread_mutex_unlock(&SE_TRNG_Mutex_Lock);
 		if (rc)
@@ -1606,9 +1796,15 @@ NK_Boolean NK_SQ7131S_DecData(int nSlotUsed, NK_Byte *inData, int nInDataLen, NK
 			NK_ERROR("Core_aes write failed 0x%02x\n", rc);
 			return NK_FALSE;
 		}
+		
+		// Split the AES outData into actual data + TRNG4
 		memcpy(encData, &aes_out[0], nBolckSize);
 		memcpy(trng4, &aes_out[nBolckSize], SE_MAC_DATA_LEN);
-
+		
+		NK_DEBUG("SE Dec Done!\n");
+		NK_DEBUG("inData: %s, AES outData: %s\n", write_input, encData);
+		
+		// Decrypt the AES outData with the protection key
 		rc = handleDecEncCipher(encData, trng4, ioKey, outData + i, nBolckSize);
 		if(NK_FALSE == rc)
 		{
@@ -1617,9 +1813,11 @@ NK_Boolean NK_SQ7131S_DecData(int nSlotUsed, NK_Byte *inData, int nInDataLen, NK
 			return NK_FALSE;
 		}
 	}
+	NK_DEBUG("Dec Data: %s\n", outData);
+	
 	memset(ioKey, 0, sizeof(ioKey));
-
-
+	NK_DEBUG("Clear the IO key from the SoC\n");
+	
 	retlen = AES_PKCS7Cutting_32((NK_PChar)outData, cipher_size);
 	if (0 > retlen)
 	{
@@ -1628,10 +1826,10 @@ NK_Boolean NK_SQ7131S_DecData(int nSlotUsed, NK_Byte *inData, int nInDataLen, NK
 	}
 	memset(outData + retlen, 0, cipher_size - retlen);
 	*nOutDataLen = retlen;
+	NK_DEBUG("Final Dec Data : %s\n", outData);
 
 	// Free dynamically allocated buffer
 	free(aligned_cipher);
-
 	return NK_TRUE;;
 }
 // #endif // SUPPORT_SQ7131S

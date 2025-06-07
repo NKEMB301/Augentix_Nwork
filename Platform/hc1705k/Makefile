@@ -38,7 +38,6 @@ SWVER_ALPHA := $(shell grep -w -m $(CUR_VER) "\#define SWVER_ALPHA" $(VERSION_FI
 
 SIGROM_NAME=$$(echo $$ROM_NAME | sed 's/\.rom/_sig/')
 
-
 .PHONY: image make_rootfs copy_ipc_bins clean_rootfs
 
 image: clean_dir copy_ipc_bins make_rootfs

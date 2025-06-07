@@ -464,13 +464,13 @@ NK_Int Augentix_Td_Init(MPI_CHN_LAYOUT_S chn_layout)
 	MPI_WIN_ATTR_S win_attr;
 	memset(&win_attr,0,sizeof(MPI_WIN_ATTR_S));
 
-	td_attr.en_block_det = 0;//
+	td_attr.en_block_det = 1;//
 	td_attr.en_redirect_det = 1;//
 	td_attr.sensitivity = 60;//,[1,255]
 	td_attr.endurance = 48;//,[0,255]
 	td_attr.redirect_sensitivity = 128;//,[0,255]
 	td_attr.redirect_global_change = 100;//,[0,255]
-	td_attr.redirect_trigger_delay = 12;//,/s,[0,3600]
+	td_attr.redirect_trigger_delay = 5;//,/s,[0,3600]
 	ret = VFTR_TD_checkParam(&td_attr);
 	if(ret)
 	{
@@ -614,7 +614,8 @@ NK_Int Augentix_vmotdet_Start(pstMOTDETALARM pstMotdet, fDetectOut fDetectHook)
 	}
 
 	VFTR_init(NULL);
-#if 0
+
+#ifdef SUPPORT_TD
 	//TD
 	ret = Augentix_Td_Init(layout_attr);
 	if(ret == NK_FALSE)
@@ -923,7 +924,8 @@ NK_Int Augentix_vmotdet_Result(NK_Int* bTrigger, VIDEO_FTR_OBJ_LIST_S *vftr_obj_
 			bAlarm = NK_TRUE;
 		}
 	}
-#if 0
+	
+#ifdef SUPPORT_TD
 	//TD
 	/* Update MPI info */
 	ret = updateMpiInfo(thiz->g_win_idx, &thiz->ctx);

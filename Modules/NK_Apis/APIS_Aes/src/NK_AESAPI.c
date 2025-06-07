@@ -93,6 +93,7 @@ pstNK_AES_API NK_GetAESTool()
 
 	if(NK_FALSE == NK_SE_Init())
 	{
+		NK_ERROR("SE Init Failed\n");
 		return NULL;
 	}
 	thiz->fnSE_Init							= NK_SE_Init;
@@ -107,6 +108,7 @@ pstNK_AES_API NK_GetAESTool()
 		}
 		else
 		{
+			NK_ERROR("Invalid SE Type\n");
 			return NULL;
 		}
 	#else
@@ -117,6 +119,7 @@ pstNK_AES_API NK_GetAESTool()
 		}
 		else
 		{
+			NK_ERROR("Invalid SE Type\n");
 			return NULL;
 		}
 	#endif
@@ -227,6 +230,7 @@ NK_Boolean NK_AESAPI_GetCertEX(char *szCertData, pstCertificate pstCertificateIn
 
 NK_Boolean NK_AESAPI_SE_Init()
 {
+	NK_DEBUG("NK_AESAPI_SE_Init\n");
 	pstNK_AES_API thiz = NK_GetAESTool();
 	if(NULL == thiz || NULL == thiz->fnSE_Init)
 	{
@@ -361,6 +365,7 @@ NK_Boolean NK_AESAPI_EncryptDataToFile_Aes256_EX(int nSlotUsed, unsigned char *i
 	if (NK_FALSE == NK_AESAPI_EncryptData_Aes256_EX(nSlotUsed, inData, nInDataLen, szEncBuff, &nEncLen))
 	{
 		free(szEncBuff);
+		NK_ERROR("NK_AESAPI_EncryptData_Aes256_EX err");
 		return NK_FALSE;
 	}
 
@@ -561,6 +566,7 @@ NK_Boolean NK_AESAPI_DecryptFileFromFile_Aes256(char *szInputFilePath, char *szO
 
 NK_Boolean NK_AESAPI_SE_UpdateKey(int nSlotUsed)
 {
+	NK_DEBUG("NK_AESAPI_SE_UpdateKey\n");
 	pstNK_AES_API thiz = NK_GetAESTool();
 	if(NULL == thiz || NULL == thiz->fnSE_UpdateKey_EX)
 	{

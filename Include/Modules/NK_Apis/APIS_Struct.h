@@ -3560,8 +3560,8 @@ typedef enum tagGSM_SimStatus_
 	EN_GSM_SIMSTATUS_READY,//SIM
 }enGSM_SIMSTATUS;
 
-#define ALARM_LIGHT_MIN_TIME (10)   ///10S
-#define ALARM_LIGHT_MAX_TIME (120)   ///2
+#define ALARM_LIGHT_MIN_TIME (3)   ///3S
+#define ALARM_LIGHT_MAX_TIME (120)   ///120 secs
 
 typedef enum tag_AlarmType
 {

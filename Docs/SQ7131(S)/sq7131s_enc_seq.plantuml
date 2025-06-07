@@ -1,0 +1,113 @@
+@startuml
+
+title SQ7131S Encryption Flow
+
+
+== SE Encryption ==
+
+note over SoC: Check the input data is in 32bytes blocks\n if not pad the data with padding len
+|||
+
+' Generate the new IO key from the APP_MAGIC_NUM
+group Generate IO Protection Key
+
+    SoC -> SE: Read the UID
+    return SE_UID
+    |||
+
+    SoC -> SoC: Compute the SHA256 hash for the **SE_UID**
+    note left: **SE_UID_HASH**
+    |||
+
+    SoC -> SoC: Concatenate the\n **SE_UID**, **SE_UID_HASH**, **APP_MAGIC_NUM**
+    SoC -> SoC: Compute the SHA256 hash of the concatenated values
+    note left: **ioKey**
+    |||
+end
+|||
+
+' Process the data to be encrypt by 32bytes
+loop Process inData
+
+    group Encrypt inData on SoC
+
+        SoC -> SE: Read the UID
+        return UID
+        |||
+
+        SoC -> SE: Get the Random number
+        return Random number [32 bytes]
+        note left: **trng1**
+        |||
+
+        ' Generate the nonce value for the SE inernal key buffer
+        SoC -> SE: Trigger the nonce generation from **trng1**
+        return Random number used as a second input\n to the nonce generation
+        note right: Store the Nonce in\n **SE_Internal_Key** buffer
+        note left: **trng2**
+        |||
+
+        ' Generate the Nonce on the SoC using the TRNG_1, TRNG_2 & Def_values
+        SoC -> SoC: Concatenate the,\n **trng2**, **trng1**[20bytes]\n **CommandCode**[0x16], **MODE**[0x00], 0x00}
+        SoC -> SoC: Compute the SHA256 hash for the concatenated value.
+        note over SoC: This hash value is our **trng3**.
+        |||
+
+        ' Generate the encryption key which will used to encrypt the inData
+        SoC -> SoC: Concatenate the **ioKey** and **trng3**[16bytes]
+        SoC -> SoC: Compute the SHA256 hash for the concatenated value.
+        note over SoC: **encryptionKey**
+        |||
+
+        ' Generate the MAC value for the inData
+        SoC -> SoC: Concatenate the **trng3**, **ioKey**, and **inData**
+        SoC -> SoC: Compute the SHA256 hash for the concatenated value.
+        note over SoC: **MAC** value for the inData
+        |||
+
+        ' Encrypt the inData
+        SoC -> SoC: XOR the **inData** with **encryptionKey**
+        SoC -> SoC: Append the **MAC** value in the XOR'ed inData
+        |||
+    end
+    |||
+
+    group Encrypt inData on SE 
+        
+        SoC -> SE: Trigger the encryption for **inData**
+        note left: Enc Config:\n MODE-0x14, Slot-0x08, AES-256
+        return Encrypted **cipher** + **trng4**[nonce]
+        note right: Encrypted with\n **AES key** + **Protection_key**,\n this protection key is generated\n from ioKey and trng4[nonce]
+        |||
+    end
+    |||
+
+    group Decrypt cipher on SoC
+
+        ' Generate the decryption key which will used to decrypt the outData
+        SoC -> SoC: Concatenate the **ioKey** and **trng4**[16bytes]
+        SoC -> SoC: Compute the SHA256 hash for the concatenated value.
+        note over SoC: **Protection_key** on SoC
+        |||
+
+        ' Decrypt the cipher
+        SoC -> SoC: XOR the **cipher** with **Protection_key**
+        note over SoC: ACtual cipher data
+        |||
+    end
+    |||
+end
+|||
+
+note over SoC: Clear the IO key fron SoC
+|||
+
+' MAC challenge
+SoC -> SE: Generate the MAC value for the final cipher & IO key in SE
+return MAC data
+SoC -> SoC: Store the MAC value in the first 32bytes of the final cipher data
+note over SoC: Cipher Data[Mac + Encrypted data]
+|||
+
+
+@enduml

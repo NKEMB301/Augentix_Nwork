@@ -149,7 +149,7 @@
 		"BootUpPrompt": true,
 		"UpgradePrompt": true,
 		"LowBatAlarmPushThreshold": 20,
-		"PromptSoundType": "Chinese",
+		"PromptSoundType": "English",
 		"PromptSoundEncFmt": 1,
 		"LineType": 1,
 		"RebootStatus": 0,
@@ -250,7 +250,7 @@
 	"Alarm": {
 		"Enabled": true,
 		"MsgToServer": {
-			"Enabled": true,
+			"Enabled": false,
 			"SchEnabled": true,
 			"Interval": 120,
 			"PushPhotoSwitch": true,
@@ -273,7 +273,7 @@
 			]
 		},
 		"MsgToApp": {
-			"Enabled": true,
+			"Enabled": false,
 			"Interval": 120,
 			"Event": [
 				"MotionDetect",
@@ -318,7 +318,7 @@
 			}
 		},
 		"TamperAlarm": {
-			"Enabled": false
+			"Enabled": true
 		},
 		"Sch": {
 			"Type": 0,
@@ -340,24 +340,24 @@
 			]
 		},
 		"AlarmSound": {
-			"Enabled": false,
+			"Enabled": true,
 			"Mode": "Default",
-			"DurSec": 5,
+			"DurSec": 3,
 			"EncType": "AAC",
 			"SampleRate": 8000,
 			"AudioPlayFile": "Alarm",
-			"ManCtlDurSec": 10
+			"ManCtlDurSec": 3
 		},
 		"AlarmWhiteLight": {
 			"Enabled": false,
-			"Mode": "Solid",
-			"DurSec": 5,
-			"ManCtlDurSec": 10
+			"Mode": "Flash",
+			"DurSec": 3,
+			"ManCtlDurSec": 3
 		},
 		"AlarmLight": {
 			"Enabled": false,
-			"DurSec": 5,
-			"ManCtlDurSec": 10
+			"DurSec": 3,
+			"ManCtlDurSec": 3
 		}
 	},
 	"Video": {
@@ -556,9 +556,9 @@
 			"SampleSize": 16,
 			"SampleSpeed": 8000,
 			"Stereo": 0,
-			"Volume": 60,
+			"Volume": 10,
 			"Gain": 100,
-			"AlarmVolume": 60,
+			"AlarmVolume": 10,
 			"AlarmGain": 100
 		}
 	},
@@ -756,7 +756,7 @@
 				},
 				"Mask": {
 					"EnableV4": true,
-					"IPv4": "255.255.0.0",
+					"IPv4": "255.255.255.0",
 					"EnableV6": false,
 					"IPv6": ""
 				},
@@ -819,7 +819,7 @@
 			}
 		],
 		"GSM": {
-			"Enable": true,
+			"Enable": false,
 			"DHCP": true,
 			"SevrerIP": [
 				"url2",
@@ -890,7 +890,7 @@
 			]
 		},
 		"P2P": {
-			"Enable": true
+			"Enable": false
 		},
 		"NTP": {
 			"Enable": true,
@@ -914,15 +914,15 @@
 			"Enabled": true,
 			"EnableTLS": true,
 			"ServerNetType": 1,
-			"ServerNetPort": 80
+			"ServerNetPort": 443
 		},
 		"RTSPServer": {
 			"SearchNetType": 0,
 			"SearchNetPort": 0,
 			"Enabled": true,
-			"EnableTLS": false,
+			"EnableTLS": true,
 			"ServerNetType": 1,
-			"ServerNetPort": 554
+			"ServerNetPort": 322
 		},
 		"OnvifServer": {
 			"SearchNetType": 0,
@@ -934,7 +934,7 @@
 		"P2PServer": {
 			"SearchNetType": 0,
 			"SearchNetPort": 60001,
-			"Enabled": true,
+			"Enabled": false,
 			"ServerNetType": 1,
 			"ServerNetPort": 60002
         },

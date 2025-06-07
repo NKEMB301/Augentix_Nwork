@@ -46,8 +46,6 @@
 #define MAX_LANGUAGE_NAME_LENGTH (64)
 #define REMAINING_FILE_SPACE			(100 * 1024)
 
-#define TEMP_MAX_SIZE 256
-
 typedef struct Nk_PromptName{
 	NK_Char strPromptSound[MAX_PROMPTSOUNT_FILES][MAX_PROMPTSOUNT_NAME_LENGTH];
 }NK_PromptSoundName;
@@ -55,9 +53,6 @@ typedef struct Nk_PromptName{
 typedef struct Nk_Language{
 	NK_Char strLanguage[MAX_LANGUAGE_DIRS][MAX_LANGUAGE_NAME_LENGTH];
 }NK_Language;
-
-int EncryptTwoFiles(void);
-unsigned char* ReadFile(const char *filepath, size_t *out_size) ;
 
 static NK_PromptSoundName g_PromptSountName = {
 	.strPromptSound[0] = "Configuration_mode",
@@ -98,7 +93,7 @@ static NK_Int NetSdkV2_Prompt_UMap(NK_PChar text)
 	NK_Int i = 0;
 	for(i = 0; i < MAX_LANGUAGE_DIRS; i++)
 	{
-		if(strnlen(g_Language.strLanguage[i], TEMP_MAX_SIZE) > 0)
+		if(strlen(g_Language.strLanguage[i]) > 0)
 		{
 			if (NK_STRCMP(text, g_Language.strLanguage[i]))
 			{
@@ -772,7 +767,7 @@ NetsdkV2_R_PromptSoundOem(NK_Int is_set, NK_JSON *reqJson, NK_JSON *resJson)
 					for(i = 0; i < MAX_PROMPTSOUNT_FILES; i++)
 					{
 						nRet = NK_N1_ERR_NONE;
-						if(strnlen(g_PromptSountName.strPromptSound[i], TEMP_MAX_SIZE) <= 0)
+						if(strlen(g_PromptSountName.strPromptSound[i]) <= 0)
 						{
 							continue;
 						}
@@ -804,7 +799,7 @@ NetsdkV2_R_PromptSoundOem(NK_Int is_set, NK_JSON *reqJson, NK_JSON *resJson)
 							continue;
 						}
 
-						NK_Int buffLen = strnlen(strData, TEMP_MAX_SIZE)/4*3;
+						NK_Int buffLen = strlen(strData)/4*3;
 						NK_Char *buffer = (NK_Char *)malloc(buffLen);
 						if(NULL == buffer)
 						{
@@ -823,7 +818,7 @@ NetsdkV2_R_PromptSoundOem(NK_Int is_set, NK_JSON *reqJson, NK_JSON *resJson)
 							{
 								NK_Char strFileName[64] = {0};
 								memset(strFileName, 0, sizeof(strFileName));
-								if(strnlen(strAudioType, TEMP_MAX_SIZE) > 0)
+								if(strlen(strAudioType) > 0)
 								{
 									snprintf(strFileName, sizeof(strFileName), "%s%s/%s.%s", PLAY_FILE_TYPE_DIR,strLan,
 										g_PromptSountName.strPromptSound[i],strAudioType);
@@ -849,7 +844,7 @@ NetsdkV2_R_PromptSoundOem(NK_Int is_set, NK_JSON *reqJson, NK_JSON *resJson)
 										NK_Char fw_md5[64] = {0};
 										memset(fw_md5, 0, sizeof(fw_md5));
 										NK_MD5SUM_FILE(strFileName, fw_md5);
-										if(strnlen(fw_md5, sizeof(fw_md5)) > 0)
+										if(strlen(fw_md5) > 0)
 										{
 											if(NK_False == NK_STRCMP(fw_md5, strMd5))
 											{
@@ -889,7 +884,7 @@ NetsdkV2_R_PromptSoundOem(NK_Int is_set, NK_JSON *reqJson, NK_JSON *resJson)
 								}
 							}
 							NK_Char strFileName[64] = {0};
-							if(strnlen(strAudioType, TEMP_MAX_SIZE) > 0)
+							if(strlen(strAudioType) > 0)
 							{
 								snprintf(strFileName, sizeof(strFileName), "%s.%s", g_PromptSountName.strPromptSound[i],strAudioType);
 							}else
@@ -1093,125 +1088,6 @@ SetFileData_ERROR:
 	return Ret;
 }
 
-// -----------------------------
-// Helper: Read a file into memory
-// -----------------------------
-unsigned char* ReadFile(const char *filepath, size_t *out_size) 
-{
-    char err_code[64]; 
-    FILE *f = fopen(filepath, "rb");  // Open file in binary read mode
-    if (!f) {
-        snprintf(err_code, sizeof(err_code), "Error: File not found - %s", filepath);
-        err_code[sizeof(err_code) - 1] = '\0';
-        perror(err_code);
-        return NULL;
-    }
-
-    fseek(f, 0, SEEK_END);
-    size_t filesize = ftell(f);
-    rewind(f);
-
-    unsigned char *buffer = malloc(filesize);
-    if (!buffer) {
-        fclose(f);
-        snprintf(err_code, sizeof(err_code), "Error: Memory allocation failed for %s", filepath);
-        return NULL;
-    }
-
-    size_t read_size = fread(buffer, 1, filesize, f);
-    fclose(f);
-
-    if (read_size != filesize) {
-        snprintf(err_code, sizeof(err_code), "Error: Incomplete read for %s", filepath);
-        free(buffer);
-        return NULL;
-    }
-
-    *out_size = filesize;
-    return buffer;
-}
-
-// -----------------------------
-// Main Function: Encrypt Two Files
-// -----------------------------
-int EncryptTwoFiles() 
-{
-    int nRet = 0;
-    int id1 = 1;
-    int id2 = 3;
-    char err_code[64]; 
-
-    const char *file1 = CERT_NAME_HTTPS_DEFAULT	;
-    const char *file2 = CERT_NAME_PRIVATEKEY_HTTPS_DEFAULT;
-
-    const char *alt_file1 = HTTPS_SERVER_CERT_DIR "/Https.crt";
-    const char *alt_file2 = HTTPS_SERVER_CERT_DIR "/HttpsPrivateKey.pem";
-
-    NK_DEBUG("\n**************Entered into the EncryptTwoFiles function ***************\n");
-
-    // Check if both files already exist
-    if (access(file1, F_OK) == 0 && access(file2, F_OK) == 0) {
-        NK_DEBUG("Certificate and private key already exist. Skipping encryption.\n");
-       // return 0;
-    }
-
-    if (access(alt_file1, F_OK) == 0 && access(alt_file2, F_OK) == 0) {
-        NK_DEBUG("Certificate and private key already exist in alternate path. Skipping encryption.\n");
-        return 0;
-    }
-
-
-
-    unsigned char *buffer1 = NULL;
-    unsigned char *buffer2 = NULL;
-    size_t size1 = 0, size2 = 0;
-
-    NK_DEBUG("\n**************Before Reading the File 1 ***************\n");
-
-    // Read first file
-    buffer1 = ReadFile(file1, &size1);
-    if (!buffer1) {
-        nRet = NK_N1_ERR_INVALID_PARAM;
-        goto EncryptFile_Response;
-    }
-
-    NK_DEBUG("\n**************After Reading the File 1 and Before Reading the file 2 ***************\n");
-
-    // Read second file
-    buffer2 = ReadFile(file2, &size2);
-    if (!buffer2) {
-        nRet = NK_N1_ERR_INVALID_PARAM;
-        goto EncryptFile_Response;
-    }
-
-    NK_DEBUG("\n**************After Reading the File 2 ***************\n");
-
-    // Encrypt first file
-    if (NK_FALSE == SetFileData(id1, buffer1, size1)) {
-        nRet = NK_N1_ERR_INVALID_PARAM;
-        strncpy(err_code, "Encrypt Failed: File 1", sizeof(err_code) - 1);
-        err_code[sizeof(err_code) - 1] = '\0';
-        goto EncryptFile_Response;
-    }
-    NK_DEBUG("First file encrypted successfully.\n");
-
-    // Encrypt second file
-    if (NK_FALSE == SetFileData(id2, buffer2, size2)) {
-        nRet = NK_N1_ERR_INVALID_PARAM;
-        strncpy(err_code, "Encrypt Failed: File 2", sizeof(err_code) - 1);
-        err_code[sizeof(err_code) - 1] = '\0';
-        goto EncryptFile_Response;
-    }
-    NK_DEBUG("Second file encrypted successfully.\n");
-
-EncryptFile_Response:
-    if (buffer1) free(buffer1);
-    if (buffer2) free(buffer2);
-
-    return nRet;
-}
-
-
 NK_Boolean GetFileData(NK_Int FileIndex, NK_PVoid Buf, NK_Int* BufLen)
 {
 	NK_EXPECT_VERBOSE_RETURN_VAL(Buf, NK_FALSE);
@@ -1237,6 +1113,7 @@ NK_Boolean GetFileData(NK_Int FileIndex, NK_PVoid Buf, NK_Int* BufLen)
 			Ret = NK_FALSE;
 			goto GetFileData_ERROR;
 		}
+
 		NK_INFO("Size:%u\n",stFile.nDataLen);
 		if(stFile.nDataLen <= 0)
 		{
@@ -1244,12 +1121,14 @@ NK_Boolean GetFileData(NK_Int FileIndex, NK_PVoid Buf, NK_Int* BufLen)
 			Ret = NK_FALSE;
 			goto GetFileData_ERROR;
 		}
+		
 		stFile.pData = (NK_PVoid *)malloc(stFile.nDataLen);
 		if(stFile.pData == NULL)
 		{
 			Ret = NK_FALSE;
 			goto GetFileData_ERROR;
 		}
+	
 		if(XAPI_SUCCESS != NK_XAPI_GetIoctrl(NULL,
 					EN_XAPI_CMD_SYS_AUTH_ENCFILE,
 					0,
@@ -1276,16 +1155,19 @@ NK_Boolean GetFileData(NK_Int FileIndex, NK_PVoid Buf, NK_Int* BufLen)
 		snprintf(strFileName,sizeof(strFileName),"%s/%s",HTTPS_SERVER_CERT_DIR,g_EncryptFile.strEncryptFile[FileIndex]);
 		NK_Byte *Tmp = NULL;
 		NK_Int TmpLen = 0;
+	
 		if(NK_FALSE == NK_AESAPI_DecryptDataFromFile_Aes256(strFileName,&Tmp,&TmpLen))
 		{
 			Ret = NK_FALSE;
 			goto GetFileData_ERROR;
 		}
+	
 		if(Tmp == NULL || TmpLen <= 0)
 		{
 			Ret = NK_FALSE;
 			goto GetFileData_ERROR;
 		}
+	
 		if(TmpLen <= *BufLen)
 		{
 			memcpy(Buf,Tmp,TmpLen);
@@ -1295,6 +1177,7 @@ NK_Boolean GetFileData(NK_Int FileIndex, NK_PVoid Buf, NK_Int* BufLen)
 		{
 			Ret = NK_FALSE;
 		}
+	
 		memset(Tmp, 0, TmpLen);
 		free(Tmp);
 		Tmp = NULL;
@@ -1321,6 +1204,9 @@ static NK_Void Update_CertFile()
 static NK_N1Error
 NetsdkV2_R_Certfile(NK_Int is_set, NK_JSON *reqJson, NK_JSON *resJson)
 {
+#define MAX_RET_DETAIL_LEN	100
+
+	NK_Char ret_detail[MAX_RET_DETAIL_LEN] = {0};
 	NK_N1Error nRet = NK_N1_ERR_NONE;
 	NK_PChar Date = NULL, DateMd5 = NULL, Name = NULL;
 	NK_PChar buffer = NULL;
@@ -1328,85 +1214,122 @@ NetsdkV2_R_Certfile(NK_Int is_set, NK_JSON *reqJson, NK_JSON *resJson)
 	NK_Boolean bReInit = NK_FALSE;
 	static NK_Boolean LsatFilePem = NK_FALSE;
 
+	// Fetch the Name info from the request
 	Name = NK_JSON_GetStringOnPath(reqJson, "$.Name", NK_Nil);
 	if(Name == NK_Nil)
 	{
-		nRet = NK_N1_ERR_INVALID_PARAM;
-		goto EncryptFile_Response;
-	}
-	Date = NK_JSON_GetStringOnPath(reqJson, "$.Data", NK_Nil);
-	if(Date == NK_Nil)
-	{
-		nRet = NK_N1_ERR_INVALID_PARAM;
-		goto EncryptFile_Response;
-	}
-	DateMd5 = NK_JSON_GetStringOnPath(reqJson, "$.Md5", NK_Nil);
-	if(DateMd5 == NK_Nil)
-	{
+		NK_ERROR(" Invalid Name param\n");
+		snprintf(ret_detail, MAX_RET_DETAIL_LEN, "Invalid Name");
+	
 		nRet = NK_N1_ERR_INVALID_PARAM;
 		goto EncryptFile_Response;
 	}
 
+	// Fetch the Data info from the request
+	Date = NK_JSON_GetStringOnPath(reqJson, "$.Data", NK_Nil);
+	if(Date == NK_Nil)
+	{
+		NK_ERROR(" Invalid Data Param\n");
+		snprintf(ret_detail, MAX_RET_DETAIL_LEN, "Invalid Data");
+	
+		nRet = NK_N1_ERR_INVALID_PARAM;
+		goto EncryptFile_Response;
+	}
+
+	// Fetch the Md5 info from the request
+	DateMd5 = NK_JSON_GetStringOnPath(reqJson, "$.Md5", NK_Nil);
+	if(DateMd5 == NK_Nil)
+	{
+		NK_ERROR(" Invalid DataMd5 Param\n");
+		snprintf(ret_detail, MAX_RET_DETAIL_LEN, "Invalid Md5");
+	
+		nRet = NK_N1_ERR_INVALID_PARAM;
+		goto EncryptFile_Response;
+	}
+
+	// Find what certificate request we got
 	for(i = EN_PROTOCOL_CERTIFICATE_MAX - 1; i >= EN_PROTOCOL_CERTIFICATE_UNKNOWN; i--)
 	{
-		if(0 == strncmp(Name,g_EncryptFile.strEncryptFile[i],strnlen(g_EncryptFile.strEncryptFile[i], TEMP_MAX_SIZE)))
+		if(0 == strncmp(Name,g_EncryptFile.strEncryptFile[i],strlen(g_EncryptFile.strEncryptFile[i])))
 		{
 			break;
 		}
 	}
-	if(i < 0 || strnlen(g_EncryptFile.strEncryptFile[i], TEMP_MAX_SIZE) <= 0)
+
+	if(i < 0 || strlen(g_EncryptFile.strEncryptFile[i]) <= 0)
 	{
+		NK_ERROR("Invalid Cert Type\n");
+		snprintf(ret_detail, MAX_RET_DETAIL_LEN, "Invalid Cert Type");
+	
 		nRet = NK_N1_ERR_INVALID_PARAM;
 		goto EncryptFile_Response;
 	}
 
 	if(is_set == 1)
 	{
-		if(strnlen(Date, TEMP_MAX_SIZE) == 0 || strnlen(DateMd5, TEMP_MAX_SIZE) == 0)
+		if(strlen(Date) == 0 || strlen(DateMd5) == 0)
 		{
+			NK_ERROR("Invalid len of Data and DataMd5\n");
+			snprintf(ret_detail, MAX_RET_DETAIL_LEN, "Invalid Data Len");
+	
 			nRet = NK_N1_ERR_INVALID_PARAM;
 			goto EncryptFile_Response;
 		}
 
-		nMalloclen = AES_GET_CIPHER_SIZE(strnlen(Date, TEMP_MAX_SIZE)*3/4);
+		nMalloclen = AES_GET_CIPHER_SIZE(strlen(Date)*3/4);
 		buffer = (NK_PChar)malloc(nMalloclen);
 		if(buffer == NULL)
 		{
+			NK_ERROR("Dynamic mmry alloc failed on buffer\n");
+			snprintf(ret_detail, MAX_RET_DETAIL_LEN, "Malloc Failed");
+	
 			nRet = NK_N1_ERR_INVALID_PARAM;
 			goto EncryptFile_Response;
 		}
 
+		// Decode the data and store it in buffer
 		memset(buffer, 0, nMalloclen);
 		nDecodeDataLen = NK_Base64_DecodeV2(Date, buffer, nMalloclen);
 		if(nDecodeDataLen != -1)
 		{
+
+			// Store the decode data (cert/key) from the request in the corresponding location on Rootfs
 			if(NK_FALSE == SetFileData(i, buffer, nDecodeDataLen))
 			{
+				snprintf(ret_detail, MAX_RET_DETAIL_LEN, "Set File Failed");
 				nRet = NK_N1_ERR_INVALID_PARAM;
 				goto EncryptFile_Response;
 			}
-
+			
+			// Get the file once it is store to cross verify
 			memset(buffer, 0, nMalloclen);
 			nDataLen = nMalloclen;
 			if(NK_FALSE == GetFileData(i, buffer, &nDataLen))
 			{
+				snprintf(ret_detail, MAX_RET_DETAIL_LEN, "Get File Failed");
 				nRet = NK_N1_ERR_INVALID_PARAM;
 				goto EncryptFile_Response;
 			}
 
-
+			// Calculate the Md5 hash for the decrypted cert/key data
 			NK_Char fw_md5[64] = {0};
 			memset(fw_md5, 0, sizeof(fw_md5));
 			NK_MD5_HASH_BUF(buffer, nDataLen, 1, fw_md5);
-			if(strnlen(fw_md5, sizeof(fw_md5)) > 0)
+			
+			if(strlen(fw_md5) > 0)
 			{
-
+				NK_DEBUG("Calculated the Hash value\n");
+				
+#ifdef NETSDK_CERT_MD5_CHECK
+				// Compare the calculated Md5 and received Md5 data
 				if(NK_False == NK_STRCMP(fw_md5, DateMd5))
 				{
-					printf("NK_STRCMP fail fw_md5:%s--DateMd5:%s\n",fw_md5,DateMd5);
+					NK_ERROR("NK_STRCMP fail fw_md5:%s--DateMd5:%s\n",fw_md5,DateMd5);
+					snprintf(ret_detail, MAX_RET_DETAIL_LEN, "Invalid Md5");
 					nRet = NK_N1_ERR_INVALID_PARAM;
 				}
 				else
+#endif
 				{
 					char *szCertName = NULL, *tmp;
 					szCertName = strtok_r(Name,".",&tmp);
@@ -1416,21 +1339,30 @@ NetsdkV2_R_Certfile(NK_Int is_set, NK_JSON *reqJson, NK_JSON *resJson)
 						memset(&stCertificateInfo, 0, sizeof(stCertificateInfo));
 						NK_AESAPI_GetCertEX(buffer, &stCertificateInfo, szCertName);
 					}
-					if(0 == strncmp(g_EncryptFile.strEncryptFile[i],CERT_NAME_HTTPS,strnlen(CERT_NAME_HTTPS, sizeof(CERT_NAME_HTTPS)))
-					|| 0 == strncmp(g_EncryptFile.strEncryptFile[i],CERT_NAME_PRIVATEKEY_HTTPS,strnlen(CERT_NAME_PRIVATEKEY_HTTPS, sizeof(CERT_NAME_PRIVATEKEY_HTTPS))))
+					
+					// if the requested file is HTTPs file
+					if(0 == strncmp(g_EncryptFile.strEncryptFile[i],CERT_NAME_HTTPS,strlen(CERT_NAME_HTTPS))
+					|| 0 == strncmp(g_EncryptFile.strEncryptFile[i],CERT_NAME_PRIVATEKEY_HTTPS,strlen(CERT_NAME_PRIVATEKEY_HTTPS)))
 					{
+						NK_DEBUG(" It is Https\n");
+
 						NK_Char cmd[64] = {0}, strcmd[64] = {0};
-						if(0 == strncmp(g_EncryptFile.strEncryptFile[i],CERT_NAME_HTTPS,strnlen(CERT_NAME_HTTPS, sizeof(CERT_NAME_HTTPS))))
+						if(0 == strncmp(g_EncryptFile.strEncryptFile[i],CERT_NAME_HTTPS,strlen(CERT_NAME_HTTPS)))
 						{
+							NK_DEBUG(" It is Https.cert\n");
+
 							if(LsatFilePem == NK_TRUE)
 							{
 								bReInit = NK_TRUE;
 							}
 						}
-						else if(0 == strncmp(g_EncryptFile.strEncryptFile[i],CERT_NAME_PRIVATEKEY_HTTPS,strnlen(CERT_NAME_PRIVATEKEY_HTTPS, sizeof(CERT_NAME_PRIVATEKEY_HTTPS))))
+						else if(0 == strncmp(g_EncryptFile.strEncryptFile[i],CERT_NAME_PRIVATEKEY_HTTPS,strlen(CERT_NAME_PRIVATEKEY_HTTPS)))
 						{
+							NK_DEBUG(" It is HttpsPrivateKey.pem\n");
+
 							LsatFilePem = NK_TRUE;
 						}
+
 						if(bReInit == NK_TRUE)
 						{
 							NET_XSDK_Exit(EN_NET_XSDK_PLATFORM_N1);
@@ -1440,20 +1372,26 @@ NetsdkV2_R_Certfile(NK_Int is_set, NK_JSON *reqJson, NK_JSON *resJson)
 					}
 					else
 					{
+						NK_DEBUG(" It is not Https\n");
 						LsatFilePem = NK_FALSE;
 					}
 				}
 			}
 			else
 			{
+				NK_ERROR(" Failed to calculate the Md5\n");
+				snprintf(ret_detail, MAX_RET_DETAIL_LEN, "Md5 Calc Failed");
+	
 				nRet = NK_N1_ERR_INVALID_PARAM;
 				goto EncryptFile_Response;
 			}
 		}
 		else
 		{
-			nRet = NK_N1_ERR_INVALID_PARAM;
 			NK_ERROR("Decode Fail\n");
+			snprintf(ret_detail, MAX_RET_DETAIL_LEN, "Decode Failed");
+
+			nRet = NK_N1_ERR_INVALID_PARAM;
 			goto EncryptFile_Response;
 		}
 	}
@@ -1483,7 +1421,7 @@ EncryptFile_Response:
 		else
 		{
 			NK_JSON_AddStringToObject(resJson, "StatusCode", "error");
-			NK_JSON_AddStringToObject(resJson, "RetDetail", "Invalid Operation");
+			NK_JSON_AddStringToObject(resJson, "RetDetail", ret_detail);
 		}
 	}
 
@@ -1564,7 +1502,7 @@ NetsdkV2_R_ApnListOem(NK_Int is_set, NK_JSON *reqJson, NK_JSON *resJson)
 			nRet =	NK_N1_ERR_INVALID_DATAGRAM;
 			goto NetsdkV2_R_ApnListOem_Response;
 		}
-		NK_Int buffLen = strnlen(strData, TEMP_MAX_SIZE)/4*3;
+		NK_Int buffLen = strlen(strData)/4*3;
 		buffer = (NK_Char *)malloc(buffLen);
 		if(NULL == buffer)
 		{
@@ -1607,7 +1545,7 @@ NetsdkV2_R_ApnListOem(NK_Int is_set, NK_JSON *reqJson, NK_JSON *resJson)
 						NK_Char fw_md5[64] = {0};
 						memset(fw_md5, 0, sizeof(fw_md5));
 						NK_MD5SUM_FILE(strFileName, fw_md5);
-						if(strnlen(fw_md5, sizeof(fw_md5)) > 0)
+						if(strlen(fw_md5) > 0)
 						{
 							if(NK_False == NK_STRCMP(fw_md5, strMd5))
 							{
@@ -1884,7 +1822,7 @@ NetsdkV2_Record(NK_Int is_set, NK_JSON *reqJson, NK_JSON *resJson)
 		NK_PChar strStream = NK_JSON_GetStringOnPath(reqJson, "$.Stream", NK_Nil);
 		if(NK_Nil != strStream)
 		{
-			nRet = NetSdkV2_OnRecordStreamId(NK_True, strStream, strnlen(strStream, TEMP_MAX_SIZE));
+			nRet = NetSdkV2_OnRecordStreamId(NK_True, strStream, strlen(strStream));
 		}
 	}
 	else
@@ -1913,7 +1851,7 @@ NetsdkV2_NetWorkRtmp(NK_Int is_set, NK_JSON *reqJson, NK_JSON *resJson)
 		NK_PChar url = NK_JSON_GetStringOnPath(reqJson, "$.RtmpUrl", Rtmp.RtmpUrl);
 		if(url != NULL)
 		{
-			if(0 != strcmp(Rtmp.RtmpUrl,url) && strnlen(url, TEMP_MAX_SIZE) > 0)
+			if(0 != strcmp(Rtmp.RtmpUrl,url) && strlen(url) > 0)
 			{
 				NK_METADATA_UpdateString("$.Protocol.RTMPClinet.Url" , url);
 			}
@@ -2061,13 +1999,13 @@ NetsdkV2_SystemPromptSoundType(NK_Int is_set, NK_JSON *reqJson, NK_JSON *resJson
 		NK_PChar strPrompt = NK_JSON_GetStringOnPath(reqJson, "$.PromptSoundType", NK_Nil);
 		if(NK_Nil != strPrompt && NK_False == NK_STRCMP(strPrompt, strLan))
 		{
-			nLen = strnlen(strPrompt, TEMP_MAX_SIZE);
+			nLen = strlen(strPrompt);
 			NetSdkV2_OnSystemPromptSoundType(NK_True, strPrompt, &nLen);
 		}
 	}
 	else
 	{
-		if(strnlen(strLan, sizeof(strlen)) > 0)
+		if(strlen(strLan) > 0)
 		{
 			NK_JSON_SetStringOnPath(resJson, "$.System.PromptSoundType",  strLan);
 			NK_JSON_SetStringOnPath(resJson, "$.System.PromptSoundTypeProperty.type", "string");
@@ -3199,7 +3137,7 @@ NetsdkV2_ProductDefault(NK_Int is_set, NK_JSON *reqJson, NK_JSON *resJson)
 				{
 					if(NK_False == NK_STRCMP(Stream, strStream))
 					{
-						nRet = NetSdkV2_OnProductDefaultStream(NK_True, strStream, strnlen(strStream, TEMP_MAX_SIZE));
+						nRet = NetSdkV2_OnProductDefaultStream(NK_True, strStream, strlen(strStream));
 					}
 				}
 			}
@@ -3506,12 +3444,12 @@ NetsdkV2_ProductOdmBlendFH(NK_Int is_set,stCFG_BLENDINFO *pstOdmBlendl, NK_JSON 
 		{
 			continue;
 		}
-		if(strnlen(Date[i], TEMP_MAX_SIZE) == 0 || strnlen(DateMd5[i], TEMP_MAX_SIZE) == 0)
+		if(strlen(Date[i]) == 0 || strlen(DateMd5[i]) == 0)
 		{
 			continue;
 		}
 		bsuccess = NK_False;
-		NK_Int bufflen = strnlen(Date[i], TEMP_MAX_SIZE) + 1;
+		NK_Int bufflen = strlen(Date[i]) + 1;
 		buffer = (NK_PChar)malloc(bufflen);
 		if(buffer == NULL)
 		{
@@ -3541,7 +3479,7 @@ NetsdkV2_ProductOdmBlendFH(NK_Int is_set,stCFG_BLENDINFO *pstOdmBlendl, NK_JSON 
 			}
 			NK_Char strFileName[64] = {0};
 			memset(strFileName, 0, sizeof(strFileName));
-			if(strnlen(ConfigVideo.stVisp.strSensorId, sizeof(ConfigVideo.stVisp.strSensorId)) > 0)
+			if(strlen(ConfigVideo.stVisp.strSensorId) > 0)
 			{
 				if(i == 0)
 				{
@@ -3582,7 +3520,7 @@ NetsdkV2_ProductOdmBlendFH(NK_Int is_set,stCFG_BLENDINFO *pstOdmBlendl, NK_JSON 
 					NK_Char fw_md5[64] = {0};
 					memset(fw_md5, 0, sizeof(fw_md5));
 					NK_MD5SUM_FILE(strFileName, fw_md5);
-					if(strnlen(fw_md5, sizeof(fw_md5)) > 0)
+					if(strlen(fw_md5) > 0)
 					{
 						if(NK_False == NK_STRCMP(fw_md5, DateMd5[i]))
 						{
@@ -3657,7 +3595,7 @@ NetsdkV2_ProductOdmLCD(NK_Int is_set, NK_JSON *reqJson, NK_JSON *resJson)
 		NK_PChar Type = NK_JSON_GetStringOnPath(reqJson, "$.StreamType", stScreen_Odm.StreamType);
 		if(Type != NULL)
 		{
-			if(strnlen(Type, TEMP_MAX_SIZE) > 0)
+			if(strlen(Type) > 0)
 			{
 				snprintf(stOdmLcd.StreamType,sizeof(stOdmLcd.StreamType),"%s",Type);
 			}

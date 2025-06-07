@@ -1,0 +1,148 @@
+@startuml
+
+title SQ7131S AES Key Update Flow
+
+== Update AES Key ==
+
+SoC -> SE: Get the AES key slot status
+return AES key slot status (Locked / Unlocked)
+|||
+
+alt Slot locked
+    note over SoC: Device already has the AES key\n no need to proceed further
+|||
+
+else Slot unlocked
+    note over SoC: Proceed with updating key
+    |||
+
+    SoC -> SE: Get the Random number
+    return Random number [32 bytes]
+    note right: This random number will\n used as an **AES key**
+    |||
+
+    group Secure Storage Provision
+        
+        SoC -> SE: Read the UID
+        return UID
+        |||
+
+        ' Read data zone lock status value from configure zone (addr: 0x000D)
+        SoC -> SE: Read the data zone lock status
+        return Lock status (locked / unlocked)
+        |||
+
+        alt Data zone unlocked
+            note over SoC: Data slot zone is unlocked\n Can't proceed further
+        |||
+
+        else Data zone locked
+
+            ' Generate the new IO key from the APP_MAGIC_NUM
+            group Generate New IO Protection Key
+
+                SoC -> SE: Read the UID
+                return SE_UID
+                |||
+
+                SoC -> SoC: Compute the SHA256 hash for the **SE_UID**
+                note left: **SE_UID_HASH**
+                |||
+
+                SoC -> SoC: Concatenate the\n **SE_UID**, **SE_UID_HASH**, **APP_MAGIC_NUM**
+                SoC -> SoC: Compute the SHA256 hash of the concatenated values
+                note left: **io_protection_key**
+                |||
+            end
+            |||
+
+            ' Internal key generation
+            ' Step-1 : Generate the temp internal key using radnom-nonce command
+            note over SoC, SE: Generate the Internal Key
+            |||
+
+            SoC -> SE: Get the Random number
+            return Random number [32 bytes]
+            note right: TRNG_1
+            note over SoC: Store this random number as **TRNG_1**
+            |||
+
+            SoC -> SE: Trigger the nonce generation from **TRNG_1**
+            return Random number used as a second input\n to the nonce generation [TRNG_2]
+            note right: Temp Internal key
+            |||
+
+            ' Generate the temp internal key from the SoC using the TRNG_1, TRNG_2 & Def_values
+            SoC -> SoC: Concatinate the TRNG_2, first 20 bytes of TRNG_1\n and default values {0x16, 0x00, 0x00}
+            SoC -> SoC: Generate SHA256 hash for the concatinated value.
+            note left: Temp Internal key
+            note over SoC: This hash value is our **internal_key**\n and stored in the SoC RAM for further process.
+            |||
+
+            ' Step-2 : Generate Digest and update the Internal key
+            SoC -> SE: Triggers the Digest generation 
+            SE -> SE: It will calculate the internal key\n and update the buffer in SE\n (IO Protection key + 0x15 + 0x02 +\n 0x16 + 0x00 + UID + 0[25 bytes] + Internal key)
+            note over SE: Internal Key
+            |||
+
+            ' Generate the same updated internal key on the SoC side
+            SoC -> SoC: Concatinate the SlotID data(IO Protection key),\n Command code(0x15), Mode(0x02), Slotnum(0x16),\n 0x00, UID, 0[25 bytes] and Internal key
+            SoC -> SoC: Generate SHA256 hash for the concatinated value.
+            note left: Internal Key
+            |||
+
+            ' Write the AES key in slot-08
+            ' Step-1 : Calculate the MAC of the data to be written
+            note over SoC, SE: Calculate the MAC
+            SoC -> SoC: Concatinate the values Internal Key,\n Command code(0x12), Mode(0x12), Slotnum(08),\n 0x00, UID, 0[25 bytes], AES key
+            SoC -> SoC: Generate SHA256 hash for the concatinated value.
+            note left: MAC value
+            |||
+
+            ' Write the AES key data
+            note over SoC, SE: Write the AES key
+            SoC -> SoC: XOR the AES key with Internal Key
+            SoC -> SoC: Append the MAC value in the XOR'ed AES key
+            SoC -> SE: Write the encrypted AES key in the SE key slot-08
+            note right: AES Key
+            |||
+        end
+        |||
+    end
+    |||
+
+    group Validate the AES Key
+
+        note over SoC, SE: Validating the SE AES key by encrypting the 32bytes sample data
+        |||
+
+        SoC -> SoC: Pad the sample data with value 32 for 32bytes
+        SoC -> SoC: Encrypt the sample data using software encryption method\n with the SE AES key
+        note left: Encrypted sample data: **outData_EX**
+        note over SoC: Clear the SE AES key from the SoC (Clear RAM memory)
+        |||
+        
+        SoC -> SE: Encrypt the same sample data from SE
+        return: Cipher(encrypted) data
+        note left: Encrypted sample data: **outData**
+        |||
+
+        SoC -> SoC: Compare the both encrypted data\n outData_EX & outData
+        |||
+
+        alt Valid AES Key
+            SoC -> SE: Lock the AES key data slot
+            |||
+
+        else Invalid AES Key
+            note over SoC: Abandon the key update process
+            |||
+        end
+        |||
+    end
+    |||
+end
+|||
+
+
+@enduml
