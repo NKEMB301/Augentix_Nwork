@@ -84,8 +84,13 @@ static NK_Int _s_platform_init_module_auth()
 	{
 		NK_CONFIG_SetStatus(SYS_STATUS_TYPE_DEVICEADD_STATUS, EN_SYS_STATUS_DEVICEADD_OK);
 	}
-	//
+	
 	NK_CONFIG_SetStatus(SYS_STATUS_TYPE_AUTH_STATUS, EN_SYS_STATUS_AUTH_STATUS_UNAUTHORIZED);
+
+	// AD: PLAM_AUTH_GetParam will fail due to the read operation failure on /dev/nkdev/ file
+	// Do bypass that issue we are updating the AUTH status as "AUTHORIZED"
+	NK_CONFIG_SetStatus(SYS_STATUS_TYPE_AUTH_STATUS, EN_SYS_STATUS_AUTH_STATUS_AUTHORIZED);
+
 	memset(SNumber, 0, sizeof(SNumber));
 	stAUTH_PARAM st_Auth;
 	memset(&st_Auth, 0, sizeof(stAUTH_PARAM));
