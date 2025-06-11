@@ -87,4 +87,4 @@ clean_fs:
 
 ## Generate the default Https key pair
 key:
-	@bash key_gen.sh
+	@bash def_key_gen.sh

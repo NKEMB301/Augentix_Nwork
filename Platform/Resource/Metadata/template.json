@@ -801,7 +801,7 @@
 				"ApLocalMode": 0,
 				"AP": {
 					"SSID": "IPC123456",
-					"Passphrase": "11111111",
+					"Passphrase": "ApDevelop1#",
 					"Hidden": false,
 					"Channel": 7,
 					"Channel5G": 149

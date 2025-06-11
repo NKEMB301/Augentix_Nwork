@@ -652,8 +652,22 @@ NK_Boolean NK_SE_EncryptData_Aes256_EX(int nSlotUsed, NK_Byte *inData, int nInDa
 		
 		processedBytes += SE_SIZE_DATA_BLOCK;
 	}
-	NK_DEBUG("Encryption Done!\n");
-	NK_DEBUG("Before Enc: %s, After Enc: %s\n", inData, outData);
+	NK_DEBUG("Encryption Done!\n\n");
+
+#ifdef SHOW_CRYPTO_LOGS
+	NK_DEBUG("Before Enc: ");
+	for (int i = 0; i < nInDataLen; i++) {
+		printf("%c", inData[i]);
+	}
+	printf("\n\n");
+	
+	NK_DEBUG("After Enc: ");
+	for (int i = 0; i < *nOutDataLen; i++) {
+		printf("%c", outData[i]);
+	}
+	printf("\n\n");
+#endif
+
 	return NK_TRUE;
 }
 
@@ -737,8 +751,21 @@ NK_Boolean NK_SE_DecryptData_Aes256_EX(int nSlotUsed, NK_Byte *inData, int nInDa
 		}
 	}
 	NK_DEBUG("Decryption Done!\n");
-	NK_DEBUG("Before Dec: %s, After Dec: %s\n", inData, outData);
 	
+#ifdef SHOW_CRYPTO_LOGS
+	NK_DEBUG("Before Dec: ");
+	for (int i = 0; i < nInDataLen; i++) {
+		printf("%c", inData[i]);
+	}
+	printf("\n\n");
+
+	NK_DEBUG("After Dec: ");
+	for (int i = 0; i < *nOutDataLen; i++) {
+		printf("%c", outData[i]);
+	}
+	printf("\n\n");
+#endif
+
 	return NK_TRUE;
 }
 
