@@ -1572,7 +1572,7 @@ NK_Int PLAM_AUDIO_Init(pstCFG_AUDIOINFO pConfigAudio)
         }
 
         ///
-        NK_Int enAudioPlayFile = EN_AO_PLAY_FILE_TYPE_SYSTEM_MUTE;
+        NK_Int enAudioPlayFile = EN_AO_PLAY_FILE_TYPE_SYSTEM_DING;
         NK_REGSDK_SetParam(EN_OPT_CMD_SYS_AUDIO_PLAYPROMPT, &enAudioPlayFile, sizeof(NK_Int), 0);
 
         g_bSoundPost = NK_METADATA_GetBoolean("$.Product.Capability.SoundPost", NK_False);;

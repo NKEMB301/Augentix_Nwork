@@ -35,7 +35,7 @@ endif
 ## Build project
 all:
 # Run the bash script to install SBOM
-# @bash install.sh
+	@bash install.sh
 	rm -rf $(PROGRAM) ${PROGRAM}_nostrip
 	rm -rf $(PROJ_ROOT_DIR)Bin/*.so $(PROJ_ROOT_DIR)Bin/*.a
 	rm -rf $(CONF_MID_LIB_PATH)
