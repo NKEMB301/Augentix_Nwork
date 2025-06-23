@@ -1,0 +1,60 @@
+#!/bin/sh
+
+str=""
+dev=""
+size=""
+name=""
+SYS_KER_PATH="1"
+while read var
+do
+	eval $(echo $var | awk '{ printf("dev=%s;size=0x%s;name=%s",$1,$2,$4)}')
+	if [ $name == "KERNEL" ];then
+		str=`dd if="/dev/"${dev%?} bs=1 skip=$(($size - 4)) count=4 | awk '{print $0}'`
+		if [ $str == "WORK" ];then
+			SYS_KER_PATH="1"
+			break
+		fi
+	elif [ $name == "KERNEL2" ];then
+		str=`dd if="/dev/"${dev%?} bs=1 skip=$(($size - 4)) count=4 | awk '{print $0}'`
+		if [ $str == "WORK" ];then
+			SYS_KER_PATH="2"
+			break
+		fi
+	fi
+done < /proc/mtd
+
+# mount usr file-system.
+if [ $SYS_KER_PATH == 1 ];then
+	mount -t squashfs /dev/mtdblock6 /usr
+elif [ $SYS_KER_PATH == 2 ];then
+	mount -t squashfs /dev/mtdblock9 /usr
+fi
+
+function get_partition_dev()
+{
+	mtdblockid=`cat /proc/mtd | grep -E "\"$1\"$" | grep -E -o "mtd[0-9]+" | grep -E -o "[0-9]+"`
+	if [ "$mtdblockid" != "" ];then
+		echo "/dev/mtdblock$mtdblockid"
+	else
+		echo ""
+	fi
+}
+
+# mount jffs2 file-system.
+#/bin/mount -t jffs2 /dev/mtdblock6 /etc/jffs2
+partition_config=`get_partition_dev CONFIG`
+if [ "$partition_config" != "" ];then
+	echo "/bin/mount -t jffs2 $partition_config /etc/jffs2"
+	/bin/mount -t jffs2 $partition_config /etc/jffs2
+fi
+
+echo "starting mdev..."
+/bin/echo /sbin/mdev > /proc/sys/kernel/hotplug
+mdev -s
+
+# note: can't recommend running other app before `mount` command.
+
+ifconfig lo 127.0.0.1
+
+#start system service
+/usr/sbin/main.sh &

@@ -1,0 +1,99 @@
+{
+	"$schema": "http://json-schema.org/draft-06/schema#",
+	"type": "object",
+	"title": "AGTX_DIP_STAT_CONF_S",
+	"comments": [
+		"===============================",
+		"== Statistics Configurations ==",
+		"===============================",
+		"SEE: MPI_setStatisticsConfigs"
+	],
+	"properties": {
+		"video_dev_idx": {
+			"ui_type": "number",
+			"type": "integer",
+			"default": 0,
+			"minimum": 0,
+			"maximum": 1
+		},
+		"wb": {
+			"type": "object",
+			"title": "AGTX_DIP_STAT_WB_CONF_S",
+			"properties": {
+				"lum_max": {
+					"ui_type": "number",
+					"type": "integer",
+					"default": 13000,
+					"minimum": 0,
+					"maximum": 16383
+				},
+				"lum_min": {
+					"ui_type": "number",
+					"type": "integer",
+					"default": 1500,
+					"minimum": 0,
+					"maximum": 16383
+				},
+				"lum_slope": {
+					"ui_type": "number",
+					"type": "integer",
+					"default": 16,
+					"minimum": 0,
+					"maximum": 31
+				},
+				"rb_point_x": {
+					"ui_type": "table",
+					"type": "array",
+					"minItems": 5,
+					"maxItems": 5,
+					"items": {
+						"type": "integer",
+						"default": 64,
+						"minimum": 0,
+						"maximum": 511
+					},
+					"defaultItems": [102, 70, 64, 58, 26]
+				},
+				"rb_point_y": {
+					"ui_type": "table",
+					"type": "array",
+					"minItems": 5,
+					"maxItems": 5,
+					"items": {
+						"type": "integer",
+						"default": 64,
+						"minimum": 0,
+						"maximum": 511
+					},
+					"defaultItems": [26, 58, 64, 70, 102]
+				},
+				"rb_rgn_th": {
+					"ui_type": "table",
+					"type": "array",
+					"minItems": 4,
+					"maxItems": 4,
+					"items": {
+						"type": "integer",
+						"default": 0,
+						"minimum": 0,
+						"maximum": 127
+					},
+					"defaultItems": [2, 2, 1, 1]
+				},
+				"rb_rgn_slope": {
+					"ui_type": "table",
+					"type": "array",
+					"minItems": 4,
+					"maxItems": 4,
+					"items": {
+						"type": "integer",
+						"default": 16,
+						"minimum": 0,
+						"maximum": 31
+					},
+					"defaultItems": [16, 16, 16, 16]
+				}
+			}
+		}
+	}
+}

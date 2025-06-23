@@ -1,0 +1,11 @@
+{
+  "host": "172.17.1.243",
+  "port": 6666,
+  "selected-sdk-version": "Download from DUT (Since r3.13.14, r3.16.0-rc5)",
+  "short-timeout": 5000,
+  "long-timeout": 10000,
+  "curve-sample-num": 15,
+  "curve-linkage-range": 0,
+  "snapshot-stored-folder-path": "",
+  "snapshot-stored-name-prefix": "snapshot"
+}
