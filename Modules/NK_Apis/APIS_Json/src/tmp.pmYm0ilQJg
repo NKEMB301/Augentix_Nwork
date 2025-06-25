@@ -1,0 +1,206 @@
+
+#include "NK_Export.h"
+
+#include "cJSON.h"
+#include "cJSON_Utils.h"
+
+
+typedef struct  tagJSON_PARAM_
+{
+   cJSON* 	pRoot;
+   NK_PChar	pStrReadJson;
+
+} stJSONPARAM ,*pstJSONPARAM,*LPJSONPARAM;
+
+
+NK_PChar  Func_447377d87618309e(NK_PChar pstrJsonFile)
+{
+	FILE* 		pFile = NULL;
+	NK_Int  	nSize = 0;
+	NK_PChar 	pJsonData = NULL;
+	pFile= fopen(pstrJsonFile, "rb"); 		/*JSON*/
+	if (NK_Nil == pFile)
+	{
+		NK_ERROR("open json file[%s] err[%s]!\n",pstrJsonFile,strerror(errno));
+		return NK_Nil;
+	}
+	fseek(pFile, 0, SEEK_END); 				/**/
+	nSize = ftell(pFile);					/*ftell*/
+	fseek(pFile, 0, SEEK_SET); 				/**/
+
+	pJsonData = (NK_PChar) malloc(nSize + 1);	/**/
+	if(NK_Nil == pJsonData)
+	{
+		NK_ERROR("malloc err!\n");
+		goto ERROR;
+	}
+	memset(pJsonData,0,nSize + 1);
+
+	if (fread(pJsonData, nSize, 1, pFile) <= 0)
+	{
+		NK_ERROR("read err!\n");
+		goto ERROR;
+	}
+	fclose(pFile);
+	return pJsonData;
+
+ERROR:
+	if(NK_Nil != pJsonData)
+	{
+		free(pJsonData);
+	}
+	if(NK_Nil != pFile)
+	{
+		fclose(pFile);
+		NK_INFO("close %s file ok! \n", pstrJsonFile);
+	}
+	return NK_Nil;
+}
+
+NK_Int Func_5f523135ca9359e1(cJSON* pRoot, NK_PChar strJsonFile)
+{
+	FILE*		pFile = NK_Nil;
+	cJSON* 		hRootJson  = (cJSON*)pRoot;
+	NK_PChar 	out = NULL;
+	NK_Int 		nLen = 0;
+	if(NULL == hRootJson || NULL == strJsonFile)
+	{
+		return NK_FALSE;
+	}
+	if(NULL == (pFile = fopen(strJsonFile, "wb")))
+	{
+		NK_ERROR("Failed to fopen err [%s]\n", strerror(errno));
+		return NK_FALSE;
+	}
+	out = Func_61d29ca91394ea85(hRootJson);
+	//out = Func_fff41687faaa40d6(hRootJson);
+	if(NK_Nil != out)
+	{
+		nLen = strlen(out);
+		//fprintf(pFile, "%s", out);
+		fwrite(out,nLen,1,pFile);
+		free(out);
+	}
+	fclose(pFile);
+	return NK_TRUE;
+}
+
+NK_HJSON	Func_d4c0db6013270780(NK_PChar pstrJsonFile, NK_Int nFileMode)
+{
+	stJSONPARAM* pstJson = NK_Nil;
+	if(NK_Nil == pstrJsonFile)
+	{
+		return NK_Nil;
+	}
+	if(	NK_Nil == (pstJson = (stJSONPARAM*)malloc(sizeof(stJSONPARAM))))
+	{
+		NK_ERROR("malloc error!\n");
+		return NK_Nil;
+	}
+	memset(pstJson , 0 , sizeof(stJSONPARAM));
+	if(NK_Nil == (pstJson->pStrReadJson = Func_447377d87618309e(pstrJsonFile)))
+	{
+		NK_ERROR("Func_447377d87618309e error!\n");
+		goto ERROR;
+	}
+
+	pstJson->pRoot = Func_2a7a6410054bcc2c(pstJson->pStrReadJson);
+	if(NK_Nil == pstJson->pRoot)
+	{
+		NK_ERROR("Func_2a7a6410054bcc2c error!\n");
+		goto ERROR;
+	}
+	////
+
+	return (NK_HJSON)pstJson;
+
+ERROR:
+
+	if(pstJson->pRoot)
+	{
+		Func_8cf9e50b479fa5f5(pstJson->pRoot);
+		pstJson->pRoot = NK_Nil;
+	}
+	if(pstJson->pStrReadJson)
+	{
+		free(pstJson->pStrReadJson);
+		pstJson->pStrReadJson = NK_Nil;
+	}
+	if(pstJson)
+	{
+		free(pstJson);
+		//pstJson = NK_Nil;
+	}
+	NK_ERROR("open json file  error!\n");
+	return NK_Nil;
+}
+NK_Int Func_3df3a6cc8223db66(NK_HJSON hJson)
+{
+	stJSONPARAM* pstJson = (stJSONPARAM*)hJson;
+	if(NK_Nil == pstJson)
+	{
+		return NK_FALSE;
+	}
+	if(pstJson->pRoot)
+	{
+		Func_8cf9e50b479fa5f5(pstJson->pRoot);
+		pstJson->pRoot = NK_Nil;
+	}
+	if(pstJson->pStrReadJson)
+	{
+		free(pstJson->pStrReadJson);
+		pstJson->pStrReadJson = NK_Nil;
+	}
+	if(pstJson)
+	{
+		free(pstJson);
+		//pstJson = NK_Nil;
+	}
+	return NK_TRUE;
+}
+
+NK_HOBJECT Func_411147e796f3a47a(NK_PChar pstrJsonFile, NK_Int nFileMode)
+{
+	NK_PChar pstrReadJson = NK_Nil;
+	NK_HJSON hRoot = NK_Nil;
+	pstrReadJson = Func_447377d87618309e(pstrJsonFile);
+	if(NK_Nil == pstrReadJson)
+	{
+		NK_ERROR("Func_447377d87618309e error!\n");
+		goto ERROR;
+	}
+
+	hRoot = Func_2a7a6410054bcc2c(pstrReadJson);
+	if(NK_Nil == hRoot)
+	{
+		NK_ERROR("Func_2a7a6410054bcc2c error!\n");
+		goto ERROR;
+	}
+
+	free(pstrReadJson);
+	return (NK_HJSON)hRoot;
+
+ERROR:
+
+	//if(NK_Nil != hRoot)
+	//{
+	//	Func_8cf9e50b479fa5f5(hRoot);
+	//}
+	if(NK_Nil != pstrReadJson)
+	{
+		free(pstrReadJson);
+	}
+	NK_ERROR("open json file  error!\n");
+	return NK_Nil;
+}
+
+NK_Int Func_952560373e051e6b(NK_HOBJECT hRoot)
+{
+	if(NK_Nil != hRoot)
+	{
+		Func_8cf9e50b479fa5f5(hRoot);
+	}
+	return NK_TRUE;
+}
+
+NK_Int Func_11c361c61d8ead05(NK_HOBJECT hRoot , NK_PCh

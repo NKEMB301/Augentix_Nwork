@@ -61,47 +61,6 @@ multi =   (flags & IFF_MULTICAST)	 ? " multicast" : "";
 static NK_Boolean s_bEthDhcpWait = 3;
 static NK_Boolean s_bWlanDhcpWait = 3;
 
-NK_Int WATCHER_Dual()
-{
-	time_t time_seconds;
-	struct tm now_time;
-	FILE *fp;
-	NK_Char buf[256] = {0}; // 128 is enough for linux
-	static NK_Int ndualCnt = 0;
-	NK_Int a= 0;
-	NK_Int b = 0;
-	NK_Char szErrorCnt[16] = {0};
-	fp = fopen("/proc/umap/dual", "r");
-	if (fp == NULL)
-	{
-		return -1;
-	}
-	/* Skip title line */
-	fgets(buf, sizeof(buf), fp);
-	while (fgets(buf, sizeof(buf), fp))
-	{
-		fgets(buf, sizeof(buf), fp);
-		if(sscanf(buf, "%d %d",  &a, &b) == 2)
-		{
-			//
-			if(b != ndualCnt)
-			{
-				time_seconds = time(0);
-				localtime_r(&time_seconds, &now_time);
-				NK_INFO("%d-%d-%d %d:%d:%d\n", now_time.tm_year + 1900, now_time.tm_mon + 1,
-						now_time.tm_mday, now_time.tm_hour, now_time.tm_min, now_time.tm_sec);
-				NK_ERROR("=ndualCnt:%d=b:%d====\n",ndualCnt,b);
-				ndualCnt = b;
-				snprintf(szErrorCnt, sizeof(szErrorCnt), "%d", ndualCnt);
-				APIS_SOFTPROBE_UpdateKeyValue(NK_SOFTPROBE_VIDEO, NK_SOFTPROBE_VIDEO_DUALERROR_CNT, szErrorCnt);
-			}
-			break;
-		}
-	}
-	fclose(fp);
-	return 0;
-}
-
 NK_Int WATCHER_Video0()
 {
 	time_t time_seconds;
@@ -1199,60 +1158,6 @@ static NK_Int _WATCHER_GSM_Route_Ctrl(NK_Int bEnable)
 	return NK_TRUE;
 }
 
-/*
-4G			
-1	1	1	
-1	1	0	
-1	0	0	4G
-1	0	1	
-0	1	1	
-0	1	0	
-0	0	1	
-*/
-static int _WATCHER_GateWay_Check(NK_Int nNetWorkStatus,NK_Int nNetWorkType)
-{
-	if(EN_SYS_STATUS_NETWORK_LINK_RUNNING == nNetWorkStatus)//
-	{
-		/* GSM */
-		_WATCHER_GSM_Route_Ctrl(NK_TRUE);
-		if(EN_SYS_STATUS_NETWORK_TYPE_WIFI == nNetWorkType)
-		{
-			if(EN_SYS_STATUS_CONFIGING_WIFI_ON != NK_CONFIG_GetStatus(SYS_STATUS_TYPE_CONFIGING_WIFI_STATUS))
-			{
-				_WATCHER_Ctl_GateWay(WIFI_IF_NAME, NK_FALSE);
-			}
-		}
-		/*  */
-		if(0 > s_bEthDhcpWait)
-		{
-			_WATCHER_Ctl_GateWay(WIRED_IF_NAME, NK_TRUE);
-		}
-	}
-	else if(EN_SYS_STATUS_NETWORK_TYPE_WIFI == nNetWorkType)
-	{
-		/* GSM */
-		_WATCHER_GSM_Route_Ctrl(NK_TRUE);
-		_WATCHER_Ctl_GateWay(WIRED_IF_NAME, NK_FALSE);
-		if(EN_SYS_STATUS_CONFIGING_WIFI_ON != NK_CONFIG_GetStatus(SYS_STATUS_TYPE_CONFIGING_WIFI_STATUS)
-		&& EN_SYS_STATUS_PRODUCT_NET_WIRELESS != NK_CONFIG_GetStatus(SYS_STATUS_TYPE_PRODUCT_NET))
-		{
-			/*  */
-			if(0 > s_bWlanDhcpWait)
-			{
-				_WATCHER_Ctl_GateWay(WIFI_IF_NAME, NK_TRUE);
-			}
-		}
-	}
-	else if(EN_SYS_STATUS_NETWORK_TYPE_GSM == nNetWorkType)
-	{
-		/*  */
-		_WATCHER_GSM_Route_Ctrl(NK_FALSE);
-		_WATCHER_Ctl_GateWay(WIFI_IF_NAME, NK_FALSE);
-		_WATCHER_Ctl_GateWay(WIRED_IF_NAME, NK_FALSE);
-	}
-	//NK_System("route -n");
-	return NK_TRUE;
-}
 
 ////
 NK_Int WATCHER_Route(NK_Int netWorkStatus, NK_Int wirelessStatus)
@@ -2160,140 +2065,6 @@ static NK_Boolean WATCHER_SetIpAdapt(NK_Boolean on)
 }
 
 #define DHCP_TIME_INTERVAL (12*60*60)
-NK_Void WATCHER_RouteIpCheck(NK_Void)
-{
-#if defined(SUPPORT_BATIPC)
-	return ;
-#endif
-
-	static NK_Int netWorkStatus_last = -1;
-	static NK_Int wirelessStatus_last = -1;
-	static NK_Int wirelessConfig_last = -1;
-	static NK_Int wirelessMode_last = -1;
-	static NK_Int netType_last = -1;
-
-	static NK_UInt32 nTimeInterval = 0;
-	static NK_UInt32 nTimeCheckRoute = 0;
-	///***dhcp***///
-	if(EN_SYS_STATUS_PRODUCT_CHECK_ON == NK_CONFIG_GetStatus(SYS_STATUS_TYPE_PRODUCT_CHECK_STATUS))
-	{
-		return;
-	}
-	if(NK_GetClockSec() - nTimeInterval >= DHCP_TIME_INTERVAL)
-	{
-		WATCHER_SetIpAdapt(NK_FALSE);
-		WATCHER_dhcpSync();
-		nTimeInterval = NK_GetClockSec();
-	}
-	//
-	if(wirelessStatus_last != NK_CONFIG_GetStatus(SYS_STATUS_TYPE_WIRELESS_STATUS) ||
-			netWorkStatus_last != NK_CONFIG_GetStatus(SYS_STATUS_TYPE_NETWORK_STATUS) ||
-				wirelessMode_last != NK_CONFIG_GetStatus(SYS_STATUS_TYPE_WIRELESS_MODE) ||
-				netType_last != NK_CONFIG_GetStatus(SYS_STATUS_TYPE_NETWORK_TYPE) ||
-						(EN_SYS_STATUS_CONFIGING_WIFI_ON == wirelessConfig_last &&
-							EN_SYS_STATUS_CONFIGING_WIFI_OFF == NK_CONFIG_GetStatus(SYS_STATUS_TYPE_CONFIGING_WIFI_STATUS)))
-	{
-		nTimeCheckRoute = NK_GetClockSec();
-	}
-	//1
-	if(NK_GetClockSec() - nTimeCheckRoute > 60)
-	{
-		nTimeCheckRoute = NK_GetClockSec();
-		WATCHER_CheckRoute();
-	}
-	wirelessStatus_last = NK_CONFIG_GetStatus(SYS_STATUS_TYPE_WIRELESS_STATUS);
-	netWorkStatus_last = NK_CONFIG_GetStatus(SYS_STATUS_TYPE_NETWORK_STATUS);
-	wirelessConfig_last = NK_CONFIG_GetStatus(SYS_STATUS_TYPE_CONFIGING_WIFI_STATUS);
-	wirelessMode_last = NK_CONFIG_GetStatus(SYS_STATUS_TYPE_WIRELESS_MODE);
-	netType_last = NK_CONFIG_GetStatus(SYS_STATUS_TYPE_NETWORK_TYPE);
-}
-
-NK_Void WATCHER_CameraInterrupts(NK_Void)
-{
-	NK_Int bReboot = NK_FALSE;
-	NK_UInt64 nVenTs = 0;
-	static NK_UInt64 nVenTsSubLast = 0;
-	static NK_UInt64 nVenTsMainLast = 0;
-	NK_Int nChn = 0;
-
-	for(nChn = 0; nChn < 2; nChn++)
-	{
-		NK_PLATFORM_GetParam(nChn,EN_CFG_CMD_SYS_VIDEO_VENCTS,&nVenTs,sizeof(NK_UInt64));
-		if(1 == nChn)
-		{
-			if(nVenTsSubLast == nVenTs && 0 != nVenTs)
-			{
-				bReboot = NK_TRUE;
-				NK_ERROR("The sub stream has no coding,Reboot");
-				APIS_SOFTPROBE_UpdateKey(NK_SOFTPROBE_VIDEO, NK_SOFTPROBE_VIDEO_VI_ERROR, "");
-			}
-			nVenTsSubLast = nVenTs;
-		}
-		else if(0 == nChn)
-		{
-			if(nVenTsMainLast == nVenTs && 0 != nVenTs)
-			{
-				bReboot = NK_TRUE;
-				NK_ERROR("The main stream has no coding,Reboot");
-				APIS_SOFTPROBE_UpdateKey(NK_SOFTPROBE_VIDEO, NK_SOFTPROBE_VIDEO_VI_ERROR, "");
-			}
-			nVenTsMainLast = nVenTs;
-		}
-	}
-#ifndef NK_TEST_FLAG
-	///
-	if(NK_TRUE == bReboot)
-	{
-		NK_REGSDK_SetParam(EN_OPT_CMD_SYS_BASE_REBOOT, NULL, sizeof(NK_Int),0);
-	}
-#endif
-}
-
-NK_Void WATCHER_Interrupts(NK_Void)
-{
-	static NK_UInt32 nLastInterrupts = 0;
-	NK_UInt32 nCurInterrupts = 0;
-	static NK_UInt32 nTimeInterval = 0;
-	NK_Boolean bReboot = NK_FALSE;
-	if(NK_FALSE == NK_REGSDK_GetParam(EN_OPT_CMD_NET_INTERRUPTS, &nCurInterrupts, sizeof(NK_UInt32), 0))
-	{
-		return;
-	}
-	if(nLastInterrupts == 0)
-	{
-		nTimeInterval = NK_GetClockSec();
-	}
-	if(EN_SYS_STATUS_P2P_ONLINE != NK_CONFIG_GetStatus(SYS_STATUS_TYPE_P2P_STATUS) &&
-			nLastInterrupts == nCurInterrupts)
-	{
-		if(EN_SYS_STATUS_NETWORK_TYPE_GSM == NK_CONFIG_GetStatus(SYS_STATUS_TYPE_NETWORK_TYPE))
-		{
-			//fota 13
-			if(NK_GetClockSec() - nTimeInterval >= 15*60+30)
-			{
-				bReboot = NK_TRUE;
-			}
-		}
-		else if(EN_SYS_STATUS_NETWORK_TYPE_WIFI == NK_CONFIG_GetStatus(SYS_STATUS_TYPE_NETWORK_TYPE))
-		{
-			if(NK_GetClockSec() - nTimeInterval >= 60)
-			{
-				bReboot = NK_TRUE;
-			}
-		}
-		if(bReboot)
-		{
-			NK_SYSTEM_Reboot(EN_REBOOT_MODULE_NET_HANG, NK_TRUE);
-		}
-	}
-
-	if(nCurInterrupts != nLastInterrupts)
-	{
-		nLastInterrupts = nCurInterrupts;
-		nTimeInterval = NK_GetClockSec();
-	}
-}
-
 NK_Int _Icmp_Ping(NK_Int nTry)
 {
 	NK_Char szPingServer[4][24] = {"url2", "url2", "8.8.8.8", "114.114.114.114"};
@@ -2488,22 +2259,15 @@ static void* sysCheck_Loop(void * lparam)
 			bRunOnce = NK_TRUE;
 		}
 
-		WATCHER_RouteIpCheck();
 		if(NK_GetClockSec() - nCheckCamInterrupts >= 5*60)
 		{
 			if (EN_APIS_BOARD_QJ_DL_STITCH == boardVer || EN_APIS_BOARD_YTJ_DL_STITCH == boardVer)
 			{
-				WATCHER_Dual();
 				WATCHER_Video0();
 				WATCHER_Video1();
 			}
-			WATCHER_CameraInterrupts();
 			nCheckCamInterrupts = NK_GetClockSec();
 		}
-
-		//
-		WATCHER_Interrupts();
-
 		// && 
 		if(EN_SYS_STATUS_PRODUCT_NET_CONSUMER == NK_CONFIG_GetStatus(SYS_STATUS_TYPE_PRODUCT_NET)
 			&& EN_SYS_STATUS_PRODUCT_CHECK_ON != NK_CONFIG_GetStatus(SYS_STATUS_TYPE_PRODUCT_CHECK_STATUS)
@@ -2564,179 +2328,6 @@ static void* sysCheck_Loop(void * lparam)
 			{
 				_CheckIotDaemon();
 				nCheckIotDaemon = NK_GetClockSec();
-			}
-
-			/*WIFI*/
-			if(EN_SYS_STATUS_NETWORK_TYPE_WIFI == NK_CONFIG_GetStatus(SYS_STATUS_TYPE_NETWORK_TYPE)
-			|| EN_SYS_STATUS_NETWORK_TYPE_MULTI == NK_CONFIG_GetStatus(SYS_STATUS_TYPE_NETWORK_TYPE))
-			{
-				if(wirelessConfig != wirelessConfig_last)
-				{
-					if(EN_SYS_STATUS_CONFIGING_WIFI_OFF == wirelessConfig && EN_SYS_STATUS_CONFIGING_WIFI_ON == wirelessConfig_last)
-					{
-						nTimeConfig = NK_GetClockSec();//
-					}
-					wirelessConfig_last = wirelessConfig;
-				}
-				if(nP2PStatus == EN_SYS_STATUS_P2P_ONLINE
-					|| EN_SYS_STATUS_CONFIGING_WIFI_ON == wirelessConfig
-					|| NK_GetClockSec() - nTimeConfig < 180
-					|| EN_SYS_STATUS_WIRELESS_MODE_STA != nWifiMode
-					|| EN_SYS_STATUS_NETWORK_LINK_RUNNING == NK_CONFIG_GetStatus(SYS_STATUS_TYPE_NETWORK_STATUS)
-					|| NK_CONFIG_GetStatus(SYS_STATUS_TYPE_P2P_LIVE_CNT) > 0
-					|| NK_CONFIG_GetStatus(SYS_STATUS_TYPE_NVR_LIVE_CNT) > 0)
-				{
-					nPingGwErrCnt = 0;
-					//nUpDownCnt = 0;
-					nTimeP2pErr = NK_GetClockSec();
-					goto WHILE_LOOP;
-				}
-				if(EN_SYS_STATUS_WIRELESS_LINK_RUNNING == WifiRunning)
-				{
-					nCheckWifiRun = NK_GetClockSec();
-					WifiRunning_last = WifiRunning;
-					if(NK_GetClockSec() - nTimePing >= 120)
-					{
-						nTimePing = NK_GetClockSec();
-						//ping
-						if(_Check_WifiGw())
-						{
-							bLinking = NK_FALSE;
-							bNeedRecoverNet = NK_TRUE;
-							nPingGwErrCnt = 0;
-							nUpDownCnt = 0;
-							if(_Icmp_Ping(1))
-							{
-								bLinking = NK_TRUE;
-								bNeedRecoverNet = NK_FALSE;
-								NK_INFO("NetWork Ping Success!");
-							}
-						}
-						else
-						{
-							nPingGwErrCnt++;
-							if(nPingGwErrCnt >= 2)
-							{
-								nPingGwErrCnt = 0;
-								nUpDownCnt++;
-								if(nUpDownCnt <= 2)
-								{
-									NK_INFO("### Restart sta ###");
-									bRmmod = NK_FALSE;
-									NK_REGSDK_SetParam(EN_OPT_CMD_NET_REINSMOD, &bRmmod, sizeof(NK_Int),0); //wpa
-								}
-								else //2
-								{
-									nPingGwErrCnt = 0;
-									nUpDownCnt = 0;
-									bLinking = NK_FALSE;
-									bNeedRecoverNet = NK_TRUE;
-								}
-							}
-						}
-					}
-				}
-				else
-				{
-					bLinking = NK_FALSE;
-					bNeedRecoverNet = NK_FALSE;
-					//
-					if(EN_SYS_STATUS_WIRELESS_LINK_RUNNING != WifiRunning && EN_SYS_STATUS_WIRELESS_LINK_RUNNING == WifiRunning_last)
-					{
-						//90s
-						if(NK_GetClockSec() - nCheckWifiRun > 90)
-						{
-							nCheckWifiRun = NK_GetClockSec();
-							WifiRunning_last = WifiRunning;
-							nUpDownCnt++;
-							if(nUpDownCnt <= 2)
-							{
-								NK_INFO("### Restart sta ###");
-								bRmmod = NK_FALSE;
-								NK_REGSDK_SetParam(EN_OPT_CMD_NET_REINSMOD, &bRmmod, sizeof(NK_Int),0); //wpa
-							}
-							else //2
-							{
-								nUpDownCnt = 0;
-								bLinking = NK_FALSE;
-								bNeedRecoverNet = NK_TRUE;
-							}
-						}
-					}
-					else if(EN_SYS_STATUS_WIRELESS_LINK_RUNNING != WifiRunning && NK_GetClockSec() - nCheckWifiRun > SYS_ONEDAY_INTERVAL/12)
-					{
-						nUpDownCnt = 0;
-						bLinking = NK_FALSE;
-						nCheckWifiRun = NK_GetClockSec();
-						bNeedRecoverNet = NK_TRUE; //wifi2
-					}
-				}
-			}
-			else if(EN_SYS_STATUS_NETWORK_TYPE_GSM == NK_CONFIG_GetStatus(SYS_STATUS_TYPE_NETWORK_TYPE) ||
-					EN_SYS_STATUS_NETWORK_TYPE_MULTI == NK_CONFIG_GetStatus(SYS_STATUS_TYPE_NETWORK_TYPE))
-			{
-				if(nGsmStatus != nLastGsmStatus)
-				{
-					nLastGsmStatus = nGsmStatus;
-				}
-				#if 0
-				//4GSIM1pingPING
-				if((nP2PStatus != EN_SYS_STATUS_P2P_ONLINE) && (nGsmStatus >= EN_SYS_STATUS_GSM_SETIP) &&
-							(NK_GetClockSec() - nTimePing >= 60 || nLastGsmStatus != nGsmStatus))
-				{
-					nTimePing = NK_GetClockSec();
-					nLastGsmStatus = nGsmStatus;
-					if(_Icmp_Ping(1))
-					{
-						bLinking = NK_TRUE;
-						bNeedRecoverNet = NK_FALSE;
-						NK_INFO("NetWork Ping Success!");
-					}
-					else
-					{
-						bLinking = NK_FALSE;
-						bNeedRecoverNet = NK_TRUE;
-					}
-				}
-				else if(nP2PStatus == EN_SYS_STATUS_P2P_ONLINE)
-				{
-					nTimeP2pErr = NK_GetClockSec();
-				}
-				#endif
-			}
-			if(bNeedRecoverNet)
-			{
-				//12
-				if(NK_GetClockSec() >= SYS_ONEDAY_INTERVAL/2 && !bRebootStatus)
-				{
-					NETWORK_RebootStatus(NK_TRUE, NK_FALSE);
-					bRebootStatus = NK_TRUE;
-				}
-				if(NK_FALSE == NETWORK_RebootStatus(NK_FALSE, NK_FALSE) && nRmmodCnt >= 5 && (0 != access("/mnt/tf/debug.ini", F_OK)))
-				{
-					NETWORK_RebootStatus(NK_TRUE, NK_TRUE);
-					NETWORK_SetbPrompt(NK_FALSE);
-					NK_INFO("### Net Error, Reboot System ###\n");
-					NK_SYSTEM_Reboot(EN_REBOOT_MODULE_GSM_NET, NK_TRUE);
-				}
-				else
-				{
-					nRmmodCnt++;
-					NK_INFO("### Recover Net,nRmmodCnt:%d ###", nRmmodCnt);
-					bRmmod = NK_TRUE;
-					NK_REGSDK_SetParam(EN_OPT_CMD_NET_REINSMOD, &bRmmod, sizeof(NK_Int),0); //
-					bNeedRecoverNet = NK_FALSE;
-				}
-			}
-			//p2piotdaemon
-			else if(bLinking)
-			{
-				if(NK_GetClockSec() - nTimeP2pErr >= 120)
-				{
-					bLinking = NK_FALSE;
-					nTimeP2pErr = NK_GetClockSec();
-					NETWORK_RestartIot();
-				}
 			}
 		}
 WHILE_LOOP:
@@ -3100,10 +2691,7 @@ static void* netCheck_loop(void * lparam)
 		{
 			APIS_SOFTPROBE_UpdateKeyValue(NK_SOFTPROBE_SYSTEM, NK_SOFTPROBE_SYSTEM_NETMODE, szNetMode);
 		}
-		////
-		_WATCHER_GateWay_Check(netWorkStatus,netType);
 
-		////
 		if(netWorkStatus_last != netWorkStatus || wirelessStatus_last !=  wirelessStatus ||
 				wirelessMode_last != wirelessMode || netType_last != netType ||
 					(EN_SYS_STATUS_CONFIGING_WIFI_ON == wirelessConfig_last && EN_SYS_STATUS_CONFIGING_WIFI_OFF == wirelessConfig))
@@ -3236,14 +2824,6 @@ NK_Int NETWATCHER_Start()
 	{
 		goto ERROR;
 	}
-#endif
-
-#ifdef SUPPORT_BATIPC
-	NK_MAIN_TIK_NewTicker(WATCHER_CHECK_PROMPT_TIMER, _s_watcher_NetPrompton, WATCHER_CHECK_PROMPT_SEC, false);
-#endif
-
-#ifdef WRAP_MALLOC_TEST
-	NK_MAIN_TIK_NewTicker(WATCHER_CHECK_MEM_TIMER, _s_watcher_mem_dump, WATCHER_CHECK_PROMPT_SEC, false);
 #endif
 
 #if !defined(SUPPORT_WIRED) && !defined(SUPPORT_BATIPC)

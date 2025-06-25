@@ -1,4 +1,4 @@
-// #ifdef SUPPORT_ENCRYPT_CHIP
+#ifdef SUPPORT_ENCRYPT_CHIP
 
 #include "NK_Export.h"
 #include "selib/Core_SELib.h"
@@ -1630,5 +1630,5 @@ NK_Boolean NK_SQ7131S_DecData(int nSlotUsed, NK_Byte *inData, int nInDataLen, NK
 
 	return NK_TRUE;;
 }
-// #endif // SUPPORT_SQ7131S
-// #endif //SUPPORT_ENCRYPT_CHIP
+#endif // SUPPORT_SQ7131S
+#endif //SUPPORT_ENCRYPT_CHIP

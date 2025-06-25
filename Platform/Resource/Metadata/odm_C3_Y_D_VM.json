@@ -1,17 +1,22 @@
 {
+	"Capability": {
+		"TwowayTalk": true
+	},
 	"Default": {
-		"Protocol/RTSPServer/EnableTLS": true
+		"System/PromptSoundType": "English",
+		"System/TalkMode": "Full",
+		"System/Time/TimeZone": 530,
+		"Protocol/RTSPServer/EnableTLS": true,
+		"LightCtl/IrcutType": 1
 	},
 	"ODM": {
 		"DeviceInfo": {
 			"DevName": "AD-90ARWFBDP",
 			"Manufacturer" : "ADIANCE"
-		},
-		"Protocol": {
-			"RtspEnable": true
 		}
 	},
 	"Options" : {
-		"SyncOdm" : true
+		"SyncOdm" : true,
+        "ForceSyncDefault": true
 	}
 }

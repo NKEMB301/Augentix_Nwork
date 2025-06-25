@@ -158,6 +158,11 @@ ifeq ($(SUPPORT_MP3), yes)
 	$(CP) -ap $(FW_TOOLS_DIR)make_rootfs/rootfs_mp3/* $(ROOTFS_DIR)
 endif
 
+ifneq ($(findstring SUPPORT_VM, $(DEF_EXT)), )
+	chmod 777 $(MK_RESOURCE_DIR)rootfs_mp3_vm/ -R
+	$(CP) -ap $(MK_RESOURCE_DIR)rootfs_mp3_vm/* $(ROOTFS_DIR)
+endif
+
 ifneq ($(findstring SUPPORT_QRCODE, $(DEF_EXT)), )
 	find $(ROOTFS_DIR)/usr/share/mp3/ -name Restore_factory_settings* | xargs -i cp $(FW_TOOLS_DIR)make_rootfs/rootfs_mp3/usr/share/mp3/bi.aac {}
 else

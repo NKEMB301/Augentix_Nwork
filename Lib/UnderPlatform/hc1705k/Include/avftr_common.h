@@ -35,9 +35,9 @@
 	})
 
 #ifdef IVA_FORMAT_XML
-#define print_meta(x, size, xml_fmt, json_fmt, args...) snprintf(x, size, xml_fmt, ##args)
+#define print_meta(x, xml_fmt, json_fmt, args...) sprintf(x, xml_fmt, ##args)
 #else /* IVA_FORMAT_JSON */
-#define print_meta(x, size, xml_fmt, json_fmt, args...) snprintf(x, size, json_fmt, ##args)
+#define print_meta(x, xml_fmt, json_fmt, args...) sprintf(x, json_fmt, ##args)
 #endif /* !IVA_FORMAT_XML */
 
 typedef struct {

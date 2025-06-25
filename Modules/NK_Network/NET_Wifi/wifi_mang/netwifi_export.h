@@ -9,6 +9,7 @@ extern "C"{
 #include "../wifi_dev/wifi_sta.h"
 #include "../wifi_selfCheck/wifi_selfCheck.h"
 #include "../wifi_modeCheck/wifi_watcher.h"
+#include "../wifi_wirelessMatch/wirelessMatch.h"
 
 #ifdef __cplusplus
 }

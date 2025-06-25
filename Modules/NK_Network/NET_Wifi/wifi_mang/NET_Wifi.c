@@ -1743,6 +1743,127 @@ NK_Int NET_WIFI_GetHotspotList(pstWIFI_HOTSPOTLIST lpAPs, NK_Boolean bUnlimit)
 	return NK_TRUE;
 }
 
+/**
+ * @brief  sta
+ * @return NK_Boolean
+ **/
+static NK_Boolean Func_39beb2e53fed0059()
+{
+	pstWIFI_MODE_CHECK thiz = s_mWifi;
+	NK_UInt8 u8Mac[4][6];
+	NK_Int nCount = 0;
+	NK_Char szEthName[24] = {"wlan0"};
+	if(MACRO_ba545c6038c2c8f0 == Func_e9de6347caf9c102())
+	{
+		snprintf(szEthName, sizeof(szEthName), "%s", "wlan1");
+	}
+	Func_93cd01240d2f98fe(szEthName, 4, u8Mac, &nCount);
+	return nCount > 0 ? NK_TRUE : NK_FALSE;
+}
+
+/**
+ * @brief  
+ * @return NK_Boolean
+ **/
+static NK_Boolean Func_d506a6e28a9e1170()
+{
+	pstWIFI_MODE_CHECK thiz = s_mWifi;
+	pthread_mutex_lock(&thiz->lock);
+	NK_Boolean bContinue = NK_TRUE;
+	//
+	if(thiz->stArg.iWiFiMode != MACRO_46069cbe4dcec8d7 ||
+			!access( "/mnt/tf/production_test.ini", F_OK))
+	{
+		bContinue = NK_FALSE;
+	}
+	pthread_mutex_unlock(&thiz->lock);
+	return bContinue;
+}
+
+/**
+ * @brief  
+ * @return NK_Boolean 
+ **/
+static NK_Boolean Func_f05c176afe14c787()
+{
+	pstWIFI_MODE_CHECK thiz = s_mWifi;
+	NK_Boolean bConfig = NK_FALSE;
+	//
+	do{
+		//
+		if(!Func_c61e4ba949d500d8() || !Func_71fef25299263a56("wlan0"))
+		{
+			//MACRO_3bb9a911bd21b1e2("Waiting Wifi Init...");
+			bConfig = NK_TRUE;
+			break;
+		}
+		//
+		if(MACRO_1f4f53c9d2f1cb72 == Func_879ea77e5c1b2cb7(MACRO_1cdf77adec183111)
+		&& MACRO_3e0167e35eff48b0 != Func_879ea77e5c1b2cb7(MACRO_63bf71e1ed48a73c))
+		{
+			//MACRO_3bb9a911bd21b1e2("Waiting Wifi Config...");
+			bConfig = NK_TRUE;
+			break;
+		}
+		//
+		if(Func_b5feac94332735c6())
+		{
+			//MACRO_3bb9a911bd21b1e2("Wifi Error...");
+			bConfig = NK_TRUE;
+			break;
+		}
+	}while(0);
+	return bConfig;
+}
+
+/**
+ * @brief  
+ * @return 
+ **/
+static NK_Boolean Func_cd614909ac249103()
+{
+	pstWIFI_MODE_CHECK thiz = s_mWifi;
+	NK_Boolean bContinue = NK_FALSE;
+	if(Func_32ce2c7e8f1c9784() == EN_BLUETOOTH_MODE_SR)
+	{
+		bContinue = NK_TRUE;
+	}
+	return bContinue;
+}
+
+/**
+ * @brief  
+ * @return NK_Boolean
+ **/
+static NK_Boolean Func_a6dca0cbd233a0aa()
+{
+	pstWIFI_MODE_CHECK thiz = s_mWifi;
+	NK_Boolean bWireless = NK_FALSE;
+	//
+	if(MACRO_e12f36e7338da415 == Func_e9de6347caf9c102() ||
+				MACRO_46ce697813dc7eb3 == Func_e9de6347caf9c102())
+	{
+		return NK_FALSE;
+	}
+	if(MACRO_48537a631bd40e87 != Func_879ea77e5c1b2cb7(MACRO_c79f020f30020015))
+	{
+		unsigned int flags = 0;
+		pstNETTOOL fNetTool = Func_3676695d8c7361d6();
+		if(fNetTool)
+		{
+			fNetTool->getflags("eth0",&flags);
+		}
+		if(!(flags & IFF_RUNNING))
+		{
+			bWireless = NK_TRUE;
+		}
+	}
+	else
+	{
+		bWireless = NK_TRUE;
+	}
+	return bWireless;
+}
 
 /**
  * @brief
@@ -1914,6 +2035,182 @@ static NK_Int _Send_OdmFlag(NK_Int nSec)
 		NETWORK_WIFI_Set_SendOdm("wlan0", 25, nSec);
 	}
 	return 0;
+}
+
+/**
+ * @brief  
+ * @return NK_Int 0
+ **/
+static NK_Int Func_e5d9eef8fec1f940(NK_Int nMode, pstAPPMatch pstAPPMatchInfo)
+{
+	pstWIFI_MODE_CHECK thiz = s_mWifi;
+	if(!thiz->bInit || !thiz->pThid || !pstAPPMatchInfo)
+	{
+		return -1;
+	}
+
+	NK_Int nRet = -1, i = 0;
+	NK_Int enAudioPlayFile = 0;
+	NK_Boolean bMatch = NK_FALSE;
+	NK_Int nBleMode = MACRO_7833d80f13763226;
+	NK_Char szEssid[128] = {0};
+	MACRO_442a6fa55fea4156 stCfgNet;
+	MACRO_f03582b48913dae4 stNetParam;
+	memset(&stNetParam, 0, sizeof(stNetParam));
+
+	memset(&stCfgNet, 0, sizeof(MACRO_442a6fa55fea4156));
+	Func_abffe6b10577f1ba(MACRO_bbf5703dc4fdd451, &stCfgNet, sizeof(MACRO_442a6fa55fea4156));
+
+	if(0 != pstAPPMatchInfo->bApLocalMode)
+	{
+		NK_PLAYER_STATE enCallState = NK_PLAYER_STATE_WIFISETTING;
+		Func_8ebec54199314b1c(MACRO_e57a4761bed71bcf, &enCallState, sizeof(NK_PLAYER_STATE), 0);
+		//DING
+		enAudioPlayFile = MACRO_6bf9d6ad798ec23b;
+		Func_8ebec54199314b1c(MACRO_9e6959825523b539, &enAudioPlayFile, sizeof(NK_Int), 0);
+	}
+	if(nMode == 0)
+	{
+		NK_INFO("BleMatch Set BlueTooth");
+		pthread_mutex_lock(&thiz->lock);
+		Func_6758746b37e66623(MACRO_395e6544c025bdf1, MACRO_3a8a43fde8b67c8d);
+		Func_6758746b37e66623(MACRO_bd97a8492073c143, MACRO_378d1c3edd5d11eb);
+		Func_6758746b37e66623(MACRO_1cdf77adec183111,MACRO_1f4f53c9d2f1cb72);
+		MACRO_8b213c118b9601a6 stSysmisc;
+		memset(&stSysmisc, 0 , sizeof(MACRO_8b213c118b9601a6));
+		Func_abffe6b10577f1ba(MACRO_bad73a3715ca84f5, &stSysmisc, sizeof(MACRO_8b213c118b9601a6));
+		stSysmisc.enWifiMode = MACRO_ba5cd246446ca1b4;
+		stSysmisc.bIsWifiSuccess = NK_FALSE;
+		Func_0ef18120b155730e(MACRO_bad73a3715ca84f5, &stSysmisc, sizeof(MACRO_8b213c118b9601a6));
+		unsigned long lNet = 0;
+		memset(&stCfgNet.stWifi[0]._Station, 0, sizeof(stCfgNet.stWifi[0]._Station));
+		if(1 == pstAPPMatchInfo->bApLocalMode)
+		{
+			stCfgNet.stWifi[0].bApLocalMode = 1;
+			snprintf(stCfgNet.stWifi[0]._AccessPoint.essid, sizeof(stCfgNet.stWifi[0]._AccessPoint.essid), "%s", pstAPPMatchInfo->szEssid);
+			snprintf(stCfgNet.stWifi[0]._AccessPoint.passphrase,sizeof(stCfgNet.stWifi[0]._AccessPoint.passphrase), "%s", pstAPPMatchInfo->szPsk);
+		}
+		else if(0 == pstAPPMatchInfo->bApLocalMode)
+		{
+			stCfgNet.stWifi[0].bApLocalMode = 0;//
+			snprintf(stCfgNet.stWifi[0]._AccessPoint.essid, sizeof(stCfgNet.stWifi[0]._AccessPoint.essid), "%s","IPC123456");
+			snprintf(stCfgNet.stWifi[0]._AccessPoint.passphrase,sizeof(stCfgNet.stWifi[0]._AccessPoint.passphrase), "%s", "11111111");
+		}
+		lNet = inet_addr("172.14.10.1");
+		memcpy(&stCfgNet.stWifi[0].stEthernet.ipAddress.v4, &lNet, 4);
+		//
+		lNet = inet_addr("255.255.255.0");
+		memcpy(&stCfgNet.stWifi[0].stEthernet.ipMask.v4, &lNet, 4);
+		//
+		lNet = inet_addr("172.14.10.1");
+		memcpy(&stCfgNet.stWifi[0].stEthernet.ipGatway.v4, &lNet, 4);
+		stCfgNet.stWifi[0].enWiFiMode = MACRO_46069cbe4dcec8d7;
+		inet_ntop(AF_INET, &stCfgNet.stWifi[0].stEthernet.ipAddress.v4, thiz->stArg.szIpAddress, sizeof(thiz->stArg.szIpAddress));
+		inet_ntop(AF_INET, &stCfgNet.stWifi[0].stEthernet.ipMask.v4, thiz->stArg.szIpMask, sizeof(thiz->stArg.szIpMask));
+		inet_ntop(AF_INET, &stCfgNet.stWifi[0].stEthernet.ipGatway.v4, thiz->stArg.szIpGatway, sizeof(thiz->stArg.szIpGatway));
+		pstNETTOOL pNetTool = Func_3676695d8c7361d6();
+		pNetTool->setipaddr("wlan0", thiz->stArg.szIpAddress);
+		pNetTool->setmask("wlan0", thiz->stArg.szIpMask);
+		pNetTool->addroute("wlan0", thiz->stArg.szIpGatway);
+
+		stNetParam.bEnableDHCP = thiz->stArg.bDhcp;
+		stNetParam.ipAddress.bEnableV4 = NK_TRUE;
+		inet_aton(thiz->stArg.szIpAddress, &stNetParam.ipAddress.v4);
+		inet_aton(thiz->stArg.szIpMask, &stNetParam.ipMask.v4);
+		inet_aton(thiz->stArg.szIpGatway, &stNetParam.ipGatway.v4);
+		Func_0d6478eb14f63e5c("wlan0", &stNetParam);
+
+		Func_0ef18120b155730e(MACRO_bbf5703dc4fdd451, &stCfgNet, sizeof(MACRO_442a6fa55fea4156));
+		//
+		Func_6758746b37e66623(MACRO_73403290b58fe275, MACRO_d129a479855aeca6);
+		NK_METADATA_SaveBoolean("$.System.Bound", NK_False);
+
+		Func_6758746b37e66623(MACRO_502df12ce8c73b50,MACRO_77440fed8a868191);
+		snprintf(thiz->stArg.szApEssid, sizeof(thiz->stArg.szApEssid), "%s", stCfgNet.stWifi[0]._AccessPoint.essid);
+		snprintf(thiz->stArg.szApPsk, sizeof(thiz->stArg.szApPsk), "%s", stCfgNet.stWifi[0]._AccessPoint.passphrase);
+		thiz->stArg.iChannel = stCfgNet.stWifi[0]._AccessPoint.enAccessChannel;
+		thiz->stArg.i5GChannel = Func_90ef21d7fb6eb2a9(stCfgNet.stWifi[0]._AccessPoint.enAccess5GChannel);
+		if(thiz->stArg.iChannel <= 0 || thiz->stArg.iChannel > 14)
+		{
+			thiz->stArg.iChannel = 1;
+		}
+		thiz->stArg.iWiFiMode = stCfgNet.stWifi[0].enWiFiMode;
+		//
+		nBleMode = Func_20a97d57b0310a56();
+		if(MACRO_7833d80f13763226 != nBleMode)
+		{
+			thiz->stArg.iWiFiMode = nBleMode;
+		}
+		thiz->bRepStaInit = NK_FALSE;
+		thiz->bTrigger = NK_TRUE;
+		if(0 == stCfgNet.stWifi[0].bApLocalMode)
+		{
+			//enAudioPlayFile = MACRO_891686e6c92548b7;
+			//Func_8ebec54199314b1c(MACRO_9e6959825523b539, &enAudioPlayFile, sizeof(NK_Int), 0);
+		}
+		pthread_mutex_unlock(&thiz->lock);
+		Func_6dd39b92a0897884(0, EN_WIRELESS_TYPE_WIRELESS_MATCH, &stCfgNet.stWifi[0], sizeof(MACRO_41c5b2d821e23383));
+		nRet = 0;
+	}
+	else if(nMode == 1)
+	{
+		Func_3dc5a9eded604536();
+		if(strlen(pstAPPMatchInfo->szBssid) > 0)
+		{
+			MACRO_d2c7e97ff48eb678 stList;
+			memset(&stList, 0, sizeof(stList));
+			Func_1e3e29d53eb61288(&stList, NK_TRUE);
+			for(i = 0; i < stList.nCount; i++)
+			{
+				//NK_INFO("[%d]:bssid:%s essid:%s",i,stList.stHotspotInfo[i].strBssID,stList.stHotspotInfo[i].strEssID);
+				if(strlen(stList.stHotspotInfo[i].strBssID) <= 0 || strlen(stList.stHotspotInfo[i].strEssID) <= 0 || stList.stHotspotInfo[i].nDBm <= -100)
+				{
+					continue;
+				}
+				if(0 == strncasecmp(stList.stHotspotInfo[i].strBssID, pstAPPMatchInfo->szBssid, strlen(pstAPPMatchInfo->szBssid)))
+				{
+					snprintf(szEssid, sizeof(szEssid), "%s", stList.stHotspotInfo[i].strEssID);
+					bMatch = NK_TRUE;
+					NK_INFO("Match Bssid:%s, Essid:%s\n", stList.stHotspotInfo[i].strBssID, szEssid);
+					break;
+				}
+			}
+		}
+		else if(strlen(pstAPPMatchInfo->szEssid) > 0)
+		{
+			bMatch = NK_TRUE;
+			snprintf(szEssid, sizeof(szEssid), "%s", pstAPPMatchInfo->szEssid);
+		}
+		if(bMatch)
+		{
+			NK_INFO("QRCode Set Sta.");
+			pthread_mutex_lock(&thiz->lock);
+			if(MACRO_77440fed8a868191 == Func_879ea77e5c1b2cb7(MACRO_502df12ce8c73b50))
+			{
+				if(strlen(pstAPPMatchInfo->szToken) > 0)
+				{
+					Func_6758746b37e66623(MACRO_bd97a8492073c143, MACRO_17e10ac456ad3908);
+				}
+				Func_6758746b37e66623(MACRO_1cdf77adec183111, MACRO_1f4f53c9d2f1cb72);
+				snprintf(stCfgNet.stWifi[0]._Station.essid, sizeof(stCfgNet.stWifi[0]._Station.essid),"%s", szEssid);
+				snprintf(stCfgNet.stWifi[0]._Station.passphrase, sizeof(stCfgNet.stWifi[0]._Station.passphrase),"%s", pstAPPMatchInfo->szPsk);
+				stCfgNet.stWifi[0].enWiFiMode = MACRO_7c6a2e74d8076ab7;
+				thiz->stArg.bDhcp = stCfgNet.stWifi[0].bEnableDHCP;
+				thiz->stArg.iWiFiMode = MACRO_7c6a2e74d8076ab7;
+				thiz->stArg.bSetMac = stCfgNet.stWifi[0].bSetMac;
+				snprintf(thiz->stArg.szStaEssid, sizeof(thiz->stArg.szStaEssid), "%s", stCfgNet.stWifi[0]._Station.essid);
+				snprintf(thiz->stArg.szStaPsk, sizeof(thiz->stArg.szStaPsk), "%s", stCfgNet.stWifi[0]._Station.passphrase);
+				thiz->bRepStaInit = NK_FALSE;
+				thiz->bTrigger = NK_TRUE;
+				Func_0ef18120b155730e(MACRO_bbf5703dc4fdd451, &stCfgNet, sizeof(MACRO_442a6fa55fea4156));
+				Func_6758746b37e66623(MACRO_502df12ce8c73b50,MACRO_4f36b7502cda45bb);
+				nRet = 0;
+			}
+			pthread_mutex_unlock(&thiz->lock);
+		}
+	}
+	memset(&stCfgNet, 0, sizeof(MACRO_442a6fa55fea4156));
+	return nRet;
 }
 
 /**
@@ -2271,6 +2568,25 @@ NK_Int NET_WIFI_SetParam(NK_Int nChn, NK_Int enWifiType, NK_PVoid lParam, NK_Int
 				{
 					return NK_FALSE;
 				}
+			}
+			break;
+		case EN_WIRELESS_TYPE_WIFI_NETMATCH:
+			{
+				NK_INFO("EN_WIFI_TYPE_NET_MATCH");
+				stNetMatchApi stApi;
+				memset(&stApi, 0, sizeof(stNetMatchApi));
+				stApi.OnIsLinkSta = Func_39beb2e53fed0059;
+				stApi.OnIsAp = Func_d506a6e28a9e1170;
+				stApi.OnIsBlue = Func_cd614909ac249103;
+				stApi.OnIsConfigWifi = Func_f05c176afe14c787;
+				stApi.OnSetMode = Func_e5d9eef8fec1f940;
+				stApi.OnGetLinkStatus = Func_274ebd18315c74f8;
+				stApi.OnIsWireless = Func_a6dca0cbd233a0aa;
+				stApi.OnGetBlueData = Func_6f0eae5f00432ec1;
+				stApi.OnGetBleRecvFlag = Func_56ee9245f1615469;
+				stApi.OnUpdateBleAdvPara = Func_7e0665bdfe171f08;
+				Func_3fa042a9a065d904();
+				Func_584940629a10d2e6(&stApi, EN_NETMATCH_TYPE_WIFI);
 			}
 			break;
 		case EN_WIRELESS_TYPE_NETWORKMODE:

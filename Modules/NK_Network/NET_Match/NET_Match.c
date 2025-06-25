@@ -117,30 +117,6 @@ static NK_Int _SetMode(NK_Int nMode, pstAPPMatch pstAPPMatchInfo)
 	return thiz->Api.OnSetMode(nMode, pstAPPMatchInfo);
 }
 
-static NK_Int _CheckGateway()
-{
-	NK_Char szGateway[24] = {0};
-	pstNETTOOL fNetTool = GetInstNetTool();
-	if(!fNetTool)
-	{
-		NK_ERROR("GetInstNetTool fail!");
-		return -1;
-	}
-	NK_UInt32 nTime = NK_GetClockSec();
-	do{
-		sleep(1);
-		NK_INFO("WIFI Check GW...");
-		if(fNetTool->getgateway(WIFI_IF_NAME, szGateway) == NK_FALSE
-							|| !strcmp(szGateway, "0.0.0.0"))
-		{
-			continue;
-		}
-		NK_INFO("WiFi wlan0 Gateway:%s\n",szGateway);
-		return 1;
-	}while(abs(NK_GetClockSec() - nTime) < 10);
-	return 0;
-}
-
 /**
  * @brief
  * @return
@@ -299,130 +275,6 @@ static NK_Int _SetStatus(NK_Int bOn)
 		return -1;
 	}
 	return thiz->Api.OnSetStatus(bOn);
-}
-
-//bind
-#define NK_BINDDEVICE_METHOD       "binddevice_v3"
-#define NK_BINDDEVICE_API_HOST     "openapi.dvr163.com"
-#define NK_BINDDEVICE_PRIVATA		"usr/local/rsa_private_key.pem"
-
-#include <wolfssl/ssl.h>
-#include <wolfssl/openssl/rsa.h>
-#include <wolfssl/openssl/pem.h>
-#include <wolfssl/openssl/sha.h>
-NK_Int _sign(NK_Char *szMsg, NK_UInt8 *pOut, NK_Int nSize)
-{
-	if(!szMsg)
-	{
-		return -1;
-	}
-	NK_Int nRet = 0;
-	NK_UInt8 u8Digest[SHA256_DIGEST_LENGTH] = {0}, u8Sign[1024] = {0};
-	SHA256_CTX stSha256;
-	RSA *pRsa = NK_Nil;
-	BIO* pBioPrivate = NK_Nil;
-	pBioPrivate = BIO_new(BIO_s_file());
-	BIO_read_filename(pBioPrivate, NK_BINDDEVICE_PRIVATA);
-	if(!pBioPrivate)
-	{
-		NK_ERROR("open_private_key bio file new error!");
-		return -1;
-	}
-	pRsa = PEM_read_bio_RSAPrivateKey(pBioPrivate, &pRsa, NULL, NULL);
-	if(!pRsa)
-	{
-		NK_ERROR("open_private_key failed to PEM_read_bio_RSAPrivateKey!");
-		BIO_free(pBioPrivate);
-		return -1;
-	}
-	memset(&stSha256, 0, sizeof(stSha256));
-	SHA256_Init(&stSha256);
-	SHA256_Update(&stSha256, (NK_Void *)szMsg, strlen(szMsg));
-	SHA256_Final(u8Digest, &stSha256);
-	nRet = RSA_private_encrypt(sizeof(u8Digest), u8Digest, u8Sign, pRsa, RSA_PKCS1_PADDING);
-	if(-1 == nRet)
-	{
-		NK_ERROR("RSA_private_encrypt is failed!");
-		BIO_free(pBioPrivate);
-		RSA_free(pRsa);
-		return -1;
-	}
-
-	NK_INFO("RSA_private_encrypt is successful:%d!", nRet);
-	BIO_free(pBioPrivate);
-	RSA_free(pRsa);
-	if(pOut && nSize > 0)
-	{
-		NK_Base64_EncodeV2(u8Sign, nRet, (NK_Char *)pOut, nSize);
-	}
-	return 0;
-}
-
-NK_Int _BindDevice(NK_Char *szToken, NK_Char *szEseeid, NK_Char *szChnCnt, NK_Char *pBuf, NK_Int nBufLen)
-{
-	if(!szToken || !szEseeid || !szChnCnt || !pBuf || nBufLen <= 0)
-	{
-		return -1;
-	}
-	NK_Int nRet = -1;
-	NK_UInt8 u8Sign[1024] = {0};
-	NK_Char szPlain[4096] = {0}, szUrl[256] = {0};
-	stCURLPARAM stCurlParam;
-	NK_Int nSize = 0;
-
-	memset(&stCurlParam, 0, sizeof(stCurlParam));
-
-	strcat(szPlain, szChnCnt);				// ch_count
-	strcat(szPlain, szChnCnt);				// channel_count
-	strcat(szPlain, szEseeid);				// eseeid
-	strcat(szPlain, "binddevice_v3");		// method
-	strcat(szPlain, szToken);				// sessionId
-	strcat(szPlain, "EseeCloud");			// system
-	strcat(szPlain, "1.0");					// version
-
-	//sign
-	for(nSize = 0; nSize < strlen(szPlain); nSize++)
-	{
-		szPlain[nSize] = toupper(szPlain[nSize]);
-	}
-	if(_sign(szPlain, u8Sign, sizeof(u8Sign)) < 0)
-	{
-		return -1;
-	}
-	char *strings[] ={CONCATENATE("sign", u8Sign),
-					CONCATENATE("eseeid", szEseeid),
-					CONCATENATE("system", "EseeCloud"),
-					CONCATENATE("ch_count", szChnCnt),
-					CONCATENATE("channel_count", szChnCnt),
-					CONCATENATE("sessionId", szToken),
-					CONCATENATE("version",  "1.0")};
-	NET_Curl_formpost_Add(strings, (sizeof(strings) / sizeof(strings[0])), &stCurlParam.formpost);
-	NET_Curl_formpost_Free(strings, (sizeof(strings) / sizeof(strings[0])));
-	//Curl
-	snprintf(szUrl, sizeof(szUrl), "https://%s/device/device?method=%s", NK_BINDDEVICE_API_HOST, NK_BINDDEVICE_METHOD);
-	stCurlParam.szUrl = szUrl;
-	stCurlParam.szRcvBuf = (NK_Void *)pBuf;
-	stCurlParam.nRcvBufLen = nBufLen;
-	nRet = NET_Curl_Request(&stCurlParam);
-	if(-1 == nRet)
-	{
-		if(strstr(pBuf, "NET ERROR"))
-		{
-			if(EN_DHCP_STATUS_SUCCESS != NK_CONFIG_GetStatus(SYS_STATUS_TYPE_DHCP_STATUS))
-			{
-				NK_CONFIG_SetStatus(SYS_STATUS_TYPE_MATCHNET_ERRORCODE, EN_MATCHNET_ERROR_DHCP);
-			}
-			else
-			{
-				NK_CONFIG_SetStatus(SYS_STATUS_TYPE_MATCHNET_ERRORCODE, EN_MATCHNET_ERROR_NET);
-			}
-		}
-		else
-		{
-			NK_CONFIG_SetStatus(SYS_STATUS_TYPE_MATCHNET_ERRORCODE, EN_MATCHNET_ERROR_BIND);
-		}
-	}
-	return nRet;
 }
 
 /**
@@ -841,15 +693,6 @@ static NK_Int _ParseDataInfo(NK_Char *szBufIn, NK_Int nBufInLen, pstAPPMatch pst
 	NK_Char *pSaveStr = NK_Nil, *pTmpStr = NK_Nil;
 	if(szBufIn && nBufInLen > 0 && pstAPPMatchInfo)
 	{
-		//ESSID V=1&A=12345678&E=bmV3aWZpXzExMTExMTEx&P=MTExMTExMTE=&T=+0800&L=CN
-		//BSSID V=1&A=12345678&B=D4EE0719D7CB&P=MTExMTExMTE=&T=+0800&L=CN
-
-		//V=2
-		//M=0 AP
-		//ESSID V=2&M=0&E=bmV3aWZpXzExMTExMTEx&P=MTExMTExMTE=&T=+0800&L=CN
-		//M=1 STA
-		//ESSID V=2&A=12345678&M=1&E=bmV3aWZpXzExMTExMTEx&P=MTExMTExMTE=&T=+0800&L=CN
-		//Version
 		memcpy(szData, szBufIn, sizeof(szData));
 		//NK_INFO("Data:%s", szData);
 		NK_Int bQRproductFlag = NK_CONFIG_GetStatus(SYS_STATUS_TYPE_QRCODE_PRODUCT);
@@ -891,55 +734,7 @@ static NK_Int _ParseDataInfo(NK_Char *szBufIn, NK_Int nBufInLen, pstAPPMatch pst
 	return 0;
 }
 
-static NK_Int _ParseData(NK_Char *pDataBuf, NK_Int nBufLen, pstBindMonopoly pData)
-{
-	if(!pDataBuf || nBufLen <= 0)
-	{
-		return -1;
-	}
-	stBindMonopoly stMonopoly;
-	NK_Int nRet = -1;
-	NK_HOBJECT pSrc = NK_Nil;
-	pSrc = JSON_Parse(pDataBuf);
-	if(!pSrc)
-	{
-		NK_ERROR("JSON_Parse failed!");
-		nRet = -1;
-		goto _ERROR_RETURN;
-	}
-
-	memset(&stMonopoly, 0, sizeof(stMonopoly));
-	if(NK_FALSE == JSON_GetIntItem(pSrc, "monopoly", &stMonopoly.bMonopoly))
-	{
-		NK_ERROR("Not Item monopoly!");
-		nRet = -1;
-		goto _ERROR_RETURN;
-	}
-	if(stMonopoly.bMonopoly)
-	{
-		if(NK_FALSE == JSON_GetStrItem(pSrc, "device_password", &stMonopoly.szDevicePsk))
-		{
-			NK_ERROR("Not Item device_password!");
-			nRet = -1;
-			goto _ERROR_RETURN;
-		}
-	}
-
-	if(pData)
-	{
-		memcpy(pData, &stMonopoly, sizeof(stBindMonopoly));
-	}
-	nRet = 0;
-_ERROR_RETURN:
-	if(pSrc)
-	{
-		JSON_Delete(pSrc);
-		pSrc = NK_Nil;
-	}
-	return nRet;
-}
-
-static NK_Int P2PSDK_Input_QrCodeData(NK_Char *szData)
+static NK_Int Func_80f9e153fa3631ad(NK_Char *szData)
 {
 	if(NK_Nil == szData)
 	{
@@ -1095,9 +890,6 @@ static NK_Void *_WIFI_NetMatch_proc(void *arg)
 			continue;
 		}
 		NK_INFO("Link Success!");
-		if(strlen(stInfo.szToken) <= 0)
-		{
-			break;
 		}
 		nBindCnt = 0;
 		bBind = NK_FALSE;
