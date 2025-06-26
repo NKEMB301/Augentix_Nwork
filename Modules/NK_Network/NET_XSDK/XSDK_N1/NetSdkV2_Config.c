@@ -1320,7 +1320,6 @@ NetsdkV2_R_Certfile(NK_Int is_set, NK_JSON *reqJson, NK_JSON *resJson)
 			{
 				NK_DEBUG("Calculated the Hash value\n");
 				
-#ifdef NETSDK_CERT_MD5_CHECK
 				// Compare the calculated Md5 and received Md5 data
 				if(NK_False == NK_STRCMP(fw_md5, DateMd5))
 				{
@@ -1329,7 +1328,6 @@ NetsdkV2_R_Certfile(NK_Int is_set, NK_JSON *reqJson, NK_JSON *resJson)
 					nRet = NK_N1_ERR_INVALID_PARAM;
 				}
 				else
-#endif
 				{
 					char *szCertName = NULL, *tmp;
 					szCertName = strtok_r(Name,".",&tmp);

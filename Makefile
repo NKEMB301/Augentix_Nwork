@@ -64,6 +64,7 @@ endif
 	-rm -rf $(MK_TOOLS_DIR)/usr.jffs2
 	-rm -rf $(MK_TOOLS_DIR)/usr.sig
 	-rm -rf $(MK_TOOLS_DIR)/usr.sqsh4
+	-rm -rf $(MK_TOOLS_DIR)/custom.jffs2
 
 ## Make image
 image: all

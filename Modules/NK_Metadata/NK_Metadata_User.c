@@ -9,8 +9,6 @@ NK_Int NK_METADATA_ReadUser(pstCFG_USERINFO pConfigUser)
 
 	NK_Int i = 0, *cnt = &pConfigUser->nUserCount;
 	NK_Char szJosnPath[64] = {0};
-	static NK_Bool user_first_read = true;
-	static NK_Bool pwd_first_read = true;
 
 	NK_METADATA_GetString("$.User.DevID", pConfigUser->stEncrypt.strDevID, sizeof(pConfigUser->stEncrypt.strDevID),"");
 	*cnt = 0;
@@ -31,38 +29,44 @@ NK_Int NK_METADATA_ReadUser(pstCFG_USERINFO pConfigUser)
 		NK_Int nLen = sizeof(strOutName);
 		NK_METADATA_GetString(szJosnPath, strName, sizeof(strName), "");
 
-		if (user_first_read) {
+#if (defined(AUGENTIX))
+		if(NK_TRUE == NK_AESAPI_DecryptData_Aes256Base64((NK_Byte *)strName, strlen(strName), (NK_Byte *)strOutName, &nLen))
+		{
+			// If there is no data in the out buffer, will go for the read data from the json
+			if (strOutName == 0 || strlen(strOutName) == 0) {
+
+				NK_DEBUG("User name Dec failed, using the actual data\n");
+				snprintf(pConfigUser->stUser[*cnt].strUserName, sizeof(pConfigUser->stUser[*cnt].strUserName), "%s", strName);
 				
-			// Ignore the decryption for the first read,
-			// since the data in the User.json file actually is a plain text
-			// after this, the data will be encrypted and needed the decryption.
-			snprintf(pConfigUser->stUser[*cnt].strUserName, sizeof(pConfigUser->stUser[*cnt].strUserName), "%s", strName);
-			user_first_read = false;
-			
-		} else {
-			
-			#if (defined(AUGENTIX))
-					if(NK_TRUE == NK_AESAPI_DecryptData_Aes256Base64((NK_Byte *)strName, strlen(strName), (NK_Byte *)strOutName, &nLen))
-					{
-						snprintf(pConfigUser->stUser[*cnt].strUserName, sizeof(pConfigUser->stUser[*cnt].strUserName), "%s", strOutName);
-					}
-					else
-					{
-						memset(strOutName, 0, sizeof(strOutName));
-						nLen =  sizeof(strOutName);
-						if(NK_TRUE == _AesDecrypt(strName, strOutName, &nLen, pConfigUser->stEncrypt.strDevID))
-						{
-							snprintf(pConfigUser->stUser[*cnt].strUserName, sizeof(pConfigUser->stUser[*cnt].strUserName), "%s", strOutName);
-						}
-					}
-					memset(strOutName, 0, sizeof(strOutName));
-			#else
-					if(NK_TRUE == _AesDecrypt(strName, strOutName, &nLen, pConfigUser->stEncrypt.strDevID))
-					{
-						snprintf(pConfigUser->stUser[i].strUserName, sizeof(pConfigUser->stUser[i].strUserName), "%s", strOutName);
-					}
-			#endif
+			} else {
+				
+				NK_DEBUG("User name Dec Done !\n");
+				snprintf(pConfigUser->stUser[*cnt].strUserName, sizeof(pConfigUser->stUser[*cnt].strUserName), "%s", strOutName);
+			}
 		}
+		else
+		{
+			NK_DEBUG("Failed to decrypt the User name using SE\n");
+
+			memset(strOutName, 0, sizeof(strOutName));
+			nLen =  sizeof(strOutName);
+			if(NK_TRUE == _AesDecrypt(strName, strOutName, &nLen, pConfigUser->stEncrypt.strDevID))
+			{
+				NK_DEBUG("User name SW Dec Passed !\n");
+				snprintf(pConfigUser->stUser[*cnt].strUserName, sizeof(pConfigUser->stUser[*cnt].strUserName), "%s", strOutName);
+			
+			} else {
+				NK_DEBUG("User name SW Dec Failed, using the actual data\n");
+				snprintf(pConfigUser->stUser[*cnt].strUserName, sizeof(pConfigUser->stUser[*cnt].strUserName), "%s", strName);
+			} 
+		}
+		memset(strOutName, 0, sizeof(strOutName));
+#else
+		if(NK_TRUE == _AesDecrypt(strName, strOutName, &nLen, pConfigUser->stEncrypt.strDevID))
+		{
+			snprintf(pConfigUser->stUser[i].strUserName, sizeof(pConfigUser->stUser[i].strUserName), "%s", strOutName);
+		}
+#endif
 
 		// Read the user password and decrypt the data if it is not it's first read
 		snprintf(szJosnPath, sizeof(szJosnPath), "$.User.List[%d].Password", i);
@@ -70,39 +74,46 @@ NK_Int NK_METADATA_ReadUser(pstCFG_USERINFO pConfigUser)
 		NK_Char strOutPass[128] = {0};
 		nLen = sizeof(strOutPass);
 		NK_METADATA_GetString(szJosnPath, strPass, sizeof(strPass), "");
+
+#if (defined(AUGENTIX))
+		if(NK_TRUE == NK_AESAPI_DecryptData_Aes256Base64((NK_Byte *)strPass, strlen(strPass), (NK_Byte *)strOutPass, &nLen))
+		{
+			// If there is no data in the out buffer, will go for the read data from the json
+			if (strOutPass == 0 || strlen(strOutPass) == 0) {
+
+				NK_DEBUG("User pwd Dec failed, using the actual data\n");
+				snprintf(pConfigUser->stUser[*cnt].strUserpaswd, sizeof(pConfigUser->stUser[*cnt].strUserpaswd), "%s", strPass);
 		
-		if (pwd_first_read) {
-			
-			// Ignore the decryption for the first read,
-			// since the data in the User.json file actually is a plain text
-			// after this, the data will be encrypted and needed the decryption.
-			snprintf(pConfigUser->stUser[*cnt].strUserpaswd, sizeof(pConfigUser->stUser[*cnt].strUserpaswd), "%s", strPass);
-			pwd_first_read = false;
-			
-		} else {
-			
-			#if (defined(AUGENTIX))
-					if(NK_TRUE == NK_AESAPI_DecryptData_Aes256Base64((NK_Byte *)strPass, strlen(strPass), (NK_Byte *)strOutPass, &nLen))
-					{
-						snprintf(pConfigUser->stUser[*cnt].strUserpaswd, sizeof(pConfigUser->stUser[*cnt].strUserpaswd), "%s", strOutPass);
-					}
-					else
-					{
-						memset(strOutPass, 0, sizeof(strOutPass));
-						nLen =  sizeof(strOutPass);
-						if(NK_TRUE == _AesDecrypt(strPass, strOutPass, &nLen, pConfigUser->stEncrypt.strDevID))
-						{
-							snprintf(pConfigUser->stUser[*cnt].strUserpaswd, sizeof(pConfigUser->stUser[*cnt].strUserpaswd), "%s", strOutPass);
-						}
-					}
-					memset(strOutPass, 0, sizeof(strOutPass));
-			#else
-					if(NK_TRUE == _AesDecrypt(strPass, strOutPass, &nLen, pConfigUser->stEncrypt.strDevID))
-					{
-						snprintf(pConfigUser->stUser[i].strUserpaswd, sizeof(pConfigUser->stUser[i].strUserpaswd), "%s", strOutPass);
-					}
-			#endif
+			} else {
+				
+				NK_DEBUG("User pwd Dec Done !\n");
+				snprintf(pConfigUser->stUser[*cnt].strUserpaswd, sizeof(pConfigUser->stUser[*cnt].strUserpaswd), "%s", strOutPass);
+			}
 		}
+		else
+		{
+			NK_DEBUG("Failed to decrypt the User PWD using SE\n");
+
+			memset(strOutPass, 0, sizeof(strOutPass));
+			nLen =  sizeof(strOutPass);
+			if(NK_TRUE == _AesDecrypt(strPass, strOutPass, &nLen, pConfigUser->stEncrypt.strDevID))
+			{
+				NK_DEBUG("User pwd SW Dec Passed !\n");
+				snprintf(pConfigUser->stUser[*cnt].strUserpaswd, sizeof(pConfigUser->stUser[*cnt].strUserpaswd), "%s", strOutPass);
+			
+			} else {
+				NK_DEBUG("User pwd SW Dec Failed, using the actual data\n");
+				snprintf(pConfigUser->stUser[*cnt].strUserpaswd, sizeof(pConfigUser->stUser[*cnt].strUserpaswd), "%s", strPass);
+			} 
+		}
+		memset(strOutPass, 0, sizeof(strOutPass));
+#else
+		if(NK_TRUE == _AesDecrypt(strPass, strOutPass, &nLen, pConfigUser->stEncrypt.strDevID))
+		{
+			snprintf(pConfigUser->stUser[i].strUserpaswd, sizeof(pConfigUser->stUser[i].strUserpaswd), "%s", strOutPass);
+		}
+#endif
+
 		snprintf(szJosnPath, sizeof(szJosnPath), "$.User.List[%d].Auth.Live", i);
 		pConfigUser->stUser[*cnt].LivePermission = NK_METADATA_GetBoolean(szJosnPath, NK_True);
 		//printf("pConfigUser->stUser[*cnt].LivePermission :- %d\n\n",pConfigUser->stUser[*cnt].LivePermission);
