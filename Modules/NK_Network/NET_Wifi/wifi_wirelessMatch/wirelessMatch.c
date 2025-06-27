@@ -222,7 +222,7 @@ static NK_Void *Func_94d339659a026887(void *arg)
 	printf("\033[32m [INFO] [%s:%d]:nPairType:%d.\n \033[0m",__func__,__LINE__, nPairType);
 	stNK_WifiAttr stRetAttr;
 
-	Func_5cdec3eacc1296c0("wifi_match");
+	APIS_THR_SetName("wifi_match");
 
 	while(thiz->bRunning)
 	{
@@ -269,13 +269,13 @@ static NK_Void *Func_94d339659a026887(void *arg)
 				if(u32First != 0)
 				{
 					nCnt = 1;
-					if(MACRO_9fe42c8a3a4480e8 == Func_879ea77e5c1b2cb7(MACRO_6cefda3cb45f2021))
+					if(EN_SYS_STATUS_AUTH_STATUS_UNAUTHORIZED == NK_CONFIG_GetStatus(SYS_STATUS_TYPE_AUTH_STATUS))
 					{
 						u32Interval = 0;
 					}
 					else
 					{
-						if(Func_e28df0246bf5470d() - u32First < 30)
+						if(NK_GetClockSec() - u32First < 30)
 						{
 							u32Interval = 5;
 						}
@@ -286,7 +286,7 @@ static NK_Void *Func_94d339659a026887(void *arg)
 					}
 				}
 			}
-			if(Func_e28df0246bf5470d() - u32Now >= u32Interval || u32Now == 0)
+			if(NK_GetClockSec() - u32Now >= u32Interval || u32Now == 0)
 			{
 				for(i = 0; i < nCnt; i++)
 				{
@@ -331,7 +331,7 @@ static NK_Void *Func_94d339659a026887(void *arg)
 						}
 					}
 				}
-				u32Now = Func_e28df0246bf5470d();
+				u32Now = NK_GetClockSec();
 				if(u32First == 0)
 				{
 					u32First = u32Now;
@@ -361,7 +361,7 @@ static NK_Void *Func_c6823f82510ab6ec(void *arg)
 	stMatchApData stHotSpotData;
 	NK_Int iCount = 0;
 
-	Func_5cdec3eacc1296c0("ap_data_proc");
+	APIS_THR_SetName("ap_data_proc");
 
 	while(thiz->bRunningData)
 	{

@@ -1753,11 +1753,11 @@ static NK_Boolean Func_39beb2e53fed0059()
 	NK_UInt8 u8Mac[4][6];
 	NK_Int nCount = 0;
 	NK_Char szEthName[24] = {"wlan0"};
-	if(MACRO_ba545c6038c2c8f0 == Func_e9de6347caf9c102())
+	if(EN_WIFI_VENDER_TYPE_HI3881 == NETWORK_WIFI_Get_Vender())
 	{
 		snprintf(szEthName, sizeof(szEthName), "%s", "wlan1");
 	}
-	Func_93cd01240d2f98fe(szEthName, 4, u8Mac, &nCount);
+	NETWORK_WIFI_Get_All_Linked_Sta_Mac(szEthName, 4, u8Mac, &nCount);
 	return nCount > 0 ? NK_TRUE : NK_FALSE;
 }
 
@@ -1771,7 +1771,7 @@ static NK_Boolean Func_d506a6e28a9e1170()
 	pthread_mutex_lock(&thiz->lock);
 	NK_Boolean bContinue = NK_TRUE;
 	//
-	if(thiz->stArg.iWiFiMode != MACRO_46069cbe4dcec8d7 ||
+	if(thiz->stArg.iWiFiMode != EN_WIRELESS_MODE_AP ||
 			!access( "/mnt/tf/production_test.ini", F_OK))
 	{
 		bContinue = NK_FALSE;
@@ -1791,22 +1791,22 @@ static NK_Boolean Func_f05c176afe14c787()
 	//
 	do{
 		//
-		if(!Func_c61e4ba949d500d8() || !Func_71fef25299263a56("wlan0"))
+		if(!NETWORK_WIFI_If_Insmod() || !NETWORK_WIFI_If_Exist("wlan0"))
 		{
 			//MACRO_3bb9a911bd21b1e2("Waiting Wifi Init...");
 			bConfig = NK_TRUE;
 			break;
 		}
 		//
-		if(MACRO_1f4f53c9d2f1cb72 == Func_879ea77e5c1b2cb7(MACRO_1cdf77adec183111)
-		&& MACRO_3e0167e35eff48b0 != Func_879ea77e5c1b2cb7(MACRO_63bf71e1ed48a73c))
+		if(EN_SYS_STATUS_CONFIGING_WIFI_ON == NK_CONFIG_GetStatus(SYS_STATUS_TYPE_CONFIGING_WIFI_STATUS)
+		&& EN_SYS_STATUS_BLUETOOTH_PRODUCT_ON != NK_CONFIG_GetStatus(SYS_STATUS_TYPE_BLUETOOTH_PRODUCT))
 		{
 			//MACRO_3bb9a911bd21b1e2("Waiting Wifi Config...");
 			bConfig = NK_TRUE;
 			break;
 		}
 		//
-		if(Func_b5feac94332735c6())
+		if(NETWORK_WIFI_Get_Module_Status())
 		{
 			//MACRO_3bb9a911bd21b1e2("Wifi Error...");
 			bConfig = NK_TRUE;
@@ -1824,7 +1824,7 @@ static NK_Boolean Func_cd614909ac249103()
 {
 	pstWIFI_MODE_CHECK thiz = s_mWifi;
 	NK_Boolean bContinue = NK_FALSE;
-	if(Func_32ce2c7e8f1c9784() == EN_BLUETOOTH_MODE_SR)
+	if(NETWORK_WIFI_Get_BleMode() == EN_BLUETOOTH_MODE_SR)
 	{
 		bContinue = NK_TRUE;
 	}
@@ -1840,15 +1840,15 @@ static NK_Boolean Func_a6dca0cbd233a0aa()
 	pstWIFI_MODE_CHECK thiz = s_mWifi;
 	NK_Boolean bWireless = NK_FALSE;
 	//
-	if(MACRO_e12f36e7338da415 == Func_e9de6347caf9c102() ||
-				MACRO_46ce697813dc7eb3 == Func_e9de6347caf9c102())
+	if(EN_WIFI_VENDER_TYPE_RDA5995 == NETWORK_WIFI_Get_Vender() ||
+	EN_WIFI_VENDER_TYPE_SSV6X5X == NETWORK_WIFI_Get_Vender())
 	{
 		return NK_FALSE;
 	}
-	if(MACRO_48537a631bd40e87 != Func_879ea77e5c1b2cb7(MACRO_c79f020f30020015))
+	if(EN_SYS_STATUS_PHYID_NONE != NK_CONFIG_GetStatus(SYS_STATUS_TYPE_PHY_ID))
 	{
 		unsigned int flags = 0;
-		pstNETTOOL fNetTool = Func_3676695d8c7361d6();
+		pstNETTOOL fNetTool = GetInstNetTool();
 		if(fNetTool)
 		{
 			fNetTool->getflags("eth0",&flags);
@@ -2052,36 +2052,36 @@ static NK_Int Func_e5d9eef8fec1f940(NK_Int nMode, pstAPPMatch pstAPPMatchInfo)
 	NK_Int nRet = -1, i = 0;
 	NK_Int enAudioPlayFile = 0;
 	NK_Boolean bMatch = NK_FALSE;
-	NK_Int nBleMode = MACRO_7833d80f13763226;
+	NK_Int nBleMode = EN_WIRELESS_MODE_UNKNOW;
 	NK_Char szEssid[128] = {0};
-	MACRO_442a6fa55fea4156 stCfgNet;
-	MACRO_f03582b48913dae4 stNetParam;
+	stCFG_NETINFO stCfgNet;
+	stCFG_DEVINFO stNetParam;
 	memset(&stNetParam, 0, sizeof(stNetParam));
 
-	memset(&stCfgNet, 0, sizeof(MACRO_442a6fa55fea4156));
-	Func_abffe6b10577f1ba(MACRO_bbf5703dc4fdd451, &stCfgNet, sizeof(MACRO_442a6fa55fea4156));
+	memset(&stCfgNet, 0, sizeof(stCFG_NETINFO));
+	NK_CONFIG_GetParam(EN_CFG_CMD_SYS_NETWORKCFG, &stCfgNet, sizeof(stCFG_NETINFO));
 
 	if(0 != pstAPPMatchInfo->bApLocalMode)
 	{
 		NK_PLAYER_STATE enCallState = NK_PLAYER_STATE_WIFISETTING;
-		Func_8ebec54199314b1c(MACRO_e57a4761bed71bcf, &enCallState, sizeof(NK_PLAYER_STATE), 0);
+		NK_REGSDK_SetParam(EN_OPT_CMD_PLAYER_CALL_STATUS, &enCallState, sizeof(NK_PLAYER_STATE), 0);
 		//DING
-		enAudioPlayFile = MACRO_6bf9d6ad798ec23b;
-		Func_8ebec54199314b1c(MACRO_9e6959825523b539, &enAudioPlayFile, sizeof(NK_Int), 0);
+		enAudioPlayFile = EN_AO_PLAY_FILE_TYPE_SYSTEM_QRDING;
+		NK_REGSDK_SetParam(EN_OPT_CMD_SYS_AUDIO_PLAYPROMPT, &enAudioPlayFile, sizeof(NK_Int), 0);
 	}
 	if(nMode == 0)
 	{
 		NK_INFO("BleMatch Set BlueTooth");
 		pthread_mutex_lock(&thiz->lock);
-		Func_6758746b37e66623(MACRO_395e6544c025bdf1, MACRO_3a8a43fde8b67c8d);
-		Func_6758746b37e66623(MACRO_bd97a8492073c143, MACRO_378d1c3edd5d11eb);
-		Func_6758746b37e66623(MACRO_1cdf77adec183111,MACRO_1f4f53c9d2f1cb72);
-		MACRO_8b213c118b9601a6 stSysmisc;
-		memset(&stSysmisc, 0 , sizeof(MACRO_8b213c118b9601a6));
-		Func_abffe6b10577f1ba(MACRO_bad73a3715ca84f5, &stSysmisc, sizeof(MACRO_8b213c118b9601a6));
-		stSysmisc.enWifiMode = MACRO_ba5cd246446ca1b4;
+		NK_CONFIG_SetStatus(SYS_STATUS_TYPE_PRODUCT_NET, EN_SYS_STATUS_PRODUCT_NET_CONSUMER);
+		NK_CONFIG_SetStatus(SYS_STATUS_TYPE_PAIR_DEVICE_TYPE, EN_SYS_STATUS_PAIR_DEVICE_TYPE_OFF);
+		NK_CONFIG_SetStatus(SYS_STATUS_TYPE_CONFIGING_WIFI_STATUS,EN_SYS_STATUS_CONFIGING_WIFI_ON);
+		stCFG_SYSMISCINFO stSysmisc;
+		memset(&stSysmisc, 0 , sizeof(stCFG_SYSMISCINFO));
+		NK_CONFIG_GetParam(EN_CFG_CMD_SYS_SYSMISCCFG, &stSysmisc, sizeof(stCFG_SYSMISCINFO));
+		stSysmisc.enWifiMode = EN_WIFI_MODE_CONSUMER;
 		stSysmisc.bIsWifiSuccess = NK_FALSE;
-		Func_0ef18120b155730e(MACRO_bad73a3715ca84f5, &stSysmisc, sizeof(MACRO_8b213c118b9601a6));
+		NK_CONFIG_SetParam(EN_CFG_CMD_SYS_SYSMISCCFG, &stSysmisc, sizeof(stCFG_SYSMISCINFO));
 		unsigned long lNet = 0;
 		memset(&stCfgNet.stWifi[0]._Station, 0, sizeof(stCfgNet.stWifi[0]._Station));
 		if(1 == pstAPPMatchInfo->bApLocalMode)
@@ -2104,40 +2104,41 @@ static NK_Int Func_e5d9eef8fec1f940(NK_Int nMode, pstAPPMatch pstAPPMatchInfo)
 		//
 		lNet = inet_addr("172.14.10.1");
 		memcpy(&stCfgNet.stWifi[0].stEthernet.ipGatway.v4, &lNet, 4);
-		stCfgNet.stWifi[0].enWiFiMode = MACRO_46069cbe4dcec8d7;
+		stCfgNet.stWifi[0].enWiFiMode = EN_WIRELESS_MODE_AP;
 		inet_ntop(AF_INET, &stCfgNet.stWifi[0].stEthernet.ipAddress.v4, thiz->stArg.szIpAddress, sizeof(thiz->stArg.szIpAddress));
 		inet_ntop(AF_INET, &stCfgNet.stWifi[0].stEthernet.ipMask.v4, thiz->stArg.szIpMask, sizeof(thiz->stArg.szIpMask));
 		inet_ntop(AF_INET, &stCfgNet.stWifi[0].stEthernet.ipGatway.v4, thiz->stArg.szIpGatway, sizeof(thiz->stArg.szIpGatway));
-		pstNETTOOL pNetTool = Func_3676695d8c7361d6();
+		pstNETTOOL pNetTool = GetInstNetTool();
 		pNetTool->setipaddr("wlan0", thiz->stArg.szIpAddress);
 		pNetTool->setmask("wlan0", thiz->stArg.szIpMask);
 		pNetTool->addroute("wlan0", thiz->stArg.szIpGatway);
 
+		stETHERNET stNetParam; 
 		stNetParam.bEnableDHCP = thiz->stArg.bDhcp;
 		stNetParam.ipAddress.bEnableV4 = NK_TRUE;
 		inet_aton(thiz->stArg.szIpAddress, &stNetParam.ipAddress.v4);
 		inet_aton(thiz->stArg.szIpMask, &stNetParam.ipMask.v4);
 		inet_aton(thiz->stArg.szIpGatway, &stNetParam.ipGatway.v4);
-		Func_0d6478eb14f63e5c("wlan0", &stNetParam);
+		NETWORK_WIFI_SetStaticIP("wlan0", &stNetParam);
 
-		Func_0ef18120b155730e(MACRO_bbf5703dc4fdd451, &stCfgNet, sizeof(MACRO_442a6fa55fea4156));
+		NK_CONFIG_SetParam(EN_CFG_CMD_SYS_NETWORKCFG, &stCfgNet, sizeof(stCFG_NETINFO));
 		//
-		Func_6758746b37e66623(MACRO_73403290b58fe275, MACRO_d129a479855aeca6);
+		NK_CONFIG_SetStatus(SYS_STATUS_TYPE_DEVICEADD_STATUS, EN_SYS_STATUS_DEVICEADD_NONE);
 		NK_METADATA_SaveBoolean("$.System.Bound", NK_False);
 
-		Func_6758746b37e66623(MACRO_502df12ce8c73b50,MACRO_77440fed8a868191);
+		NK_CONFIG_SetStatus(SYS_STATUS_TYPE_WIRELESS_MODE,EN_SYS_STATUS_WIRELESS_MODE_AP);
 		snprintf(thiz->stArg.szApEssid, sizeof(thiz->stArg.szApEssid), "%s", stCfgNet.stWifi[0]._AccessPoint.essid);
 		snprintf(thiz->stArg.szApPsk, sizeof(thiz->stArg.szApPsk), "%s", stCfgNet.stWifi[0]._AccessPoint.passphrase);
 		thiz->stArg.iChannel = stCfgNet.stWifi[0]._AccessPoint.enAccessChannel;
-		thiz->stArg.i5GChannel = Func_90ef21d7fb6eb2a9(stCfgNet.stWifi[0]._AccessPoint.enAccess5GChannel);
+		thiz->stArg.i5GChannel = WIFI_MODE_5GChannel_Check(stCfgNet.stWifi[0]._AccessPoint.enAccess5GChannel);
 		if(thiz->stArg.iChannel <= 0 || thiz->stArg.iChannel > 14)
 		{
 			thiz->stArg.iChannel = 1;
 		}
 		thiz->stArg.iWiFiMode = stCfgNet.stWifi[0].enWiFiMode;
 		//
-		nBleMode = Func_20a97d57b0310a56();
-		if(MACRO_7833d80f13763226 != nBleMode)
+		nBleMode = WIFI_BlueTooth_Get_SupportType();
+		if(EN_WIRELESS_MODE_UNKNOW != nBleMode)
 		{
 			thiz->stArg.iWiFiMode = nBleMode;
 		}
@@ -2149,7 +2150,7 @@ static NK_Int Func_e5d9eef8fec1f940(NK_Int nMode, pstAPPMatch pstAPPMatchInfo)
 			//Func_8ebec54199314b1c(MACRO_9e6959825523b539, &enAudioPlayFile, sizeof(NK_Int), 0);
 		}
 		pthread_mutex_unlock(&thiz->lock);
-		Func_6dd39b92a0897884(0, EN_WIRELESS_TYPE_WIRELESS_MATCH, &stCfgNet.stWifi[0], sizeof(MACRO_41c5b2d821e23383));
+		NET_WIFI_SetParam(0, EN_WIRELESS_TYPE_WIRELESS_MATCH, &stCfgNet.stWifi[0], sizeof(stWIFIPARAM));
 		nRet = 0;
 	}
 	else if(nMode == 1)
@@ -2157,9 +2158,9 @@ static NK_Int Func_e5d9eef8fec1f940(NK_Int nMode, pstAPPMatch pstAPPMatchInfo)
 		Func_3dc5a9eded604536();
 		if(strlen(pstAPPMatchInfo->szBssid) > 0)
 		{
-			MACRO_d2c7e97ff48eb678 stList;
+			stWIFI_HOTSPOTLIST stList;
 			memset(&stList, 0, sizeof(stList));
-			Func_1e3e29d53eb61288(&stList, NK_TRUE);
+			NET_WIFI_GetHotspotList(&stList, NK_TRUE);
 			for(i = 0; i < stList.nCount; i++)
 			{
 				//NK_INFO("[%d]:bssid:%s essid:%s",i,stList.stHotspotInfo[i].strBssID,stList.stHotspotInfo[i].strEssID);
@@ -2185,31 +2186,31 @@ static NK_Int Func_e5d9eef8fec1f940(NK_Int nMode, pstAPPMatch pstAPPMatchInfo)
 		{
 			NK_INFO("QRCode Set Sta.");
 			pthread_mutex_lock(&thiz->lock);
-			if(MACRO_77440fed8a868191 == Func_879ea77e5c1b2cb7(MACRO_502df12ce8c73b50))
+			if(EN_SYS_STATUS_WIRELESS_MODE_AP == NK_CONFIG_GetStatus(SYS_STATUS_TYPE_WIRELESS_MODE))
 			{
 				if(strlen(pstAPPMatchInfo->szToken) > 0)
 				{
-					Func_6758746b37e66623(MACRO_bd97a8492073c143, MACRO_17e10ac456ad3908);
+					NK_CONFIG_SetStatus(SYS_STATUS_TYPE_PAIR_DEVICE_TYPE, EN_SYS_STATUS_PAIR_DEVICE_TYPE_BIND);
 				}
-				Func_6758746b37e66623(MACRO_1cdf77adec183111, MACRO_1f4f53c9d2f1cb72);
+				NK_CONFIG_SetStatus(SYS_STATUS_TYPE_CONFIGING_WIFI_STATUS, EN_SYS_STATUS_CONFIGING_WIFI_ON);
 				snprintf(stCfgNet.stWifi[0]._Station.essid, sizeof(stCfgNet.stWifi[0]._Station.essid),"%s", szEssid);
 				snprintf(stCfgNet.stWifi[0]._Station.passphrase, sizeof(stCfgNet.stWifi[0]._Station.passphrase),"%s", pstAPPMatchInfo->szPsk);
-				stCfgNet.stWifi[0].enWiFiMode = MACRO_7c6a2e74d8076ab7;
+				stCfgNet.stWifi[0].enWiFiMode = EN_WIRELESS_MODE_STA;
 				thiz->stArg.bDhcp = stCfgNet.stWifi[0].bEnableDHCP;
-				thiz->stArg.iWiFiMode = MACRO_7c6a2e74d8076ab7;
+				thiz->stArg.iWiFiMode = EN_WIRELESS_MODE_STA;
 				thiz->stArg.bSetMac = stCfgNet.stWifi[0].bSetMac;
 				snprintf(thiz->stArg.szStaEssid, sizeof(thiz->stArg.szStaEssid), "%s", stCfgNet.stWifi[0]._Station.essid);
 				snprintf(thiz->stArg.szStaPsk, sizeof(thiz->stArg.szStaPsk), "%s", stCfgNet.stWifi[0]._Station.passphrase);
 				thiz->bRepStaInit = NK_FALSE;
 				thiz->bTrigger = NK_TRUE;
-				Func_0ef18120b155730e(MACRO_bbf5703dc4fdd451, &stCfgNet, sizeof(MACRO_442a6fa55fea4156));
-				Func_6758746b37e66623(MACRO_502df12ce8c73b50,MACRO_4f36b7502cda45bb);
+				NK_CONFIG_SetParam(EN_CFG_CMD_SYS_NETWORKCFG, &stCfgNet, sizeof(stCFG_NETINFO));
+				NK_CONFIG_SetStatus(SYS_STATUS_TYPE_WIRELESS_MODE,EN_SYS_STATUS_WIRELESS_MODE_STA);
 				nRet = 0;
 			}
 			pthread_mutex_unlock(&thiz->lock);
 		}
 	}
-	memset(&stCfgNet, 0, sizeof(MACRO_442a6fa55fea4156));
+	memset(&stCfgNet, 0, sizeof(stCFG_NETINFO));
 	return nRet;
 }
 
@@ -2580,13 +2581,13 @@ NK_Int NET_WIFI_SetParam(NK_Int nChn, NK_Int enWifiType, NK_PVoid lParam, NK_Int
 				stApi.OnIsBlue = Func_cd614909ac249103;
 				stApi.OnIsConfigWifi = Func_f05c176afe14c787;
 				stApi.OnSetMode = Func_e5d9eef8fec1f940;
-				stApi.OnGetLinkStatus = Func_274ebd18315c74f8;
+				stApi.OnGetLinkStatus = _QRCode_GetLinkStatus;
 				stApi.OnIsWireless = Func_a6dca0cbd233a0aa;
-				stApi.OnGetBlueData = Func_6f0eae5f00432ec1;
-				stApi.OnGetBleRecvFlag = Func_56ee9245f1615469;
-				stApi.OnUpdateBleAdvPara = Func_7e0665bdfe171f08;
-				Func_3fa042a9a065d904();
-				Func_584940629a10d2e6(&stApi, EN_NETMATCH_TYPE_WIFI);
+				stApi.OnGetBlueData = NETWORK_WIFI_GetBlueData;
+				stApi.OnGetBleRecvFlag = NETWORK_WIFI_GetBleRecvFlag;
+				stApi.OnUpdateBleAdvPara = WIFI_BlueTooth_Update_AdvPara;
+				NK_CONSUMER_NETMATCH_Stop();
+				NK_CONSUMER_NETMATCH_Start(&stApi, EN_NETMATCH_TYPE_WIFI);
 			}
 			break;
 		case EN_WIRELESS_TYPE_NETWORKMODE:

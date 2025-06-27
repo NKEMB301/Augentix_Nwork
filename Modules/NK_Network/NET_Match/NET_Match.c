@@ -890,46 +890,6 @@ static NK_Void *_WIFI_NetMatch_proc(void *arg)
 			continue;
 		}
 		NK_INFO("Link Success!");
-		}
-		nBindCnt = 0;
-		bBind = NK_FALSE;
-		sleep(5);
-		while(1)
-		{
-			sleep(1);
-			memset(szBindBuf, 0, sizeof(szBindBuf));
-			if(0 == _BindDevice(stInfo.szToken, szID, szChnCnt, szBindBuf, sizeof(szBindBuf)))
-			{
-				memset(&stMonopoly, 0, sizeof(stMonopoly));
-				if(0 == _ParseData(szBindBuf, sizeof(szBindBuf), &stMonopoly))
-				{
-					bBind = NK_TRUE;
-					break;
-				}
-			}
-			sleep(1);
-			nBindCnt++;
-			if(nBindCnt >= 3)
-			{
-				break;
-			}
-		}
-		if(bBind)
-		{
-			#ifdef SUPPORT_BATIPC
-			NK_UInt32 nPairingType = NK_DEVMSG_PAIR_ROUTE;
-			NK_EVENT_AddEvent(NK_EVENT_PAIRING_SUCCESS, &nPairingType, sizeof(nPairingType));
-			#endif
-			_SetParam(NK_Nil, &stMonopoly, EN_NETMATCH_TYPE_WIFI);
-			NK_CONFIG_SetStatus(SYS_STATUS_TYPE_MATCHNET_ERRORCODE, EN_MATCHNET_ERROR_NORMAL);
-			break;
-		}
-		else
-		{
-			BleRecvFlag = 0;
-			stInfo.bApLocalMode = 0;
-			_SetMode(0, &stInfo);
-		}
 	}
 	_Stop_QRActive();
 	NK_INFO("Exit!");
@@ -937,6 +897,55 @@ static NK_Void *_WIFI_NetMatch_proc(void *arg)
 	thiz->bRunning = NK_FALSE;
 	pthread_exit(NULL);
 	return NK_Nil;
+}
+
+/**
+ * @brief  
+ * @return NK_Int
+ **/
+NK_Int NK_CONSUMER_NETMATCH_Start(pstNetMatchApi Api, enNetMatchType nType)
+{
+	pstNetMatch thiz = &s_mNetMatch;
+	NK_Int nRet = -1;
+	if(!thiz->bInit)
+	{
+		if(EN_NETMATCH_TYPE_WIFI == nType)
+		{
+			if(Api)
+			{
+				memcpy(&thiz->Api, Api, sizeof(stNetMatchApi));
+			}
+			thiz->bRunning = NK_TRUE;
+			if(pthread_create(&thiz->pThid, NULL, _WIFI_NetMatch_proc, NULL) == 0)
+			{
+				nRet = 0;
+			}
+		}
+		else if(EN_NETMATCH_TYPE_GSM == nType)
+		{
+			if(Api)
+			{
+				memcpy(&thiz->Api, Api, sizeof(stNetMatchApi));
+			}
+			thiz->bRunning = NK_TRUE;
+			nRet = 0;
+		}
+		thiz->bInit = (nRet = 0) ? NK_TRUE : NK_FALSE;
+	}
+ 	return nRet;
+}
+
+NK_Int NK_CONSUMER_NETMATCH_Stop()
+{
+	pstNetMatch thiz = &s_mNetMatch;
+	thiz->bRunning = NK_FALSE;
+	if(thiz->pThid)
+	{
+		pthread_join(thiz->pThid, NULL);
+		thiz->pThid = (pthread_t)NULL;
+	}
+	memset(thiz, 0, sizeof(stNetMatch));
+	return 0;
 }
 
 NK_Int NK_QRCODE_Get_Param(NK_Int cmd,NK_PVoid plaram,NK_Int size)

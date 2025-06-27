@@ -1631,4 +1631,3 @@ NK_Boolean NK_SQ7131S_DecData(int nSlotUsed, NK_Byte *inData, int nInDataLen, NK
 	return NK_TRUE;;
 }
 #endif // SUPPORT_SQ7131S
-#endif //SUPPORT_ENCRYPT_CHIP

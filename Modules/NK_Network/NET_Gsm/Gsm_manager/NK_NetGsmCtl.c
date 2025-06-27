@@ -3275,8 +3275,8 @@ static NK_Void *_gsm_check_proc(void *arg)
 		//
 		if(GSM_ISCHECK(nCtl, EN_GSM_CHECK_RECOVERNET))
 		{
-			nCtl = Func_0a70b78c0d4cd312(NK_FALSE, 0);
-			Func_0a70b78c0d4cd312(NK_TRUE, GSM_HASCHECK(nCtl, EN_GSM_CHECK_RECOVERNET));
+			nCtl = _gsm_ctl(NK_FALSE, 0);
+			_gsm_ctl(NK_TRUE, GSM_HASCHECK(nCtl, EN_GSM_CHECK_RECOVERNET));
 		}
 		if(_gsm_CheckTrigger() < 0)//simsim4G
 		{
@@ -3489,7 +3489,6 @@ static NK_Void *_gsm_check_proc(void *arg)
 		//
 		if(GSM_ISCHECK(nCtl, EN_GSM_CHECK_OTHER))
 		{
-			_gsm_CheckOther();
 			nCtl = _gsm_ctl(NK_FALSE, 0);
 			_gsm_ctl(NK_TRUE, GSM_HASCHECK(nCtl, EN_GSM_CHECK_OTHER));
 		}
