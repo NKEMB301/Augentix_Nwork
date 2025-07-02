@@ -981,18 +981,23 @@ typedef struct Nk_EncryptFile{
 }Nk_EncryptFile;
 
 static Nk_EncryptFile g_EncryptFile = {
+	
 	.strEncryptFile[EN_PROTOCOL_CERTIFICATE_UNKNOWN] = "",
 	.nZone[EN_PROTOCOL_CERTIFICATE_UNKNOWN] = -1,
 	.bCreatFile[EN_PROTOCOL_CERTIFICATE_UNKNOWN] = NK_TRUE,
+
 	.strEncryptFile[EN_PROTOCOL_CERTIFICATE_HTTPS] = CERT_NAME_HTTPS,
 	.nZone[EN_PROTOCOL_CERTIFICATE_HTTPS] = -1,
 	.bCreatFile[EN_PROTOCOL_CERTIFICATE_HTTPS] = NK_TRUE,
+	
 	.strEncryptFile[EN_PROTOCOL_CERTIFICATE_RTSPS] = CERT_NAME_RTSPS,
 	.nZone[EN_PROTOCOL_CERTIFICATE_RTSPS] = -1,
 	.bCreatFile[EN_PROTOCOL_CERTIFICATE_RTSPS] = NK_TRUE,
+	
 	.strEncryptFile[EN_PROTOCOL_CERTIFICATE_PRIVATEKEY_HTTPS] = CERT_NAME_PRIVATEKEY_HTTPS,
 	.nZone[EN_PROTOCOL_CERTIFICATE_PRIVATEKEY_HTTPS] = -1,
 	.bCreatFile[EN_PROTOCOL_CERTIFICATE_PRIVATEKEY_HTTPS] = NK_TRUE,
+	
 	.strEncryptFile[EN_PROTOCOL_CERTIFICATE_PRIVATEKEY_RTSPS] = CERT_NAME_PRIVATEKEY_RTSPS,
 	.nZone[EN_PROTOCOL_CERTIFICATE_PRIVATEKEY_RTSPS] = -1,
 	.bCreatFile[EN_PROTOCOL_CERTIFICATE_PRIVATEKEY_RTSPS] = NK_TRUE,
@@ -1108,6 +1113,7 @@ NK_Boolean GetFileData(NK_Int FileIndex, NK_PVoid Buf, NK_Int* BufLen)
 			Ret = NK_FALSE;
 			goto GetFileData_ERROR;
 		}
+
 		NK_INFO("Size:%u\n",stFile.nDataLen);
 		if(stFile.nDataLen <= 0)
 		{
@@ -1115,12 +1121,14 @@ NK_Boolean GetFileData(NK_Int FileIndex, NK_PVoid Buf, NK_Int* BufLen)
 			Ret = NK_FALSE;
 			goto GetFileData_ERROR;
 		}
+		
 		stFile.pData = (NK_PVoid *)malloc(stFile.nDataLen);
 		if(stFile.pData == NULL)
 		{
 			Ret = NK_FALSE;
 			goto GetFileData_ERROR;
 		}
+	
 		if(XAPI_SUCCESS != NK_XAPI_GetIoctrl(NULL,
 					EN_XAPI_CMD_SYS_AUTH_ENCFILE,
 					0,
@@ -1147,16 +1155,19 @@ NK_Boolean GetFileData(NK_Int FileIndex, NK_PVoid Buf, NK_Int* BufLen)
 		snprintf(strFileName,sizeof(strFileName),"%s/%s",HTTPS_SERVER_CERT_DIR,g_EncryptFile.strEncryptFile[FileIndex]);
 		NK_Byte *Tmp = NULL;
 		NK_Int TmpLen = 0;
+	
 		if(NK_FALSE == NK_AESAPI_DecryptDataFromFile_Aes256(strFileName,&Tmp,&TmpLen))
 		{
 			Ret = NK_FALSE;
 			goto GetFileData_ERROR;
 		}
+	
 		if(Tmp == NULL || TmpLen <= 0)
 		{
 			Ret = NK_FALSE;
 			goto GetFileData_ERROR;
 		}
+	
 		if(TmpLen <= *BufLen)
 		{
 			memcpy(Buf,Tmp,TmpLen);
@@ -1166,6 +1177,7 @@ NK_Boolean GetFileData(NK_Int FileIndex, NK_PVoid Buf, NK_Int* BufLen)
 		{
 			Ret = NK_FALSE;
 		}
+	
 		memset(Tmp, 0, TmpLen);
 		free(Tmp);
 		Tmp = NULL;
@@ -1192,6 +1204,9 @@ static NK_Void Update_CertFile()
 static NK_N1Error
 NetsdkV2_R_Certfile(NK_Int is_set, NK_JSON *reqJson, NK_JSON *resJson)
 {
+#define MAX_RET_DETAIL_LEN	100
+
+	NK_Char ret_detail[MAX_RET_DETAIL_LEN] = {0};
 	NK_N1Error nRet = NK_N1_ERR_NONE;
 	NK_PChar Date = NULL, DateMd5 = NULL, Name = NULL;
 	NK_PChar buffer = NULL;
@@ -1199,25 +1214,40 @@ NetsdkV2_R_Certfile(NK_Int is_set, NK_JSON *reqJson, NK_JSON *resJson)
 	NK_Boolean bReInit = NK_FALSE;
 	static NK_Boolean LsatFilePem = NK_FALSE;
 
+	// Fetch the Name info from the request
 	Name = NK_JSON_GetStringOnPath(reqJson, "$.Name", NK_Nil);
 	if(Name == NK_Nil)
 	{
-		nRet = NK_N1_ERR_INVALID_PARAM;
-		goto EncryptFile_Response;
-	}
-	Date = NK_JSON_GetStringOnPath(reqJson, "$.Data", NK_Nil);
-	if(Date == NK_Nil)
-	{
-		nRet = NK_N1_ERR_INVALID_PARAM;
-		goto EncryptFile_Response;
-	}
-	DateMd5 = NK_JSON_GetStringOnPath(reqJson, "$.Md5", NK_Nil);
-	if(DateMd5 == NK_Nil)
-	{
+		NK_ERROR(" Invalid Name param\n");
+		snprintf(ret_detail, MAX_RET_DETAIL_LEN, "Invalid Name");
+	
 		nRet = NK_N1_ERR_INVALID_PARAM;
 		goto EncryptFile_Response;
 	}
 
+	// Fetch the Data info from the request
+	Date = NK_JSON_GetStringOnPath(reqJson, "$.Data", NK_Nil);
+	if(Date == NK_Nil)
+	{
+		NK_ERROR(" Invalid Data Param\n");
+		snprintf(ret_detail, MAX_RET_DETAIL_LEN, "Invalid Data");
+	
+		nRet = NK_N1_ERR_INVALID_PARAM;
+		goto EncryptFile_Response;
+	}
+
+	// Fetch the Md5 info from the request
+	DateMd5 = NK_JSON_GetStringOnPath(reqJson, "$.Md5", NK_Nil);
+	if(DateMd5 == NK_Nil)
+	{
+		NK_ERROR(" Invalid DataMd5 Param\n");
+		snprintf(ret_detail, MAX_RET_DETAIL_LEN, "Invalid Md5");
+	
+		nRet = NK_N1_ERR_INVALID_PARAM;
+		goto EncryptFile_Response;
+	}
+
+	// Find what certificate request we got
 	for(i = EN_PROTOCOL_CERTIFICATE_MAX - 1; i >= EN_PROTOCOL_CERTIFICATE_UNKNOWN; i--)
 	{
 		if(0 == strncmp(Name,g_EncryptFile.strEncryptFile[i],strlen(g_EncryptFile.strEncryptFile[i])))
@@ -1225,8 +1255,12 @@ NetsdkV2_R_Certfile(NK_Int is_set, NK_JSON *reqJson, NK_JSON *resJson)
 			break;
 		}
 	}
+
 	if(i < 0 || strlen(g_EncryptFile.strEncryptFile[i]) <= 0)
 	{
+		NK_ERROR("Invalid Cert Type\n");
+		snprintf(ret_detail, MAX_RET_DETAIL_LEN, "Invalid Cert Type");
+	
 		nRet = NK_N1_ERR_INVALID_PARAM;
 		goto EncryptFile_Response;
 	}
@@ -1235,6 +1269,9 @@ NetsdkV2_R_Certfile(NK_Int is_set, NK_JSON *reqJson, NK_JSON *resJson)
 	{
 		if(strlen(Date) == 0 || strlen(DateMd5) == 0)
 		{
+			NK_ERROR("Invalid len of Data and DataMd5\n");
+			snprintf(ret_detail, MAX_RET_DETAIL_LEN, "Invalid Data Len");
+	
 			nRet = NK_N1_ERR_INVALID_PARAM;
 			goto EncryptFile_Response;
 		}
@@ -1243,38 +1280,51 @@ NetsdkV2_R_Certfile(NK_Int is_set, NK_JSON *reqJson, NK_JSON *resJson)
 		buffer = (NK_PChar)malloc(nMalloclen);
 		if(buffer == NULL)
 		{
+			NK_ERROR("Dynamic mmry alloc failed on buffer\n");
+			snprintf(ret_detail, MAX_RET_DETAIL_LEN, "Malloc Failed");
+	
 			nRet = NK_N1_ERR_INVALID_PARAM;
 			goto EncryptFile_Response;
 		}
 
+		// Decode the data and store it in buffer
 		memset(buffer, 0, nMalloclen);
 		nDecodeDataLen = NK_Base64_DecodeV2(Date, buffer, nMalloclen);
 		if(nDecodeDataLen != -1)
 		{
+
+			// Store the decode data (cert/key) from the request in the corresponding location on Rootfs
 			if(NK_FALSE == SetFileData(i, buffer, nDecodeDataLen))
 			{
+				snprintf(ret_detail, MAX_RET_DETAIL_LEN, "Set File Failed");
 				nRet = NK_N1_ERR_INVALID_PARAM;
 				goto EncryptFile_Response;
 			}
-
+			
+			// Get the file once it is store to cross verify
 			memset(buffer, 0, nMalloclen);
 			nDataLen = nMalloclen;
 			if(NK_FALSE == GetFileData(i, buffer, &nDataLen))
 			{
+				snprintf(ret_detail, MAX_RET_DETAIL_LEN, "Get File Failed");
 				nRet = NK_N1_ERR_INVALID_PARAM;
 				goto EncryptFile_Response;
 			}
 
-
+			// Calculate the Md5 hash for the decrypted cert/key data
 			NK_Char fw_md5[64] = {0};
 			memset(fw_md5, 0, sizeof(fw_md5));
 			NK_MD5_HASH_BUF(buffer, nDataLen, 1, fw_md5);
+			
 			if(strlen(fw_md5) > 0)
 			{
-
+				NK_DEBUG("Calculated the Hash value\n");
+				
+				// Compare the calculated Md5 and received Md5 data
 				if(NK_False == NK_STRCMP(fw_md5, DateMd5))
 				{
-					printf("NK_STRCMP fail fw_md5:%s--DateMd5:%s\n",fw_md5,DateMd5);
+					NK_ERROR("NK_STRCMP fail fw_md5:%s--DateMd5:%s\n",fw_md5,DateMd5);
+					snprintf(ret_detail, MAX_RET_DETAIL_LEN, "Invalid Md5");
 					nRet = NK_N1_ERR_INVALID_PARAM;
 				}
 				else
@@ -1287,12 +1337,18 @@ NetsdkV2_R_Certfile(NK_Int is_set, NK_JSON *reqJson, NK_JSON *resJson)
 						memset(&stCertificateInfo, 0, sizeof(stCertificateInfo));
 						NK_AESAPI_GetCertEX(buffer, &stCertificateInfo, szCertName);
 					}
+					
+					// if the requested file is HTTPs file
 					if(0 == strncmp(g_EncryptFile.strEncryptFile[i],CERT_NAME_HTTPS,strlen(CERT_NAME_HTTPS))
 					|| 0 == strncmp(g_EncryptFile.strEncryptFile[i],CERT_NAME_PRIVATEKEY_HTTPS,strlen(CERT_NAME_PRIVATEKEY_HTTPS)))
 					{
+						NK_DEBUG(" It is Https\n");
+
 						NK_Char cmd[64] = {0}, strcmd[64] = {0};
 						if(0 == strncmp(g_EncryptFile.strEncryptFile[i],CERT_NAME_HTTPS,strlen(CERT_NAME_HTTPS)))
 						{
+							NK_DEBUG(" It is Https.cert\n");
+
 							if(LsatFilePem == NK_TRUE)
 							{
 								bReInit = NK_TRUE;
@@ -1300,8 +1356,11 @@ NetsdkV2_R_Certfile(NK_Int is_set, NK_JSON *reqJson, NK_JSON *resJson)
 						}
 						else if(0 == strncmp(g_EncryptFile.strEncryptFile[i],CERT_NAME_PRIVATEKEY_HTTPS,strlen(CERT_NAME_PRIVATEKEY_HTTPS)))
 						{
+							NK_DEBUG(" It is HttpsPrivateKey.pem\n");
+
 							LsatFilePem = NK_TRUE;
 						}
+
 						if(bReInit == NK_TRUE)
 						{
 							NET_XSDK_Exit(EN_NET_XSDK_PLATFORM_N1);
@@ -1311,20 +1370,26 @@ NetsdkV2_R_Certfile(NK_Int is_set, NK_JSON *reqJson, NK_JSON *resJson)
 					}
 					else
 					{
+						NK_DEBUG(" It is not Https\n");
 						LsatFilePem = NK_FALSE;
 					}
 				}
 			}
 			else
 			{
+				NK_ERROR(" Failed to calculate the Md5\n");
+				snprintf(ret_detail, MAX_RET_DETAIL_LEN, "Md5 Calc Failed");
+	
 				nRet = NK_N1_ERR_INVALID_PARAM;
 				goto EncryptFile_Response;
 			}
 		}
 		else
 		{
-			nRet = NK_N1_ERR_INVALID_PARAM;
 			NK_ERROR("Decode Fail\n");
+			snprintf(ret_detail, MAX_RET_DETAIL_LEN, "Decode Failed");
+
+			nRet = NK_N1_ERR_INVALID_PARAM;
 			goto EncryptFile_Response;
 		}
 	}
@@ -1354,7 +1419,7 @@ EncryptFile_Response:
 		else
 		{
 			NK_JSON_AddStringToObject(resJson, "StatusCode", "error");
-			NK_JSON_AddStringToObject(resJson, "RetDetail", "Invalid Operation");
+			NK_JSON_AddStringToObject(resJson, "RetDetail", ret_detail);
 		}
 	}
 

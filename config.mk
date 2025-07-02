@@ -6,7 +6,7 @@
 PLATFORM := AUGENTIX
 
 ############################################
-CROSS_COMPILER = /home/vmukti/toolchain/arm-augentix-linux-uclibcgnueabihf/bin/arm-augentix-linux-uclibcgnueabihf-
+CROSS_COMPILER = /home/vmukti/toolchains/arm-augentix-linux-uclibcgnueabihf/bin/arm-augentix-linux-uclibcgnueabihf-
 PLATFORM_COMPILER_NICK = arm_augentix
 LSP_DIR =
 PLATFORM_CORP := Augentix
@@ -77,7 +77,7 @@ PLAT_CCFLAGS := -Wno-stringop-truncation -Wno-stringop-overflow -Wno-format-trun
 
 ################################
 DEVICE_MODEL := HC1705K
-MODULE_NAME := C3
+MODULE_NAME := AD
 MODULE_SUFFIX := D
 PRODUCT_CLASS := HC1705K
 PRODUCT_MODEL := 578021
@@ -86,9 +86,9 @@ SOC_MODEL := HC1705K
 PRODUCT_ROM := HC1705K
 MK_FWMAGIC := "HC1705K_C3_VM"
 MK_BASE64_FWMAGIC := "SEMxNzA1S19DM19WTQ0K"
-BUILD_BIN_MODEL := C3_Y_D
-BUILD_ROM_MODEL := C3_Y_D
-BUILD_BIN_MODEL_EXT := IPG5323_W
+BUILD_BIN_MODEL := AD-90ARWFBDP
+BUILD_ROM_MODEL := AD-90ARWFBDP
+BUILD_BIN_MODEL_EXT := AD-90ARWFBDP_UN
 DEF_EXT += "-DSUPPORT_CONSUMER"
 DEF_EXT += "-DSUPPORT_AAC_DECODE"
 DEF_EXT += "-DBUILD_EXT_BIN"
@@ -105,6 +105,8 @@ DEF_EXT += "-DSUPPORT_N1_HTTPS"
 DEF_EXT += "-DSUPPORT_ENCRYPT_CHIP"
 DEF_EXT += "-DSUPPORT_SQ7131"
 DEF_EXT += "-DSUPPORT_SQUASHFS_PARAM_LIMIT_MEM"
+DEF_EXT += "-DSUPPORT_TD"
+DEF_EXT += "-DSHOW_CRYPTO_LOGS"
 
 
 DEF_EXT += "-DSUPPORT_JFSDK_RECORD_ENCRYPT"

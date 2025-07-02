@@ -355,7 +355,12 @@ static NK_Int _upgrade_CheckRom(pstSYSUPGRADE pUpgrade)
 
 #ifdef SUPPORT_SIGNED_ROM
 	char *buf = NULL;
+
+	// Read the pub key
 	int len = NK_ReadFile2Buffer("/etc/pubkey.der", &buf);
+	
+	NK_INFO("Done reading the public key file\n");
+	
 	if (!buf)
 	{
 		NK_ERROR("Failed to read public key file");
@@ -363,26 +368,35 @@ static NK_Int _upgrade_CheckRom(pstSYSUPGRADE pUpgrade)
 		return NK_FALSE;
 	}
 
+	// Computing the hash of the firmware
 	unsigned char hash_buf[32] = {0}, sign_buf[256] = {0};
 	lpNK_STREAM_RW pStream = pUpgrade->romHandle;
 	_upgrade_sha256(pStream, header->fwsize, hash_buf);
+	NK_INFO("Hasing the FW is done\n");
+
+	// Reading the signature
 	NK_STREAM_RWseek(pStream, header->fwsize, NK_STREAM_RW_SEEK_SET);
 	NK_STREAM_RWread(pStream, sign_buf, 1, sizeof(sign_buf));
+	NK_INFO("Fetching the sign is Done\n");
 
+	// Initializing the public key context to make into a format usable by the mbedtls library.
 	mbedtls_pk_context key_ctx;
 	mbedtls_pk_init(&key_ctx);
 	mbedtls_pk_parse_public_key(&key_ctx, (unsigned char*)buf, len);
+
+	// Verifying the signature against the hash value using the pub key
 	NK_FREE(buf);
 	NK_Int result = (0 == mbedtls_pk_verify(&key_ctx, MBEDTLS_MD_SHA256,
 		hash_buf, sizeof(hash_buf), sign_buf, sizeof(sign_buf)));
+	NK_INFO("Verifying the sign is done\n");
 
 	if (result != NK_TRUE)
 	{
-		NK_ERROR("ROM Signature is invalid!");
+		NK_ERROR("Firmware Signature is invalid!");
 		free(header);
 		return NK_FALSE;
 	}
-	NK_INFO("ROM Signature is valid.");
+	NK_INFO("Firmware Signature is valid.");
 #endif
 
 #ifdef SUPPORT_BATIPC
@@ -482,6 +496,7 @@ static NK_Int _upgrade_CheckRom(pstSYSUPGRADE pUpgrade)
 	if (0 != strncmp(header->version.extend, szCurrentProductID, 6))
 	{
 		free(header);
+		NK_ERROR("Invalid ProductID!\n");
 		return NK_FALSE;
 	}
 
@@ -501,6 +516,7 @@ static NK_Int _upgrade_CheckRom(pstSYSUPGRADE pUpgrade)
 	////2.1.9->2.1.10/2.2.1/3.0.1
 	printf("\033[32m Version:Current:%d.%d.%d==>New:%d.%d.%d \n \033[0m",
 		   SWVER_MAJ, SWVER_MIN, SWVER_REV, header->version.major, header->version.minor, header->version.revision);
+	
 	if((pUpgrade->nTriggerType == EN_TRIGGER_TYPE_N1)
 		|| (pUpgrade->nTriggerType == EN_TRIGGER_TYPE_OTA))
 	{
@@ -536,7 +552,9 @@ static NK_Int _upgrade_CheckRom(pstSYSUPGRADE pUpgrade)
 			return NK_TRUE;
 		}
 	}
+
 	free(header);
+	NK_ERROR("Firmware version is invalid!");
 	return NK_FALSE;
 }
 

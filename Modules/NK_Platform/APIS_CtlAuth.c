@@ -292,6 +292,7 @@ NK_Int PLAM_AUTH_GetParam(NK_Int nChn, enMSGCMDTYPE enMsgType, NK_PVoid wParam, 
 				NK_UC_SNumberData_S Data;
 				int dataLen = sizeof(randId);
 				pstAUTH_SNUMBERDATA pstSData = NULL;
+
 				memset(&Data, 0, sizeof(NK_UC_SNumberData_S));
 				memset(otpData, 0, sizeof(otpData));
 				memset(randId, 0, sizeof(randId));
@@ -303,16 +304,20 @@ NK_Int PLAM_AUTH_GetParam(NK_Int nChn, enMSGCMDTYPE enMsgType, NK_PVoid wParam, 
 					NK_EXPECT_VERBOSE_RETURN_VAL(NK_TRUE == APIS_AUTH_Init(randId, secureDataPath), NK_FALSE);
 					if(strlen(randId) <= 0)
 					{
+						// Get the SE UID or ID from the dev/otp_agtx file
 						if(NK_FALSE == APIS_AUTH_GetOtpData(randId, &dataLen))
 						{
 							NK_ERROR("Get CHIP ID Error!");
 							return NK_FALSE;
 						}
 					}
+
 					memcpy(otpData, randId, sizeof(otpData));
 					NK_TRACE("randId:%s", randId);
 					memset(RawData, 0, sizeof(RawData));
 					nLen = sizeof(RawData);
+
+					// Read the data from /dev/mtdblock7 file for nLen size
 					NK_EXPECT_VERBOSE_RETURN_VAL(NK_TRUE == APIS_AUTH_GetSecureData(secureDataPath, RawData, &nLen), NK_FALSE);
 					UC_SNumberExit();
 					UC_SNumberInitEx(COMMON_AUTH_MDLMARK0, COMMON_AUTH_MDLMARK1, RawData, sizeof(RawData), otpData, sizeof(otpData));
@@ -321,8 +326,9 @@ NK_Int PLAM_AUTH_GetParam(NK_Int nChn, enMSGCMDTYPE enMsgType, NK_PVoid wParam, 
 				NK_UInt32 g_encryp_chip_odm1 = 0;
 				NK_UInt32 g_encryp_chip_odm2 = 0;
 				if(0 == UC_SNGetODMNumber(&g_encryp_chip_odm1, &g_encryp_chip_odm2)){
-					//NK_DEBUG("sn odm=%x-%x", g_encryp_chip_odm1, g_encryp_chip_odm2);
+					NK_DEBUG("sn odm=%x-%x", g_encryp_chip_odm1, g_encryp_chip_odm2);
 				}
+				
 				NK_EXPECT_RETURN_VAL(0 == UC_SNumberChk(), NK_FALSE);
 				NK_EXPECT_VERBOSE_RETURN_VAL(0 == UC_SNumberGetData(&Data), NK_FALSE);
 				{

@@ -109,36 +109,36 @@
 #define OSD_TABLE_COW		(24)
 
 #define UPGRADE_ROM_SIZE		(8*1024*1024)//ROM8M
-#define PLAY_FILE_TYPE_CUSTOM_DIR				"/etc/jffs2/"
+#define PLAY_FILE_TYPE_CUSTOM_DIR					"/etc/jffs2/"
 
-#define NK_TLS_CRT_KEY_DEFPATH			"/tmp/https"
-#define NK_TLS_CRT_DEFNAME				"server.crt"
-#define NK_TLS_KEY_DEFNAME				"server.key"
-#define HTTPS_SERVER_CERT_DIR			"/etc/jffs2/cert"
-#define CERT_NAME_HTTPS_DEFAULT			"/usr/share/Https.crt"
-#define CERT_NAME_PRIVATEKEY_HTTPS_DEFAULT "/usr/share/HttpsPrivateKey.pem"
-#define TMP_CERT_NAME_HTTPS_DEFAULT			"/tmp/Https.crt"
+#define NK_TLS_CRT_KEY_DEFPATH						"/tmp/https"
+#define NK_TLS_CRT_DEFNAME							"server.crt"
+#define NK_TLS_KEY_DEFNAME							"server.key"
+#define HTTPS_SERVER_CERT_DIR						"/etc/jffs2/cert"
+#define CERT_NAME_HTTPS_DEFAULT						"/usr/share/Https.crt"
+#define CERT_NAME_PRIVATEKEY_HTTPS_DEFAULT 			"/usr/share/HttpsPrivateKey.pem"
+#define TMP_CERT_NAME_HTTPS_DEFAULT					"/tmp/Https.crt"
 #define TMP_CERT_NAME_PRIVATEKEY_HTTPS_DEFAULT		"/tmp/HttpsPrivateKey.pem"
-#define CERT_NAME_HTTPS					"Https.crt"
-#define CERT_NAME_RTSPS					"Rtsps.crt"
-#define CERT_NAME_PRIVATEKEY_HTTPS		"HttpsPrivateKey.pem"
-#define CERT_NAME_PRIVATEKEY_RTSPS		"RtspsPrivateKey.pem"
+#define CERT_NAME_HTTPS								"Https.crt"
+#define CERT_NAME_RTSPS								"Rtsps.crt"
+#define CERT_NAME_PRIVATEKEY_HTTPS					"HttpsPrivateKey.pem"
+#define CERT_NAME_PRIVATEKEY_RTSPS					"RtspsPrivateKey.pem"
 
-#define PLAY_FILE_TYPE_SYSTEM_ALARM_SOUND0		"Alarm_Sound"
-#define PLAY_FILE_TYPE_SYSTEM_ALARM_SOUND1		"Alarm_Sound1"
-#define PLAY_FILE_TYPE_SYSTEM_ALARM_SOUND2		"Alarm_Sound2"
-#define PROMPTSOUND_CUSTOM_DIR				    "/etc/jffs2/sound/"     //
+#define PLAY_FILE_TYPE_SYSTEM_ALARM_SOUND0			"Alarm_Sound"
+#define PLAY_FILE_TYPE_SYSTEM_ALARM_SOUND1			"Alarm_Sound1"
+#define PLAY_FILE_TYPE_SYSTEM_ALARM_SOUND2			"Alarm_Sound2"
+#define PROMPTSOUND_CUSTOM_DIR				    	"/etc/jffs2/sound/"     //
 
-#define PRODUCTION_CFG_PATH   "/mnt/tf/HiBatIPCFactoryTest/FactoryTest.ini"
-#define PRODUCTION_RESTART_PATH   "/mnt/tf/production_test/production_restart.sh"
-#define PRODUCTION_FILE_PATH  "/mnt/tf/production_test.ini"
-#define PRODUCTION_CUSTOM_PATH  "/mnt/tf/custom.json"
-#define PRODUCTION_REMOTE_CUSTOM_PATH  "/tmp/custom.json"
-#define PRODUCTION_REMOTE_CFG_PATH     "/tmp/ftCfg.ini"
-#define PRODUCTION_APNLIST_PATH     "/mnt/tf/APNLIST.json"
+#define PRODUCTION_CFG_PATH   						"/mnt/tf/HiBatIPCFactoryTest/FactoryTest.ini"
+#define PRODUCTION_RESTART_PATH   					"/mnt/tf/production_test/production_restart.sh"
+#define PRODUCTION_FILE_PATH  						"/mnt/tf/production_test.ini"
+#define PRODUCTION_CUSTOM_PATH  					"/mnt/tf/custom.json"
+#define PRODUCTION_REMOTE_CUSTOM_PATH  				"/tmp/custom.json"
+#define PRODUCTION_REMOTE_CFG_PATH     				"/tmp/ftCfg.ini"
+#define PRODUCTION_APNLIST_PATH     				"/mnt/tf/APNLIST.json"
 
 
-#define MERGEINFO_CUSTOM_DIR				    "/etc/jffs2/blend/"     //
+#define MERGEINFO_CUSTOM_DIR				    	"/etc/jffs2/blend/"     //
 #define MERGE_CUSTOM_MM_WIDTH       (220)
 #define MERGE_CUSTOM_SHADOW_L_WIDTH (200)
 #define MERGE_CUSTOM_SHADOW_R_WIDTH (200)
@@ -3560,8 +3560,8 @@ typedef enum tagGSM_SimStatus_
 	EN_GSM_SIMSTATUS_READY,//SIM
 }enGSM_SIMSTATUS;
 
-#define ALARM_LIGHT_MIN_TIME (10)   ///10S
-#define ALARM_LIGHT_MAX_TIME (120)   ///2
+#define ALARM_LIGHT_MIN_TIME (3)   ///3S
+#define ALARM_LIGHT_MAX_TIME (120)   ///120 secs
 
 typedef enum tag_AlarmType
 {

@@ -1,0 +1,115 @@
+@startuml
+
+title SQ7131 Working Flow
+
+== SE Init ==
+
+SoC -> SE: Initialize the SE
+|||
+SoC -> SE: Read the UID
+return UID
+|||
+
+== Update Key ==
+
+SoC -> SE: Get the AES key slot status
+return AES key slot status (Locked / Unlocked)
+|||
+
+alt Slot locked
+    note over SoC: Device already has the AES key\n no need to proceed further
+|||
+
+else Slot unlocked
+    note over SoC: Proceed with updating key
+    |||
+
+    SoC -> SE: Get the Random number
+    return Random number [32 bytes]
+    note right: This random number will\n used as an AES key
+    |||
+
+    SoC -> SE: Read the UID
+    return UID
+    |||
+
+    SoC -> SE: Get the Random number
+    return Random number [32 bytes]
+    note right: This random number will\n used as an IO protection key
+    |||
+
+    SoC -> SE: Write the IO protection key in slot22
+    note left: This is a non-encrypted write
+    |||
+
+    ' Internal key generation
+    ' Step-1 : Generate the temp internal key using radnom-nonce command
+    note over SoC, SE: Generate the Internal Key
+    |||
+
+    SoC -> SE: Get the Random number
+    return Random number [32 bytes]
+    note right: TRNG_1
+    note over SoC: Store this random number as **TRNG_1**
+    |||
+
+    SoC -> SE: Trigger the nonce generation from **TRNG_1**
+    return Random number used as a second input\n to the nonce generation [TRNG_2]
+    note right: Temp Internal key
+    |||
+
+    ' Generate the temp internal key from the SoC using the TRNG_1, TRNG_2 & Def_values
+    SoC -> SoC: Concatinate the TRNG_2, first 20 bytes of TRNG_1\n and default values {0x16, 0x00, 0x00}
+    SoC -> SoC: Generate SHA256 hash for the concatinated value.
+    note left: Temp Internal key
+    note over SoC: This hash value is our **internal_key**\n and stored in the SoC RAM for further process.
+    |||
+
+    ' Step-2 : Generate Digest and update the Internal key
+    SoC -> SE: Triggers the Digest generation 
+    SE -> SE: It will calculate the internal key\n and update the buffer in SE\n (IO Protection key + 0x15 + 0x02 +\n 0x16 + 0x00 + UID + 0[25 bytes] + Internal key)
+    note over SE: Internal Key
+    |||
+
+    ' Generate the same updated internal key on the SoC side
+    SoC -> SoC: Concatinate the SlotID data(IO Protection key),\n Command code(0x15), Mode(0x02), Slotnum(0x16),\n 0x00, UID, 0[25 bytes] and Internal key
+    SoC -> SoC: Generate SHA256 hash for the concatinated value.
+    note left: Internal Key
+    |||
+
+    ' Write the AES key in slot-08
+    ' Step-1 : Calculate the MAC of the data to be written
+    note over SoC, SE: Calculate the MAC
+    SoC -> SoC: Concatinate the values Internal Key,\n Command code(0x12), Mode(0x12), Slotnum(08),\n 0x00, UID, 0[25 bytes], AES key
+    SoC -> SoC: Generate SHA256 hash for the concatinated value.
+    note left: MAC value
+    |||
+
+    ' Write the AES key data
+    note over SoC, SE: Write the AES key
+    SoC -> SoC: XOR the AES key with Internal Key
+    SoC -> SoC: Append the MAC value in the XOR'ed AES key
+    SoC -> SE: Write the encrypted AES key in the SE key slot-08
+    note right: AES Key
+end
+
+
+== SE Encryption ==
+
+note over SoC: Check the input data is in 16bytes blocks\n if not pad the data with padding len
+SoC -> SE: Send the padded plain text data in 16bytes len
+note left: Config, Mode: 0x00(16bytes)\n Slotnum: 08(AES key)\n Key type: 0x04(AES-256)\n IO protection: NO
+return: Cipher(encrypted) text data in 16bytes len
+note right: Encrypt the plain text using AES key in slot-08
+
+
+== SE Decryption ==
+
+note over SoC: Check the input data is in 16bytes blocks\n if not return Error
+SoC -> SE: Send the cipher(encrypted) data in 16bytes len
+note left: Config, Mode: 0x01(16bytes)\n Slotnum: 08(AES key)\n Key type: 0x04(AES-256)\n IO protection: NO
+return: Clear(decrypted) plain text data in 16bytes len
+note right: Decrypt the cipher data using AES key in slot-08
+SoC -> SoC: Remove the padded data from the decrypted plain text.
+
+@enduml

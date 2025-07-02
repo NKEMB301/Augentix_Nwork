@@ -39,10 +39,13 @@ NK_Int APIS_AUTH_GetOtpData(NK_PChar data, NK_Int *nLen)
 	{
 		return NK_FALSE;
 	}
+
 	NK_Boolean bSuccess = NK_FALSE;
 	NK_Int len = RAND_ID_MAX_LEN;
 	static NK_Char szSocID[RAND_ID_MAX_LEN] = {0};
 	static NK_Int nLenght = 0;
+	
+	// Get the SE UID
 	if (nLenght == 0 && NK_TRUE == NK_AESAPI_SE_GetUid((NK_Byte *)szSocID, sizeof(szSocID)))
 	{
 		nLenght = SE_UID_MAX_LEN;

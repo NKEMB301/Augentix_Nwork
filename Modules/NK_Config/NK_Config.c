@@ -34,12 +34,14 @@ NK_Int NK_CONFIG_Init(NK_PChar strFileDir)
 		}
 	#endif
 	NK_Boolean bUpdateKey = NK_TRUE;
+	NK_DEBUG("Going to update the SE keys\n");
 	if(NK_FALSE == NK_AESAPI_SE_UpdateKey(EN_AES_KEY_HTTPS))
 	{
 		NK_ERROR("NK_AESAPI_SE_UpdateKey Failed!");
 	}
 	else
 	{
+		NK_INFO("NK_AESAPI_SE_UpdateKey Success!");
 		if(NK_FALSE == NK_AESAPI_SetUpdatedKey(bUpdateKey))
 		{
 			NK_ERROR("NK_AESAPI_SetUpdatedKey Failed!");
@@ -1904,21 +1906,29 @@ NK_Int NK_CONFIG_GetCert(stNK_CERT_BUF *pstCert)
 	NK_Int Ret = 0;
 	NK_Boolean bGetSuccess = NK_FALSE;
 	char szCert[32] = {0}, szCertTmp[32] = {0}, szKey[64] = {0}, szKeyTmp[64] = {0};
+
+	// Construct paths to certificate and key files
 	snprintf(szCert,sizeof(szCert),"%s/%s",HTTPS_SERVER_CERT_DIR,CERT_NAME_HTTPS);
 	snprintf(szKey,sizeof(szKey),"%s/%s",HTTPS_SERVER_CERT_DIR,CERT_NAME_PRIVATEKEY_HTTPS);
+
 	NK_Byte *TmpCert = NULL, *TmpKey = NULL;
 	FILE *pCrt = NULL, *pKey = NULL;
+
 	if(0 == access(szCert, F_OK) && 0 == access(szKey, F_OK))
 	{
 		Ret = -1;
-		NK_AESAPI_DecryptDataFromFile_Aes256(szCert, &TmpCert,&pstCert->crt_len);
-		NK_AESAPI_DecryptDataFromFile_Aes256(szKey, &TmpKey,&pstCert->key_len);
+		// Decrypt and load the files if they exist
+		NK_AESAPI_DecryptDataFromFile_Aes256(szCert, &TmpCert, &pstCert->crt_len);
+		NK_AESAPI_DecryptDataFromFile_Aes256(szKey, &TmpKey, &pstCert->key_len);
+		
 		if(TmpCert != NULL && TmpKey != NULL
 		&& pstCert->crt_len < sizeof(pstCert->crt)
 		&& pstCert->key_len < sizeof(pstCert->key))
 		{
+			// Copy to the certificate buffer structure
 			memcpy(pstCert->crt,TmpCert,pstCert->crt_len);
 			memcpy(pstCert->key,TmpKey,pstCert->key_len);
+
 			pstCert->key[pstCert->key_len - 1] = '\0';
 			pstCert->crt[pstCert->crt_len - 1] = '\0';
 			Ret = 0;
@@ -1947,6 +1957,7 @@ NK_Int NK_CONFIG_GetCert(stNK_CERT_BUF *pstCert)
 				goto EncryptFile_Response;
 			}
 		}
+
 		fseek(pCrt, 0, SEEK_END);
 		pstCert->crt_len = ftell(pCrt);
 		fseek(pCrt, 0, SEEK_SET);
@@ -1954,6 +1965,7 @@ NK_Int NK_CONFIG_GetCert(stNK_CERT_BUF *pstCert)
 		fseek(pKey, 0, SEEK_END);
 		pstCert->key_len = ftell(pKey);
 		fseek(pKey, 0, SEEK_SET);
+
 		if (pstCert->crt_len > 0 && pstCert->key_len > 0)
 		{
 			fread(pstCert->crt, pstCert->crt_len, 1, pCrt);

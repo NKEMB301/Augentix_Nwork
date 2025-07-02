@@ -2646,7 +2646,7 @@ NK_Int NETWORK_WIFI_Init(NK_Char *szWifiChip)
 	/* AP
 	     */
 #ifdef SUPPORT_BATIPC
-	if (NK_False == NK_METADATA_GetBoolean("$.System.IsPairingSuccess", NK_FALSE)
+	if (NK_False == NK_METADATA_GetBoolean("$.System.IsPairingSuccess", NK_FALSE))
 #else
 	if (NK_False == NK_METADATA_GetBoolean("$.System.Bound", NK_FALSE)
 #endif

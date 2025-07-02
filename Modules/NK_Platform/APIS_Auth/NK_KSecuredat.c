@@ -35,7 +35,7 @@ static int _NkDevInit(void)
 	if (fd < 0) {
 		fd = open(NKDEV_NAME, O_RDWR);
 		if (fd < 0) {
-			perror("Failed to open device");
+			printf("Failed to open device\n");
 			return -1;
 		}
 		nkdev_fd = fd;
@@ -75,13 +75,14 @@ int NK_KSecuredatInit(unsigned int Sgn1, unsigned int Sgn2, char *RawData, int R
 	memcpy(nk_parm.RawData, RawData, RawDataLen);
 
 	if (ioctl(fd, NKDEV_IOCTL_INIT, &nk_parm) < 0) {
-		perror("ioctl NKDEV_IOCTL_INIT Failed");
+		printf("ioctl NKDEV_IOCTL_INIT Failed\n");
 		free(nk_parm.RawData);
 		return -1;
 	}
-
+	
 	free(nk_parm.RawData);
-
+	
+	printf("ioctl NKDEV_IOCTL_INIT passed\n");
 	return 0;
 }
 
@@ -93,7 +94,7 @@ int NK_KSecuredatExit(void)
 	}
 
 	if (ioctl(fd, NKDEV_IOCTL_EXIT) < 0) {
-		perror("ioctl NKDEV_IOCTL_EXIT Failed");
+		printf("ioctl NKDEV_IOCTL_EXIT Failed\n");
 		return -1;
 	}
 
@@ -110,11 +111,11 @@ int NK_KSecuredatGetData(NK_UC_SNumberData_S *data)
 
 	memset(&nk_data, 0, sizeof(NK_UC_SNumberData_S));
 	if (ioctl(fd, NKDEV_IOCTL_GET, &nk_data) < 0) {
-		//perror("ioctl NKDEV_IOCTL_GET Failed"); //-1:Operation not permitted
+		printf("ioctl NKDEV_IOCTL_GET Failed\n"); //-1:Operation not permitted
 		return -1;
 	}
 	memcpy(data, &nk_data, sizeof(NK_UC_SNumberData_S));
-	//printf("SNumber(%s), UserKey(%s), UserUid(%s)\n", nk_data.SNumber, nk_data.UserKey, nk_data.UserUid);
+	printf("SNumber(%s), UserKey(%s), UserUid(%s)\n", nk_data.SNumber, nk_data.UserKey, nk_data.UserUid);
 
 	return 0;
 }
@@ -128,7 +129,7 @@ int NK_KSecuredatChk(void)
 	}
 
 	if (ioctl(fd, NKDEV_IOCTL_CHK) < 0) {
-		//perror("ioctl NKDEV_IOCTL_CHK Failed");
+		printf("ioctl NKDEV_IOCTL_CHK Failed\n");
 		return -1;
 	}
 

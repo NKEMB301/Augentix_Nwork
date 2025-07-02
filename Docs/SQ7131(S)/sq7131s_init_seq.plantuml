@@ -1,0 +1,265 @@
+@startuml
+
+title SQ7131S Init Flow
+
+== SE Init ==
+
+SoC -> SE: Initialize the SE
+|||
+
+SoC -> SE: Read the UID
+return UID
+|||
+
+== Update IO Protection Key ==
+
+' Generate the IO Protection key
+group IO Protection Key Provision Unlock
+
+    ' Read the IO protection key slot lock status
+    SoC -> SE: Read the slot-22 lock status
+    return Lock status (locked / unlocked)
+    |||
+
+    ' Read data zone lock status value from configure zone (addr: 0x000D)
+    SoC -> SE: Read the data zone lock status
+    return Lock status (locked / unlocked)
+    |||
+
+    alt Data zone locked
+        note over SoC: Data slot zone is locked\n Can't initiate the write process
+    |||
+
+    else Data zone unlocked
+    |||
+
+        SoC -> SE: Read the UID
+        return UID
+        |||
+
+        ' Step-1 : Generate the SoC key pair using openssl
+        group SoC Key Pair
+        
+            ' Generate the key pair on SoC
+            SoC -> SoC: Generate the Private key using **openssl**
+            note left: ///tmp/soc_privateKey.der//
+            |||
+
+            ' Extract the pub key from the generated private key
+            SoC -> SoC: Extract the Public key using **openssl**
+            note left: ///tmp/soc_publicKey.der//
+            |||
+
+            SoC -> SoC: Read the last 64 bytes from the ///tmp/soc_publicKey.der//
+            note left: **soc_publicKey**
+            |||
+        end
+        |||
+
+        ' Step-2 : Generate the SE key pair (GenKey command)
+        group SE Key Pair
+
+            SoC -> SE: Generate the Private key &\n store it in internal key buffer 
+            note right: **Internal_Key**
+            return Corresponding pub key
+            note left: **internal_publicKey**
+            |||
+
+            SoC -> SoC: Generate the **.der** file from **internal_publicKey**
+            note left: ///tmp/internal_publicKey.der//
+            |||
+        end
+        |||
+
+        ' Step-3 : Generate the SE Shared Key
+        group SE Shared Key
+
+            ' ECDH Command
+            SoC -> SE: Generate the **shared key** using\n the **soc_publicKey** and **Internal_Key**
+            note right: Store this **SE_Shared_Key** in the\n **IO Protection key slot**
+            |||
+
+            ' Generate the MAC for the Shared key in the IO protection key slot
+            group MAC on SE Shared Key
+            
+                SoC -> SE: Generate the SHA256 message digest using\n MAC cmd for the IO Protection key
+                note left: Input: **macchallenge** [32 bytes data]
+                return MAC value (SHA256 message digest)
+                note right: **SE_MAC**
+                note left: **chipOutMAC**
+                |||
+            end
+            |||
+        end
+        |||
+
+        ' Generate the SoC shared key
+        group SoC Shared Key
+
+            ' Generate the shared key using openssl cmd
+            SoC -> SoC: Generate the shared key from\n ///tmp/soc_privateKey.der// and ///tmp/internal_publicKey.der//\n using **openssl tool**
+            note left: ///etc/jffs2/shared_secret.bin//
+            SoC -> SoC: Read first 32 bytes of this **shared key** into buffer
+            note left: **testSharedKey**
+            |||
+
+            ' Generate the MAC for the shared key on SoC side
+            group MAC on SoC Shared Key
+                
+                |||
+                SoC -> SoC: Concatenated the **testSharedKey**, **macchallenge**, **command code[0x08]**,\n **MODE[0x00]**, **Slotnum[0x16]**, **0x00**, **0x00[11bytes]**\n, **UID[3]**, **0x00[4bytes]**, **UID[0:1]**, **0x00[2bytes]**
+                SoC -> SoC: Generate SHA256 message digest for the concatenated value.
+                note left: **SoC_MAC**
+                |||
+            end
+            |||
+        end
+        |||
+
+        ' Compare the calculated MAC values
+        group Compare the MAC's
+        
+            SoC -> SoC: Compare the SoC_MAC and SE MAC value(chipOutMAC)
+            |||
+
+            alt MAC mismatch
+                note over SoC: Cease the key update process
+                |||
+
+            ' Lock the Data zone
+            else MAC match 
+                SoC -> SE: Lock the Data zone
+                return Success
+
+                note over SoC: Remove the following files\n ///tmp/soc_privateKey.der//\n ///tmp/soc_publicKey.der//\n **/tmp/internal_publicKey.der**
+                |||
+            end
+            |||
+        end
+        |||
+    end
+    |||
+end
+|||
+
+group IO Proection Key Provision Lock
+
+    ' Read the IO protection key slot lock status
+    SoC -> SE: Read the slot-22 lock status
+    return Lock status (locked / unlocked)
+    |||
+
+    ' Read data zone lock status value from configure zone (addr: 0x000D)
+    SoC -> SE: Read the data zone lock status
+    return Lock status (locked / unlocked)
+    |||
+
+    alt Data zone unlocked
+        note over SoC: Data slot zone is unlocked\n Can't proceed further
+    |||
+
+    else Data zone locked
+    |||
+
+        SoC -> SE: Read the UID
+        return UID
+        |||
+
+        ' Generate the new IO key from the APP_MAGIC_NUM
+        group Generate New IO Protection Key
+
+            SoC -> SE: Read the UID
+            return SE_UID
+            |||
+
+            SoC -> SoC: Compute the SHA256 hash for the **SE_UID**
+            note left: **SE_UID_HASH**
+            |||
+
+            SoC -> SoC: Concatenate the\n **SE_UID**, **SE_UID_HASH**, **APP_MAGIC_NUM**
+            SoC -> SoC: Compute the SHA256 hash of the concatenated values
+            note left: **NEW_IO_KEY**
+            |||
+        end
+        |||
+
+        SoC -> SoC: Read the SoC shared key data from file ///etc/jffs2/shared_secret.bin//
+        note over SoC: Store the value in\n **defaultecdh_io_protection_key**
+        |||
+
+        group Temp Internal Key on SE
+
+            SoC -> SE: Get one Random number
+            return Random number [32 bytes]
+            note left: **random_output**
+            |||
+
+            SoC -> SE: Trigger the nonce generation from **random_output**
+            return Random number used as a second input\n to the nonce generation
+            note right: Store the Nonce in\n **Temp_SE_Internal_Key** buffer
+            note left: **nonce_output** [TRNG]
+            |||
+        end
+        |||
+
+        group Temp Internal Key on SoC
+
+            ' Generate the Nonce on the SoC using the TRNG_1, TRNG_2 & Def_values
+            SoC -> SoC: Concatenated the,\n **nonce_output**, **random_output**[20bytes]\n **CommandCode**[0x16], **MODE**[0x00], 0x00}
+            SoC -> SoC: Compute the SHA256 hash for the concatenated value.
+            note over SoC: This hash value is SoC temp **internal_key**.
+            |||
+        end
+        |||
+
+        group Final Internal Key on SE
+
+            ' Generate Digest and update the Internal key buffer using IO protection key (SE_Shared_Key) value
+            SoC -> SE: Triggers the Digest generation 
+            SE -> SE: Calculate the internal key\n from **IO Protection Key**,\n **CommandCode**[0x15], **MODE**[0x02],\n **Slotnum**[0x16], **0x00**, **UID[3:0]**,\n **0x00**[25 bytes], **Temp_SE_Internal_Key**
+            note over SE: SE Internal Key
+            |||
+        end
+        |||
+
+        group Final Internal Key on SoC
+
+            ' Generate the same updated internal key on the SoC side
+            SoC -> SoC: Concatenate the,\n **defaultecdh_io_protection_key**,\n **CommandCode**[0x15], **MODE**[0x02],\n **Slotnum**[0x16], **0x00**, **UID[3:0]**,\n **0x00**[25 bytes], SoC temp **internal_key**
+            SoC -> SoC: Generate SHA256 hash for the concatenated value.
+            note left: SoC final **internal_key**
+            |||
+        end
+        |||
+
+        group Enc Write IO Proection Key
+
+            ' Write the IO protection key in slot-22
+            ' Step-1 : Calculate the MAC of the data to be written
+            note over SoC, SE: Calculate the MAC
+            SoC -> SoC: Concatenate the values,\n **InternalKey**,\n **CommandCode**(0x12), **MODE**(0x12), **Slotnum**(0x08),\n **0x00**, **UID**[3:0], **0x00**[25 bytes], **new_ioKey**
+            SoC -> SoC: Generate SHA256 hash for the concatenated value.
+            note left: MAC of value **new_ioKey**
+            |||
+
+            ' Write the IO key data
+            note over SoC, SE: Write the IO Protection key
+            SoC -> SoC: XOR the **new_ioKey** with Internal Key
+            SoC -> SoC: Append the MAC value in the XOR'ed new_ioKey
+            SoC -> SE: Write the encrypted new_ioKey in the SE key slot-22
+            note right: IO Protection Key
+            |||
+        end
+        |||
+
+        note over SoC: Remove the SoC shared key file ///etc/jffs2/shared_secret.bin//
+        |||
+
+    end
+    |||     
+
+end
+|||
+
+
+@enduml

@@ -267,7 +267,7 @@ static void* tfupgardeLoop(void * lparam)
 	while(APIS_THR_Triger(phThread))
 	{
 
-		//1
+		//1. Check whether we have an upgrade.rom in the SD card or not
 		////*******upgrade.romIPCXXXX.rom*********////
 		if(NK_FALSE == HasFile(upgradeFile_Path))
 		{
@@ -283,7 +283,7 @@ static void* tfupgardeLoop(void * lparam)
 			}
 		}
 
-		//2
+		//2. Check for the repeat upgrade rom file
 		if(EN_SYS_STATUS_ALARM_KEYPRESS_NUM3 == NK_CONFIG_GetStatus(SYS_STATUS_TYPE_KEY)
 			|| HasFile("/mnt/tf/repeat_upgrade"))
 		{
