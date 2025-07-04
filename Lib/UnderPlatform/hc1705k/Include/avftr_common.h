@@ -23,7 +23,7 @@
 	(8) /* Should always less than AVFTR_AUDIO_RING_BUF_SIZE to prevent ring buffer override*/
 #define AVFTR_AUDIO_MAX_SUPPORT_NUM (1)
 
-//#define MAX(a, b) (((a) > (b)) ? (a) : (b))
+//#define MAX8(a, b) (((a) > (b)) ? (a) : (b))
 //#define MIN(a, b) (((a) < (b)) ? (a) : (b))
 #define SIGN(a) ((a) < 0 ? -1 : 1)
 #define CLAMP(x, low, high)                                                                                            \

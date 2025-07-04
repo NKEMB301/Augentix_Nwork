@@ -141,8 +141,8 @@ enum ECC_TYPES {
 
 enum Misc_ASN {
     ASN_NAME_MAX        = 256,
-    MAX_SALT_SIZE       =  64,     /* MAX PKCS Salt length */
-    MAX_IV_SIZE         =  64,     /* MAX PKCS Iv length */
+    MAX_SALT_SIZE       =  64,     /* MAX8 PKCS Salt length */
+    MAX_IV_SIZE         =  64,     /* MAX8 PKCS Iv length */
     ASN_BOOL_SIZE       =   2,     /* including type */
     ASN_ECC_HEADER_SZ   =   2,     /* String type + 1 byte len */
     ASN_ECC_CONTEXT_SZ  =   2,     /* Content specific type + 1 byte len */
@@ -1067,7 +1067,7 @@ WOLFSSL_LOCAL void FreeDecodedCRL(DecodedCRL*);
 #if !defined(NO_ASN) || !defined(NO_PWDBASED)
 
 #ifndef MAX_KEY_SIZE
-    #define MAX_KEY_SIZE    64  /* MAX PKCS Key length */
+    #define MAX_KEY_SIZE    64  /* MAX8 PKCS Key length */
 #endif
 #ifndef MAX_UNICODE_SZ
     #define MAX_UNICODE_SZ  256

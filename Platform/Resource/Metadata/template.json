@@ -149,7 +149,7 @@
 		"BootUpPrompt": true,
 		"UpgradePrompt": true,
 		"LowBatAlarmPushThreshold": 20,
-		"PromptSoundType": "English",
+		"PromptSoundType": "Chinese",
 		"PromptSoundEncFmt": 1,
 		"LineType": 1,
 		"RebootStatus": 0,
@@ -250,7 +250,7 @@
 	"Alarm": {
 		"Enabled": true,
 		"MsgToServer": {
-			"Enabled": false,
+			"Enabled": true,
 			"SchEnabled": true,
 			"Interval": 120,
 			"PushPhotoSwitch": true,
@@ -273,7 +273,7 @@
 			]
 		},
 		"MsgToApp": {
-			"Enabled": false,
+			"Enabled": true,
 			"Interval": 120,
 			"Event": [
 				"MotionDetect",
@@ -318,7 +318,7 @@
 			}
 		},
 		"TamperAlarm": {
-			"Enabled": true
+			"Enabled": false
 		},
 		"Sch": {
 			"Type": 0,
@@ -340,7 +340,7 @@
 			]
 		},
 		"AlarmSound": {
-			"Enabled": true,
+			"Enabled": false,
 			"Mode": "Default",
 			"DurSec": 3,
 			"EncType": "AAC",
@@ -556,9 +556,9 @@
 			"SampleSize": 16,
 			"SampleSpeed": 8000,
 			"Stereo": 0,
-			"Volume": 10,
+			"Volume": 60,
 			"Gain": 100,
-			"AlarmVolume": 10,
+			"AlarmVolume": 60,
 			"AlarmGain": 100
 		}
 	},
@@ -713,7 +713,7 @@
 			{
 				"Enabled": true,
 				"User": "admin",
-				"Password": "aD11ance",
+				"Password": "",
 				"Auth": {
 					"Live": true,
 					"Playback": true,
@@ -756,7 +756,7 @@
 				},
 				"Mask": {
 					"EnableV4": true,
-					"IPv4": "255.255.255.0",
+					"IPv4": "255.255.0.0",
 					"EnableV6": false,
 					"IPv6": ""
 				},
@@ -801,7 +801,7 @@
 				"ApLocalMode": 0,
 				"AP": {
 					"SSID": "IPC123456",
-					"Passphrase": "ApDevelop1#",
+					"Passphrase": "11111111",
 					"Hidden": false,
 					"Channel": 7,
 					"Channel5G": 149
@@ -819,7 +819,7 @@
 			}
 		],
 		"GSM": {
-			"Enable": false,
+			"Enable": true,
 			"DHCP": true,
 			"SevrerIP": [
 				"url2",
@@ -890,7 +890,7 @@
 			]
 		},
 		"P2P": {
-			"Enable": false
+			"Enable": true
 		},
 		"NTP": {
 			"Enable": true,
@@ -914,15 +914,15 @@
 			"Enabled": true,
 			"EnableTLS": true,
 			"ServerNetType": 1,
-			"ServerNetPort": 443
+			"ServerNetPort": 80
 		},
 		"RTSPServer": {
 			"SearchNetType": 0,
 			"SearchNetPort": 0,
 			"Enabled": true,
-			"EnableTLS": true,
+			"EnableTLS": false,
 			"ServerNetType": 1,
-			"ServerNetPort": 322
+			"ServerNetPort": 554
 		},
 		"OnvifServer": {
 			"SearchNetType": 0,
@@ -934,7 +934,7 @@
 		"P2PServer": {
 			"SearchNetType": 0,
 			"SearchNetPort": 60001,
-			"Enabled": false,
+			"Enabled": true,
 			"ServerNetType": 1,
 			"ServerNetPort": 60002
         },

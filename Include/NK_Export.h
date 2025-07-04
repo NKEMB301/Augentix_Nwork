@@ -35,4 +35,18 @@
 
 #include "Modules/NK_Metadata/NK_Metadata.h"
 
+#include "Modules/NK_Apis/APIS_G711/APIS_G711.h"
+
+#include "Modules/NK_Apis/APIS_G711/NK_AudioCodec.h"
+
+#include "Modules/NK_Apis/APIS_RingBuffer/ringbuf.h"
+
+#include "Modules/NK_Apis/APIS_Log/APIS_Log.h"
+
+#include "Modules/NK_Apis/APIS_QRCode/NK_QRCode_Scan.h"
+
+#include "Modules/NK_Apis/nk_arc_cfg.h"
+
+#include "Modules/NK_Apis/APIS_Version.h"
+
 #endif

@@ -1,4 +1,4 @@
-#include "APIS_G711/APIS_G711.h"
+#include "NK_Export.h"
 
 int G711A_Decode(void *input_buf, int input_size, void *output_buf)
 {

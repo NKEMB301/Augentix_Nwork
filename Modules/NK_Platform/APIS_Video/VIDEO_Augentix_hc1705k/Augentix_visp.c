@@ -1351,8 +1351,8 @@ NK_Int Augentix_visp_GetB2g(NK_Float * nB2g)
 		return NK_FALSE;
 	}
 
-	//*nR2g = (NK_Float)((stat.wb_stat.global_r_avg[0] * 256 + (stat.wb_stat.global_g_avg[0] >> 1)) / MAX(stat.wb_stat.global_g_avg[0], 1));
-	//*nB2g = (NK_Float)((stat.wb_stat.global_b_avg[0] * 256 + (stat.wb_stat.global_g_avg[0] >> 1)) / MAX(stat.wb_stat.global_g_avg[0], 1));
+	//*nR2g = (NK_Float)((stat.wb_stat.global_r_avg[0] * 256 + (stat.wb_stat.global_g_avg[0] >> 1)) / MAX8(stat.wb_stat.global_g_avg[0], 1));
+	//*nB2g = (NK_Float)((stat.wb_stat.global_b_avg[0] * 256 + (stat.wb_stat.global_g_avg[0] >> 1)) / MAX8(stat.wb_stat.global_g_avg[0], 1));
 	*nB2g = (NK_Float)((NK_Float)(stat.wb_stat.global_b_avg[0])/ (NK_Float)MAX(stat.wb_stat.global_g_avg[0], 1));
 	//NK_INFO("nB2g -- %f\n",*nB2g);
 	//NK_INFO("b:%#x--r:%#x--g:%#x\n",stat.wb_stat.global_b_avg[0],stat.wb_stat.global_r_avg[0],stat.wb_stat.global_g_avg[0]);
@@ -1374,8 +1374,8 @@ NK_Int Augentix_visp_GetR2g(NK_Float *nR2g)
 	}
 	*nR2g = (NK_Float)((NK_Float)(stat.wb_stat.global_r_avg[0])/ (NK_Float)MAX(stat.wb_stat.global_g_avg[0], 1));
 
-	//*nR2g = (NK_Float)((stat.wb_stat.global_r_avg[0] * 256 + (stat.wb_stat.global_g_avg[0] >> 1)) / MAX(stat.wb_stat.global_g_avg[0], 1));
-	//*nB2g = (NK_Float)((stat.wb_stat.global_b_avg[0] * 256 + (stat.wb_stat.global_g_avg[0] >> 1)) / MAX(stat.wb_stat.global_g_avg[0], 1));
+	//*nR2g = (NK_Float)((stat.wb_stat.global_r_avg[0] * 256 + (stat.wb_stat.global_g_avg[0] >> 1)) / MAX8(stat.wb_stat.global_g_avg[0], 1));
+	//*nB2g = (NK_Float)((stat.wb_stat.global_b_avg[0] * 256 + (stat.wb_stat.global_g_avg[0] >> 1)) / MAX8(stat.wb_stat.global_g_avg[0], 1));
 	//NK_INFO("R2g -- %f\n",*nR2g);
 	//NK_INFO("b:%#x--r:%#x--g:%#x\n",stat.wb_stat.global_b_avg[0],stat.wb_stat.global_r_avg[0],stat.wb_stat.global_g_avg[0]);
 	return NK_TRUE;

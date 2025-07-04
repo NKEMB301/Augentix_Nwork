@@ -44,7 +44,7 @@
 		"Sdcard": true,
 		"RTC": false,
 		"PIR": false,
-		"SoundPost": true,
+		"SoundPost": false,
 		"StarLight": false,
 		"BLE": false,
 		"BLEAndAP": false,

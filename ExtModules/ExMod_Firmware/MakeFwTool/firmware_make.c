@@ -17,7 +17,7 @@
 #include <unistd.h>
 #include <string.h>
 
-#include "APIS_Version.h"
+#include "../../.././Include/Modules/NK_Apis/APIS_Version.h"
 #include "inifile.h"
 #include "firmware.h"
 #include "md5sum.h"
@@ -448,11 +448,6 @@ int firmware_make_rom(const char* path, const char* ext_name, char* ret_file, si
 				fw_header,
 				fw_base_name, sizeof(fw_base_name)),
 			ext_name);
-
-		char cmd_ssh[512];
-		snprintf(cmd_ssh,sizeof(cmd_ssh),"sshpass -p 'Darshan@1998' scp vmukti@192.168.5.145:/home/vmukti/AD-90ARWFBDP_20250531_HC1705K_6_0_13_0_578021_sig.rom /home/vmukti/Augentix/gitCode/augentix-sdk/Release/Augentix/hc1705k/"); 
-		ret = system(cmd_ssh);
-
 
 		// offset to payload area
 		fw_file_offset = sizeof(FwHeader_t);

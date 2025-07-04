@@ -1,5 +1,7 @@
 #include "NK_Export.h"
 #include "netwifi_export.h"
+#include "NK_Export.h"
+
 #include <netinet/in.h>
 #include <netinet/ip.h>
 #include <netinet/ip_icmp.h>

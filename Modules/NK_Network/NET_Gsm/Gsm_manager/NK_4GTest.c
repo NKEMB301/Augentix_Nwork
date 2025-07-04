@@ -9,7 +9,6 @@
 #if !defined(Ak3918V200) && !defined(GK7205V200)
 #include <linux/if.h>
 #endif
-#include <APIS_Struct.h>
 
 extern stNET_GSM s_mGsm;
 static stGSMPARAM st4GTest;

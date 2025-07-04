@@ -1,7 +1,7 @@
 #include "nk_wifi_seek.h"
 #include <stdarg.h>
 #include <linux/if.h>
-#include "APIS_Export.h"
+#include "NK_Export.h"
 
 
 struct rtw_ieee80211_ht_cap {

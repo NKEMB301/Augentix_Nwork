@@ -2,7 +2,7 @@
 #include <pthread.h>
 #include <semaphore.h>
 #include "Thread_Msg.h"
-#include "APIS_Export.h"
+#include "NK_Export.h"
 
 #define MAX_MSG_QUEUENUM     20   //
 #define MSG_ERROR            -1   //

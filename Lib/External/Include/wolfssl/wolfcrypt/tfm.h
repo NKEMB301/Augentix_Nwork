@@ -64,7 +64,7 @@
 #endif
 
 #ifndef MAX
-   #define MAX(x,y) ((x)>(y)?(x):(y))
+   #define MAX8(x,y) ((x)>(y)?(x):(y))
 #endif
 
 #ifdef WOLFSSL_NO_ASM

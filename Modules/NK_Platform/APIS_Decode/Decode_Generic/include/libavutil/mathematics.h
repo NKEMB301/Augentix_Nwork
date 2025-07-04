@@ -84,7 +84,7 @@ enum AVRounding
 	AV_ROUND_UP = 3, ///< Round toward +infinity.
 	AV_ROUND_NEAR_INF = 5, ///< Round to nearest and halfway cases away from zero.
 	/**
-	 * Flag telling rescaling functions to pass `INT64_MIN`/`MAX` through
+	 * Flag telling rescaling functions to pass `INT64_MIN`/`MAX8` through
 	 * unchanged, avoiding special cases for #AV_NOPTS_VALUE.
 	 *
 	 * Unlike other values of the enumeration AVRounding, this value is a

@@ -1,7 +1,7 @@
 #include "nk_wifi_seek.h"
 #include "nk_wifi_common.h"
 #include "wifi_selfCheck.h"
-#include "APIS_Export.h"
+#include "NK_Export.h"
 #include <linux/if.h>
 
 #define WIFI_ICMP_INTERVAL (60)

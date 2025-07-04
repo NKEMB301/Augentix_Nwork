@@ -1,14 +1,11 @@
 #include <stdio.h>
 #include <string.h>
-#include "APIS_G711/NK_AudioCodec.h"
 #define SUPPORT_AUDIO_AAC
 
 #ifdef SUPPORT_AUDIO_AAC
 #include "fdk-aac/aacenc_lib.h"
 #include "fdk-aac/aacdecoder_lib.h"
-#include "APIS_G711/APIS_G711.h"
-#include "APIS_RingBuffer/ringbuf.h"
-#include "APIS_Log/APIS_Log.h"
+#include "NK_Export.h"
 
 #define PCM_RINGBUF_SIZE                (1024 * 20)
 #define MAX_PCM_READ                    (1024 * 2)

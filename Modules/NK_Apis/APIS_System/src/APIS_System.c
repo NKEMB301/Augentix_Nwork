@@ -11,7 +11,7 @@
 #include <sys/time.h>
 
 #include "daemon.h"
-#include <APIS_Export.h>
+#include "NK_Export.h"
 
 #ifndef NK_False
 #define		NK_False	(0)

@@ -32,7 +32,7 @@ NK_Int app(NK_Int argc, const char* argv[])
 	APIS_PROCESS_Init();
 	
 	// Init the custom random number generator
-	// NK_KRand_Init();
+	NK_KRand_Init();
 
 	//
 	APIS_THDManage_Init();

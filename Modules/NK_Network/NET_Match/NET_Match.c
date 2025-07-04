@@ -1,6 +1,5 @@
 #include "NK_Export.h"
 #include "../NET_Wifi/wifi_modeCheck/wifi_watcher.h"
-#include "APIS_QRCode/NK_QRCode_Scan.h"
 #include <NkUtils/base64.h>
 #include <NkUtils/md5.h>
 #include <ctype.h>

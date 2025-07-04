@@ -16,7 +16,7 @@ typedef enum { IR_MODE_UNKNOWN = 0, IR_NIGHT, IR_DAY, IR_FORCE_DAY } IrModeRetur
 	syslog(LOG_MAKEPRI(LOG_LOCAL7, LOG_DEBUG), "[IR control][Debug] " fmt, ##args)
 #define ir_control_log_err(fmt, args...) syslog(LOG_MAKEPRI(LOG_LOCAL7, LOG_ERR), "[IR control][Error] " fmt, ##args)
 
-#define MAX(a, b) (((a) > (b)) ? (a) : (b))
+#define MAX8(a, b) (((a) > (b)) ? (a) : (b))
 #define MIN(a, b) (((a) < (b)) ? (a) : (b))
 #define CLAMP(val, min, max) (((val) < (min)) ? (min) : (((val) > (max)) ? (max) : (val)))
 

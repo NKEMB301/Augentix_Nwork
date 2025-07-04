@@ -2,8 +2,7 @@
 #include <string.h>
 #include <stdio.h>
 #include <unistd.h>
-#include <NK_Export.h>
-#include <APIS_Export.h>
+#include "NK_Export.h"
 
 #define APP_DEBUG (1)
 

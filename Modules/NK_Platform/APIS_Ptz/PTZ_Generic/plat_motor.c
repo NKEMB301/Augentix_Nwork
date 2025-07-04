@@ -10,8 +10,8 @@
 #define FH_MOTOR_DEV		"/dev/motor"
 #define	PTZ_SPEED_LEVEL_MAX		8
 
-#ifndef MAX
-#define MAX(a, b)			((a) > (b) ? (a) : (b))
+#ifndef MAX8
+#define MAX8(a, b)			((a) > (b) ? (a) : (b))
 #endif
 
 #ifndef MIN

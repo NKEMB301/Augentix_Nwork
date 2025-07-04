@@ -8,7 +8,7 @@
 #include <regex.h>
 
 #include "wifi_sta.h"
-#include "APIS_Export.h"
+#include "NK_Export.h"
 
 
 #define NK_STA_AP_MAX_NUM (4)
