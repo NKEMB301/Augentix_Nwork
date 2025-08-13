@@ -2219,7 +2219,8 @@ NK_Int NETWORK_BASE_Init()
     stCFG_USERINFO User;
     memset(&User, 0 ,sizeof(stCFG_USERINFO));
     NK_CONFIG_GetParam(EN_CFG_CMD_SYS_USERCFG, &User, sizeof(stCFG_USERINFO));
-
+	NK_CONFIG_SetParam(EN_CFG_CMD_SYS_USERCFG, &User, sizeof(stCFG_USERINFO));
+	
     // Read SNumber from file
     char storedSNumber[64] = {0};
     FILE *fpSNum = fopen("/mny/mtd/ipc/SNumber", "r");
@@ -2230,13 +2231,14 @@ NK_Int NETWORK_BASE_Init()
         // Only update if different
         if (0 != strcmp(User.stEncrypt.strDevID, storedSNumber)) {
             snprintf(User.stEncrypt.strDevID, sizeof(User.stEncrypt.strDevID), "%s", storedSNumber);
-            NK_CONFIG_SetParam(EN_CFG_CMD_SYS_USERCFG, &User, sizeof(stCFG_USERINFO));
-        }
+			NK_CONFIG_SetParam(EN_CFG_CMD_SYS_USERCFG, &User, sizeof(stCFG_USERINFO));
+		}
     } else {
         if (fpSNum) fclose(fpSNum);
         printf("Warning: SNumber file missing, AES DevID not updated!\n");
     }
 #endif
+
 
 #ifndef SUPPORT_BATIPC
     // --- Step 4: Apply MAC to NIC ---
@@ -2614,7 +2616,7 @@ NK_Int NETWORK_WIFI_Init(NK_Char *szWifiChip)
 	/* AP
 	     */
 #ifdef SUPPORT_BATIPC
-	if (NK_False == NK_METADATA_GetBoolean("$.System.IsPairingSuccess", NK_FALSE)
+	if (NK_False == NK_METADATA_GetBoolean("$.System.IsPairingSuccess", NK_FALSE))
 #else
 	if (NK_False == NK_METADATA_GetBoolean("$.System.Bound", NK_FALSE)
 #endif
