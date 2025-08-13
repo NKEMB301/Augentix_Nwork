@@ -2165,173 +2165,141 @@ NK_Int NETWORK_XSDK_Exit()
 
 NK_Int NETWORK_BASE_Init()
 {
-	stCFG_NETINFO stNetInfo;
-	memset(&stNetInfo, 0, sizeof(stNetInfo));
-	NK_CONFIG_GetParam(EN_CFG_CMD_SYS_NETWORKCFG, &stNetInfo, sizeof(stCFG_NETINFO));
-	pstCFG_NETINFO pNetInfo = &stNetInfo;
+    printf("\n\n\nNETWORK_BASE_Init\n\n\n");
 
-	////MAC
-	////WIFI
-	////
-	////NTP
+    stCFG_NETINFO stNetInfo;
+    memset(&stNetInfo, 0, sizeof(stNetInfo));
+    NK_CONFIG_GetParam(EN_CFG_CMD_SYS_NETWORKCFG, &stNetInfo, sizeof(stCFG_NETINFO));
+    pstCFG_NETINFO pNetInfo = &stNetInfo;
 
+    pstNETTOOL pNetTool = GetInstNetTool();
 
-	////
-	////MAC
-	pstNETTOOL pNetTool = GetInstNetTool();
-	////IDMAC
-	NK_Char mac[32];
-	NK_Char rand_serialNumber[32] = "H1250100000000";
-	NK_Int mac_max = sizeof(mac);
-	//ID sn
-	memset(mac, 0, sizeof(mac));
+    // Buffers
+    NK_Char mac[32] = {0};
+    NK_Char storedMac[32] = {0};
+    NK_Char rand_serialNumber[32] = "H1250100000000";
 
-	stCFG_DEVINFO ConfigSysCaps;
-	memset(&ConfigSysCaps , 0 , sizeof(stCFG_DEVINFO));
-	NK_CONFIG_GetParam(EN_CFG_CMD_SYS_DEVICECFG, &ConfigSysCaps, sizeof(stCFG_DEVINFO));
+    // Get device info
+    stCFG_DEVINFO ConfigSysCaps;
+    memset(&ConfigSysCaps , 0 , sizeof(stCFG_DEVINFO));
+    NK_CONFIG_GetParam(EN_CFG_CMD_SYS_DEVICECFG, &ConfigSysCaps, sizeof(stCFG_DEVINFO));
 
-	if(0 < strlen(ConfigSysCaps.strDevSerialId))
-	{
-		//
-	}else{
-		//
-		struct timespec timetic;
-		clock_gettime(CLOCK_MONOTONIC, &timetic);
-		srand((unsigned) timetic.tv_nsec);
-		NK_Int i = 0;
-		for(i = 14 - 7; i < 14; ++i){
-			rand_serialNumber[i] = rand() % 10 + '0';
-		}
-		snprintf(ConfigSysCaps.strDevSerialId, sizeof(ConfigSysCaps.strDevSerialId), "%s", rand_serialNumber);
-		//
-		NK_CONFIG_SetParam(EN_CFG_CMD_SYS_DEVICECFG, &ConfigSysCaps, sizeof(stCFG_DEVINFO));
-	}
+    // --- Step 1: Read MAC from storage ---
+    if (access("/mny/mtd/ipc/Mac.txt", F_OK) == 0) {
+        FILE *fp = fopen("/mny/mtd/ipc/Mac.txt", "r");
+        if (fp && fgets(storedMac, sizeof(storedMac), fp)) {
+            storedMac[strcspn(storedMac, "\r\n")] = 0;
+            fclose(fp);
+        } else if (fp) {
+            fclose(fp);
+        }
+    } 
+    // --- Step 2: Decide MAC for Device ---
+    if (strlen(storedMac) > 0) {
+        // Use stored MAC as Serial ID and NIC MAC
+        snprintf(ConfigSysCaps.strDevSerialId, sizeof(ConfigSysCaps.strDevSerialId), "%s", storedMac);
+        snprintf(mac, sizeof(mac), "%s", storedMac);
+        NK_CONFIG_SetParam(EN_CFG_CMD_SYS_DEVICECFG, &ConfigSysCaps, sizeof(stCFG_DEVINFO));
+    } else {
+        // Fallback: Generate MAC from SN
+        printf("Warning: No stored MAC found. Generating fallback MAC from SN.\n");
+
+        struct timespec timetic;
+        clock_gettime(CLOCK_MONOTONIC, &timetic);
+        srand((unsigned) timetic.tv_nsec);
+
+        // Generate pseudo MAC from rand_serialNumber
+        SN_TO_MAC(rand_serialNumber, mac, sizeof(mac));
+        snprintf(ConfigSysCaps.strDevSerialId, sizeof(ConfigSysCaps.strDevSerialId), "%s", mac);
+        NK_CONFIG_SetParam(EN_CFG_CMD_SYS_DEVICECFG, &ConfigSysCaps, sizeof(stCFG_DEVINFO));
+    }
 
 #ifdef SUPPORT_AES_ENCRYPT
-	//keyID
-	stCFG_USERINFO User;
-	memset(&User, 0 ,sizeof(stCFG_USERINFO));
-	NK_CONFIG_GetParam(EN_CFG_CMD_SYS_USERCFG, &User, sizeof(stCFG_USERINFO));
+    // --- Step 3: Sync to USERCFG for AES using SNumber ---
+    stCFG_USERINFO User;
+    memset(&User, 0 ,sizeof(stCFG_USERINFO));
+    NK_CONFIG_GetParam(EN_CFG_CMD_SYS_USERCFG, &User, sizeof(stCFG_USERINFO));
 
-	//ID
-	if(0 != strcmp(User.stEncrypt.strDevID, ConfigSysCaps.strDevSerialId))
-	{
-		snprintf(User.stEncrypt.strDevID, sizeof(User.stEncrypt.strDevID), "%s", ConfigSysCaps.strDevSerialId);
-		NK_CONFIG_SetParam(EN_CFG_CMD_SYS_USERCFG, &User, sizeof(stCFG_USERINFO));
-	}
+    // Read SNumber from file
+    char storedSNumber[64] = {0};
+    FILE *fpSNum = fopen("/mny/mtd/ipc/SNumber", "r");
+    if (fpSNum && fgets(storedSNumber, sizeof(storedSNumber), fpSNum)) {
+        storedSNumber[strcspn(storedSNumber, "\r\n")] = 0;  
+        fclose(fpSNum);
+
+        // Only update if different
+        if (0 != strcmp(User.stEncrypt.strDevID, storedSNumber)) {
+            snprintf(User.stEncrypt.strDevID, sizeof(User.stEncrypt.strDevID), "%s", storedSNumber);
+            NK_CONFIG_SetParam(EN_CFG_CMD_SYS_USERCFG, &User, sizeof(stCFG_USERINFO));
+        }
+    } else {
+        if (fpSNum) fclose(fpSNum);
+        printf("Warning: SNumber file missing, AES DevID not updated!\n");
+    }
 #endif
 
 #ifndef SUPPORT_BATIPC
-    stAUTH_PARAM stAuthInfo;
-    memset(&stAuthInfo, 0, sizeof(stAUTH_PARAM));
-	stAuthInfo.AuthType = EN_AUTH_FLASH;
-	if(XAPI_SUCCESS != NK_XAPI_GetIoctrl(NULL,
-                                    EN_XAPI_CMD_SYS_AUTH_PARAM,
-                                    0,
-                                    &stAuthInfo,
-                                    sizeof(stAUTH_PARAM)))
-	{
-		NK_DEBUG("NK_XAPI_GetIoctrl EN_XAPI_CMD_SYS_AUTH_PARAM ERROR !");
-	}
-	// MAC60IDMACMAC
-	if(stAuthInfo.stSData.nUserMac[0] == 0 && stAuthInfo.stSData.nUserMac[1] == 0 && stAuthInfo.stSData.nUserMac[2] == 0
-		 && stAuthInfo.stSData.nUserMac[3] == 0 && stAuthInfo.stSData.nUserMac[4] == 0 && stAuthInfo.stSData.nUserMac[5] == 0)
-	{
-		//IDMAC
-		SN_TO_MAC(ConfigSysCaps.strDevSerialId, mac, sizeof(mac));
-	}
-	else
-	{
-		snprintf(mac, sizeof(mac), "%02x:%02x:%02x:%02x:%02x:%02x", stAuthInfo.stSData.nUserMac[0], stAuthInfo.stSData.nUserMac[1],
-					stAuthInfo.stSData.nUserMac[2], stAuthInfo.stSData.nUserMac[3], stAuthInfo.stSData.nUserMac[4], stAuthInfo.stSData.nUserMac[5]);
-	}
-	NK_Char szTmp[32] = {0};
-	NK_METADATA_GetString("$.Product.Default.Network/Wired/0/MAC", szTmp, sizeof(szTmp), "");
-	if(strlen(szTmp) > 0)
-	{
-		NK_Int nMacVal[6] = {0}, nRet = 0;
-		nRet = sscanf(szTmp, "%02X:%02X:%02X:%02X:%02X:%02X",
-					&nMacVal[0], &nMacVal[1], &nMacVal[2], &nMacVal[3], &nMacVal[4], &nMacVal[5]);
-		if(nRet == 6)
-		{
-			memset(mac, 0, sizeof(mac));
-			snprintf(mac, sizeof(mac), "%02X:%02X:%02X:%02X:%02X:%02X",
-							nMacVal[0], nMacVal[1], nMacVal[2], nMacVal[3], nMacVal[4], nMacVal[5]);
-			if(0 != strcmp(mac, pNetInfo->stEthernet[0].macAddr))
-			{
-				NK_METADATA_SaveString("$.Network.Wired[0].MAC",mac);
-			}
-		}
-	}
-	if(EN_SYS_STATUS_PHYID_NONE != NK_CONFIG_GetStatus(SYS_STATUS_TYPE_PHY_ID))
-	{
-		if(0 != strlen(mac))
-		{
-			pNetTool->sethwaddr(WIRED_IF_NAME, mac);
-		}
-		if(0 == pNetInfo->stEthernet[0].mtu)
-		{
-			pNetInfo->stEthernet[0].mtu = 1400;
-		}
-		pNetTool->setmtu(WIRED_IF_NAME, pNetInfo->stEthernet[0].mtu);
-		pNetInfo->stEthernet[0].bEnable = NK_TRUE;
-		if(NET_Is_Valid_Parm(&pNetInfo->stEthernet[0]))
-		{
-			if(NK_FALSE == NET_SetEthernet(WIRED_IF_NAME, &pNetInfo->stEthernet[0]))
-			{
-				NK_ERROR("Set etchernet error!\n");
-				return NK_FALSE;
-			}
-		}
-		else
-		{
-			NK_Char szIp[24] = {0}, szMask[24] = {0}, szGw[24] = {0};
-			NK_Char Ip[4] = {0}, Mask[4] = {0}, Gw[4] = {0}, outGw[4] = {0};
-			if(!NET_Is_Valid_Addr(&pNetInfo->stEthernet[0].ipAddress))
-			{
-				snprintf(szIp, sizeof(szIp), "192.168.1.88");
-				inet_aton(szIp, &pNetInfo->stEthernet[0].ipAddress.v4);
-			}
-			if(!NET_Is_Valid_Mask(&pNetInfo->stEthernet[0].ipMask))
-			{
-				snprintf(szMask, sizeof(szMask), "255.255.0.0");
-				inet_aton(szMask, &pNetInfo->stEthernet[0].ipMask.v4);
-			}
-			if(!NET_Is_Valid_Addr(&pNetInfo->stEthernet[0].ipGatway))
-			{
-				inet_ntop(AF_INET, &pNetInfo->stEthernet[0].ipAddress.v4, szIp, sizeof(szIp));
-				inet_ntop(AF_INET, &pNetInfo->stEthernet[0].ipMask.v4, szMask, sizeof(szMask));
-				NK_VAL_IPV4_ATON(Ip, szIp);
-				NK_VAL_IPV4_ATON(Mask, szMask);
-				NET_ModifyGateWay(Ip, Mask, Gw, outGw);
-				NK_VAL_IPV4_NTOA(outGw, szGw, sizeof(szGw));
-				NK_INFO("modify gw:%s", szGw);
-				inet_pton(AF_INET, szGw, &pNetInfo->stEthernet[0].ipGatway.v4);
-			}
-			if(NK_FALSE == NET_SetEthernet(WIRED_IF_NAME, &pNetInfo->stEthernet[0]))
-			{
-				NK_ERROR("Set etchernet error!\n");
-				return NK_FALSE;
-			}
-			NK_CONFIG_SetParam(EN_CFG_CMD_SYS_NETWORKCFG, &stNetInfo, sizeof(stCFG_NETINFO));
-		}
-		if(NK_FALSE == NET_GetEthernet(WIRED_IF_NAME, &pNetInfo->stEthernet[0]))
-		{
-			NK_ERROR("get etchernet error!\n");
-			return NK_FALSE;
-		}
-	}
-#endif
-	memset(mac, 0, sizeof(mac));
-	pNetTool->gethwaddr(WIRED_IF_NAME, mac);
-	NK_METADATA_SaveString("$.Network.Wired[0].MAC", mac);
+    // --- Step 4: Apply MAC to NIC ---
+    if (EN_SYS_STATUS_PHYID_NONE != NK_CONFIG_GetStatus(SYS_STATUS_TYPE_PHY_ID)) {
+        if (0 != strlen(mac)) {
+            pNetTool->sethwaddr(WIRED_IF_NAME, mac);
+        }
+        if (0 == pNetInfo->stEthernet[0].mtu) {
+            pNetInfo->stEthernet[0].mtu = 1400;
+        }
+        pNetTool->setmtu(WIRED_IF_NAME, pNetInfo->stEthernet[0].mtu);
+        pNetInfo->stEthernet[0].bEnable = NK_TRUE;
 
-	////DDNS
-	////EMAIL
-	////
-	NET_Adapt_Ip_Enable(pNetInfo->bIpadapt);
-	return NK_TRUE;
+        if (NET_Is_Valid_Parm(&pNetInfo->stEthernet[0])) {
+            if (NK_FALSE == NET_SetEthernet(WIRED_IF_NAME, &pNetInfo->stEthernet[0])) {
+                NK_ERROR("Set ethernet error!\n");
+                return NK_FALSE;
+            }
+        } else {
+            // Fallback IP configuration
+            NK_Char szIp[24] = {0}, szMask[24] = {0}, szGw[24] = {0};
+            NK_Char Ip[4] = {0}, Mask[4] = {0}, Gw[4] = {0}, outGw[4] = {0};
+
+            snprintf(szIp, sizeof(szIp), "192.168.1.88");
+            inet_aton(szIp, &pNetInfo->stEthernet[0].ipAddress.v4);
+
+            snprintf(szMask, sizeof(szMask), "255.255.0.0");
+            inet_aton(szMask, &pNetInfo->stEthernet[0].ipMask.v4);
+
+            inet_ntop(AF_INET, &pNetInfo->stEthernet[0].ipAddress.v4, szIp, sizeof(szIp));
+            inet_ntop(AF_INET, &pNetInfo->stEthernet[0].ipMask.v4, szMask, sizeof(szMask));
+            NK_VAL_IPV4_ATON(Ip, szIp);
+            NK_VAL_IPV4_ATON(Mask, szMask);
+            NET_ModifyGateWay(Ip, Mask, Gw, outGw);
+            NK_VAL_IPV4_NTOA(outGw, szGw, sizeof(szGw));
+            inet_pton(AF_INET, szGw, &pNetInfo->stEthernet[0].ipGatway.v4);
+
+            if (NK_FALSE == NET_SetEthernet(WIRED_IF_NAME, &pNetInfo->stEthernet[0])) {
+                NK_ERROR("Set ethernet error!\n");
+                return NK_FALSE;
+            }
+            NK_CONFIG_SetParam(EN_CFG_CMD_SYS_NETWORKCFG, &stNetInfo, sizeof(stCFG_NETINFO));
+        }
+
+        if (NK_FALSE == NET_GetEthernet(WIRED_IF_NAME, &pNetInfo->stEthernet[0])) {
+            NK_ERROR("get ethernet error!\n");
+            return NK_FALSE;
+        }
+    }
+#endif
+
+    // --- Step 5: Save Final MAC to Metadata ---
+    memset(mac, 0, sizeof(mac));
+    pNetTool->gethwaddr(WIRED_IF_NAME, mac);
+    NK_METADATA_SaveString("$.Network.Wired[0].MAC", mac);
+
+    // Enable IP adaptation
+    NET_Adapt_Ip_Enable(pNetInfo->bIpadapt);
+
+    return NK_TRUE;
 }
+
+
 NK_Int NETWORK_BASE_Exit()
 {
 	return NK_TRUE;

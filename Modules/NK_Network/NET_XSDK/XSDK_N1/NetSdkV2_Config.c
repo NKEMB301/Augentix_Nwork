@@ -1088,6 +1088,111 @@ SetFileData_ERROR:
 	return Ret;
 }
 
+// -----------------------------
+// Helper: Read a file into memory
+// -----------------------------
+unsigned char* ReadFile(const char *filepath, size_t *out_size) 
+{
+    char err_code[64]; 
+    FILE *f = fopen(filepath, "rb");  // Open file in binary read mode
+    if (!f) {
+        snprintf(err_code, sizeof(err_code), "Error: File not found - %s", filepath);
+        err_code[sizeof(err_code) - 1] = '\0';
+        perror(err_code);
+        return NULL;
+    }
+
+    fseek(f, 0, SEEK_END);
+    size_t filesize = ftell(f);
+    rewind(f);
+
+    unsigned char *buffer = malloc(filesize);
+    if (!buffer) {
+        fclose(f);
+        snprintf(err_code, sizeof(err_code), "Error: Memory allocation failed for %s", filepath);
+        return NULL;
+    }
+
+    size_t read_size = fread(buffer, 1, filesize, f);
+    fclose(f);
+
+    if (read_size != filesize) {
+        snprintf(err_code, sizeof(err_code), "Error: Incomplete read for %s", filepath);
+        free(buffer);
+        return NULL;
+    }
+
+    *out_size = filesize;
+    return buffer;
+}
+
+// -----------------------------
+// Main Function: Encrypt Two Files
+// -----------------------------
+int EncryptTwoFiles() 
+{
+    int nRet = 0;
+    int id1 = 1;
+    int id2 = 3;
+    char err_code[64]; 
+
+    // const char *alt_file1 = CERT_NAME_HTTPS_DEFAULT	;
+    // const char *alt_file2 = CERT_NAME_PRIVATEKEY_HTTPS_DEFAULT;
+
+    const char *file1 = HTTPS_SERVER_CERT_DIR "/Https.crt";
+    const char *file2 = HTTPS_SERVER_CERT_DIR "/HttpsPrivateKey.pem";
+
+    NK_DEBUG("\n**************Entered into the EncryptTwoFiles function ***************\n");
+
+    unsigned char *buffer1 = NULL;
+    unsigned char *buffer2 = NULL;
+    size_t size1 = 0, size2 = 0;
+
+    NK_DEBUG("\n**************Before Reading the File 1 ***************\n");
+
+    // Read first file
+    buffer1 = ReadFile(file1, &size1);
+    if (!buffer1) {
+        nRet = NK_N1_ERR_INVALID_PARAM;
+        goto EncryptFile_Response;
+    }
+
+    NK_DEBUG("\n**************After Reading the File 1 and Before Reading the file 2 ***************\n");
+
+    // Read second file
+    buffer2 = ReadFile(file2, &size2);
+    if (!buffer2) {
+        nRet = NK_N1_ERR_INVALID_PARAM;
+        goto EncryptFile_Response;
+    }
+
+    NK_DEBUG("\n**************After Reading the File 2 ***************\n");
+
+    // Encrypt first file
+    if (NK_FALSE == SetFileData(id1, buffer1, size1)) {
+        nRet = NK_N1_ERR_INVALID_PARAM;
+        strncpy(err_code, "Encrypt Failed: File 1", sizeof(err_code) - 1);
+        err_code[sizeof(err_code) - 1] = '\0';
+        goto EncryptFile_Response;
+    }
+    NK_DEBUG("First file encrypted successfully.\n");
+
+    // Encrypt second file
+    if (NK_FALSE == SetFileData(id2, buffer2, size2)) {
+        nRet = NK_N1_ERR_INVALID_PARAM;
+        strncpy(err_code, "Encrypt Failed: File 2", sizeof(err_code) - 1);
+        err_code[sizeof(err_code) - 1] = '\0';
+        goto EncryptFile_Response;
+    }
+    NK_DEBUG("Second file encrypted successfully.\n");
+
+EncryptFile_Response:
+    if (buffer1) free(buffer1);
+    if (buffer2) free(buffer2);
+
+    return nRet;
+}
+
 NK_Boolean GetFileData(NK_Int FileIndex, NK_PVoid Buf, NK_Int* BufLen)
 {
 	NK_EXPECT_VERBOSE_RETURN_VAL(Buf, NK_FALSE);
@@ -1198,6 +1303,219 @@ static NK_Void Update_CertFile()
 	NK_Boolean bRtsps = NK_METADATA_GetBoolean("$.Protocol.RTSPServer.EnableTLS", NK_FALSE);
 	NET_XSDK_SetParam(EN_NET_XSDK_PLATFORM_RTSP, NK_SERVER_ACTION_RESET_RTSP, (void *)&bRtsps, sizeof(bRtsps));
 #endif
+}
+
+static NK_N1Error
+NetsdkV2_R_FirmwareUpload(NK_Int is_set, NK_JSON *reqJson, NK_JSON *resJson)
+{
+    if (!reqJson) {
+        printf("reqJson is NULL\n");
+        return NK_N1_ERR_INVALID_PARAM;
+    }
+
+    // Read IP and FileName from JSON
+    const NK_PChar ip = NK_JSON_GetStringOnPath(reqJson, "$.IP", NK_Nil);
+    const NK_PChar filename = NK_JSON_GetStringOnPath(reqJson, "$.FileName", NK_Nil);
+
+    if (!ip || strlen(ip) == 0 || !filename || strlen(filename) == 0) {
+        printf("Missing IP or FileName in request\n");
+        NK_JSON_AddStringToObject(resJson, "StatusCode", "error");
+        NK_JSON_AddStringToObject(resJson, "RetDetail", "Missing IP or FileName");
+        return NK_N1_ERR_INVALID_PARAM;
+    }
+
+    // Construct the download URL
+    char url[256];
+    snprintf(url, sizeof(url), "http://%s/%s", ip, filename);
+
+    // Define output path
+    const char *dest = "/mnt/tf/upgrade.rom";  // Change if needed
+
+    // Build wget command
+    char cmd[512];
+    snprintf(cmd, sizeof(cmd), "wget \"%s\" -O \"%s\"", url, dest);
+    printf("Executing: %s\n", cmd);
+
+    // Execute wget
+    int ret = system(cmd);
+    if (ret != 0) {
+        printf("wget failed with code: %d\n", ret);
+
+        NK_JSON_AddStringToObject(resJson, "StatusCode", "error");
+        NK_JSON_AddStringToObject(resJson, "RetDetail", "Download failed");
+        return NK_N1_ERR_INVALID_PARAM; 
+    }
+
+    printf("Download successful\n");
+    NK_JSON_AddStringToObject(resJson, "StatusCode", "ok");
+    NK_JSON_AddStringToObject(resJson, "Message", "Firmware downloaded");
+	sleep(5);
+	system("reboot");
+    return NK_N1_ERR_NONE;
+}
+
+//GET /netsdk/v2/R/BurnUID
+static NK_N1Error
+NetsdkV2_R_BurnUID_GET(NK_Int is_set, NK_JSON *reqJson, NK_JSON *resJson)
+{
+    NK_N1Error nRet = NK_N1_ERR_NONE;
+    FILE *fp = NULL;
+    char burnUIDBuf[128] = {0};
+    char snNumberBuf[128] = {0};
+	char HWaddr[128] = {0};
+    const char *targetPath = "/mny/mtd/ipc/BurnUID";
+    const char *SNnumberPath = "/mny/mtd/ipc/SNumber";
+	const char *Hadware_Macaddress = "/mny/mtd/ipc/Mac.txt";
+
+    // Step 1: Read BurnUID
+    fp = fopen(targetPath, "r");
+    if (fp) {
+        if (fgets(burnUIDBuf, sizeof(burnUIDBuf), fp)) {
+            // remove newline if present
+            burnUIDBuf[strcspn(burnUIDBuf, "\r\n")] = 0;
+        }
+        fclose(fp);
+    } else {
+        nRet = -1; // file open failed
+    }
+
+    // Step 2: Read SNnumber
+    fp = fopen(SNnumberPath, "r");
+    if (fp) {
+        if (fgets(snNumberBuf, sizeof(snNumberBuf), fp)) {
+            snNumberBuf[strcspn(snNumberBuf, "\r\n")] = 0;
+        }
+        fclose(fp);
+    } else {
+        nRet = -1; // file open failed
+    }
+
+	// Step 3: Read MacAddress
+    fp = fopen(Hadware_Macaddress, "r");
+    if (fp) {
+        if (fgets(HWaddr, sizeof(HWaddr), fp)) {
+            HWaddr[strcspn(HWaddr, "\r\n")] = 0;
+        }
+        fclose(fp);
+    } else {
+        nRet = -1; // file open failed
+    }
+
+BurnUID_Response:
+
+    if (resJson != NK_Nil) {
+        NK_JSON_AddStringToObject(resJson, "API", "netsdk/v2/R/BurnUID");
+
+        if (nRet == NK_N1_ERR_NONE) {
+            NK_JSON_AddStringToObject(resJson, "StatusCode", "ok");
+            NK_JSON_AddStringToObject(resJson, "BurnUID", burnUIDBuf);
+            NK_JSON_AddStringToObject(resJson, "SNumber", snNumberBuf);
+			NK_JSON_AddStringToObject(resJson, "HWaddr", HWaddr);
+        } else {
+            NK_JSON_AddStringToObject(resJson, "StatusCode", "error");
+            NK_JSON_AddStringToObject(resJson, "RetDetail", "Failed to read BurnUID, SNumber or HWaddr");
+        }
+    }
+
+    return nRet;
+}
+
+//PUT /netsdk/v2/R/BurnUID
+static NK_N1Error
+NetsdkV2_R_BurnUID(NK_Int is_set, NK_JSON *reqJson, NK_JSON *resJson)
+{
+    NK_N1Error nRet = NK_N1_ERR_NONE;
+    NK_PChar data = NULL;
+    NK_PChar SNnumber = NULL;
+    NK_PChar macAddress = NULL;  
+    FILE *fp = NULL;
+    const char *targetPath = "/mny/mtd/ipc/BurnUID";
+    const char *SNnumberPath = "/mny/mtd/ipc/SNumber";
+    const char *macAddressPath = "/mny/mtd/ipc/Mac.txt";  
+
+    if (is_set != 1) {
+        nRet = NK_N1_ERR_INVALID_PARAM;
+        goto BurnUID_Response;
+    }
+
+    // Get Data
+    data = NK_JSON_GetStringOnPath(reqJson, "$.Data", NK_Nil);
+    if (data == NK_Nil || strlen(data) == 0) {
+        nRet = NK_N1_ERR_INVALID_PARAM;
+        goto BurnUID_Response;
+    }
+
+    // Get SNumber
+    SNnumber = NK_JSON_GetStringOnPath(reqJson, "$.SNumber", NK_Nil);
+    if (SNnumber == NK_Nil || strlen(SNnumber) == 0) {
+        nRet = NK_N1_ERR_INVALID_PARAM;
+        goto BurnUID_Response;
+    }
+
+    // Get MAC address data (fixed typo and variable name)
+    macAddress = NK_JSON_GetStringOnPath(reqJson, "$.Hardware_Macaddress", NK_Nil);
+    if(macAddress == NK_Nil || strlen(macAddress) == 0){
+        nRet = NK_N1_ERR_INVALID_PARAM;
+        goto BurnUID_Response;
+    }
+
+    // Write BurnUID
+    fp = fopen(targetPath, "w");
+    if (fp == NULL) {
+        perror("File open failed for BurnUID");
+        nRet = NK_N1_ERR_INVALID_PARAM;
+        goto BurnUID_Response;
+    }
+    if (fprintf(fp, "%s", data) < 0) {
+        perror("File write failed for BurnUID");
+        nRet = NK_N1_ERR_INVALID_PARAM;
+        fclose(fp);
+        goto BurnUID_Response;
+    }
+    fclose(fp); 
+
+    // Write SNumber
+    fp = fopen(SNnumberPath, "w");
+    if (fp == NULL) {
+        perror("File open failed for SNumber");
+        nRet = NK_N1_ERR_INVALID_PARAM;
+        goto BurnUID_Response;
+    }
+    if (fprintf(fp, "%s", SNnumber) < 0) {
+        perror("File write failed for SNumber");
+        nRet = NK_N1_ERR_INVALID_PARAM;
+        fclose(fp);
+        goto BurnUID_Response;
+    }
+    fclose(fp);
+
+   
+    fp = fopen(macAddressPath, "w");  
+    if(fp == NULL){
+        perror("File open failed for Mac.txt");
+        nRet = NK_N1_ERR_INVALID_PARAM;
+        goto BurnUID_Response;  
+    }
+
+    if(fprintf(fp, "%s", macAddress) < 0){ 
+        perror("File write failed for Mac.txt");
+        nRet = NK_N1_ERR_INVALID_PARAM;
+        fclose(fp);
+        goto BurnUID_Response;
+    }
+    fclose(fp);
+
+BurnUID_Response:
+    if (resJson != NK_Nil) {
+        NK_JSON_AddStringToObject(resJson, "API", "netsdk/v2/R/BurnUID");
+        if (nRet == NK_N1_ERR_NONE) {
+            NK_JSON_AddStringToObject(resJson, "StatusCode", "ok");
+        } else {
+            NK_JSON_AddStringToObject(resJson, "StatusCode", "error");
+            NK_JSON_AddStringToObject(resJson, "RetDetail", "Invalid Operation");
+        }
+    }
+    return nRet;
 }
 
 //PUT /netsdk/v2/R/Certfile
@@ -4775,6 +5093,26 @@ onNetSDKV2(NK_PVoid ctx, NK_UInt32 nOption, NK_PChar szReqPath, NK_PVoid pReqCon
 			return NK_N1_ERR_INVALID_PARAM;
 		}
 		nRet = NetsdkV2_R_Certfile(nOption,reqJson,*resJson);
+	}
+	else if(NK_STRCASECMP("R/BurnUID", szReqPath))
+	{
+		NK_Allocator *Alloctr = NK_Nil;
+		Alloctr = NK_MemAlloc_OS();
+
+		*resJson = NK_JSON_CreateObject(Alloctr);
+		if(NK_Nil == *resJson)
+		{
+			return NK_N1_ERR_INVALID_PARAM;
+		}
+		nRet = NetsdkV2_R_BurnUID(nOption,reqJson,*resJson);
+	}
+	else if(NK_STRCASECMP("R/BurnUID_GET", szReqPath))
+	{
+		nRet = NetsdkV2_R_BurnUID_GET(nOption,reqJson,*resJson);
+	}
+	else if(NK_STRCASECMP("R/NetsdkV2_R_FirmwareUpload", szReqPath))
+	{
+		nRet = NetsdkV2_R_FirmwareUpload(nOption,reqJson,*resJson);
 	}
 	else if(NK_STRCASECMP("Product/odm/LCD", szReqPath))
 	{

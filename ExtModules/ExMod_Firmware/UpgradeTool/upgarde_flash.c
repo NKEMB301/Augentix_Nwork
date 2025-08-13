@@ -909,6 +909,156 @@ firmware_program_err:
 
 //
 
+// #ifdef SUPPORT_ENCRYPTED_ROM
+// static int Upgarde_Flash(psfFWFLASH pfFlash, FwHeader_encrypt_t *header, pstUPGARDE pUpgarde)
+// #else
+// static int Upgarde_Flash(psfFWFLASH pfFlash, FwHeader_t *header, pstUPGARDE pUpgarde)
+// #endif
+// {
+// 	NK_Int i = 0, ret = -1;
+// 	NK_PVoid pFileBuf = pUpgarde->pFileBuf;
+// 	FwBlock_t* pBlock = NULL;
+// 	NK_PVoid  envBlock = NULL;
+// 	NK_UInt32 envBlockOffset = 0;
+// 	NK_PVoid  envDataBuf = NULL;
+// 	NK_UInt32 envDataSize = 0;
+// 	NK_Char strFlagDev[32] = {0};
+
+// #if defined(Anyka) && defined(SUPPORT_FAST_BOOT)
+// 	NK_Char szFlagBlkName[8] = {"FLAG"};
+// #else
+// 	NK_Char szFlagBlkName[8] = {"ubootenv"};
+// #endif
+
+// 	if (mtd_part_init() < 0)
+// 	{
+// 		NK_ERROR("mtd_part_init fail");
+//         return -1;
+//     }
+
+// #if (defined(SUPPORT_FAST_BOOT) && defined(ENV_CHECK_ADDR))
+// 	__block_get_dev(pfFlash, header, szFlagBlkName, strFlagDev, sizeof(strFlagDev));
+// 	envDataBuf = __block_read(pfFlash, strFlagDev, &envDataSize);
+// 	if (NK_Nil != envDataBuf)
+// 	{
+// 		__block_flag_clear(pfFlash, strFlagDev, envDataBuf, envDataSize);
+// 	}
+// #else
+// 	erase_system_info(pfFlash);
+// #endif
+// 	for(i=0;i<header->block_cnt && pUpgarde->trigger;i++)
+// 	{
+// 		pBlock = &header->block[i];
+// 		if(NK_Nil == pBlock)
+// 		{
+// 			goto firmware_program_err;
+// 		}
+
+// #ifdef SUPPORT_ENCRYPTED_ROM
+// 		NK_PChar pfwFileOffset = calloc(pBlock->data_size, 1);
+// 		if (pfwFileOffset == NULL) {
+// 			NK_ERROR("alloc memory failed\n");
+// 			goto firmware_program_err;
+// 		}
+// 		firmware_decrypt(pfwFileOffset, pFileBuf + pBlock->data_offset, pBlock->data_size);
+// #else
+// 		NK_PChar pfwFileOffset = pFileBuf + pBlock->data_offset;
+// #endif	
+// 		////
+// #if 0
+// 		if(NK_TRUE == pUpgarde->bReadMtd)
+// 		{
+// 			if(NK_TRUE == upgarde_CheckBlockmd5(pFileBuf,nFileSize,pBlock,&pUpgarde->error))
+// 			{
+
+// 				pfFlash->AnalogWrite(pBlock->flash,pBlock->flash_offset,pfwFileOffset,pBlock->data_size,&pUpgarde->error);
+// 				nWriteSize += pBlock->data_size;
+// 				pUpgarde->nRate += (header.block[i].data_size * 100  / nTotal);
+// 				continue;
+// 			}
+// 		}
+// #endif
+
+// #if (defined(SUPPORT_FAST_BOOT) && defined(ENV_CHECK_ADDR))
+// 		//env FLAGenv FLAG uboot
+// 		if(strncmp(pBlock->name, szFlagBlkName, strlen(szFlagBlkName)) == 0)
+// 		{
+// 			envBlock = pBlock->flash;
+// 			envBlockOffset = pBlock->flash_offset;
+// 			if(envDataBuf)
+// 			{
+// 				memcpy(envDataBuf, pfwFileOffset, pBlock->data_size);
+// 				NK_INFO("backup env block[%s]:%s, last upgrade .\n", pBlock->name, pBlock->flash);
+// 			}
+// 			else{
+// 				NK_ERROR("calloc for envDataBuf fail !!!!");
+// 			}
+// 			continue;   // envflag
+// 		}
+// #endif
+
+// 		if(0 != strcmp(pBlock->name , MCU_BOLCK_NAME))
+// 		{
+// 			NK_INFO("upgrade block[%s]:%s\n", pBlock->name, pBlock->flash);
+
+// 			if(NK_FALSE == pfFlash->write(pBlock->flash,pBlock->flash_offset,
+// 										pfwFileOffset,pBlock->data_size,&pUpgarde->error))
+// 			{
+// 				////
+// 			}
+// 		}
+// #if 0
+// 		nWriteSize += pBlock->data_size;
+// 		pUpgarde->nWriteSize = nWriteSize;
+// 		pUpgarde->nRate = (nWriteSize * 100) / nTotal;
+// 		pUpgarde->bReadRate = NK_FALSE;
+// #endif
+// #ifdef SUPPORT_ENCRYPTED_ROM
+// 		free(pfwFileOffset);
+// #endif
+// 	}
+
+// #if (defined(SUPPORT_FAST_BOOT) && defined(ENV_CHECK_ADDR))
+// 	if (envDataBuf)
+// 	{
+// 	    if (__block_flag_write(pfFlash, strFlagDev, envDataBuf, envDataSize) != 0)
+// 	    {
+// 			NK_ERROR("__block_flag_write fail %d\n", errno);
+// 			goto firmware_program_err;
+// 	    }
+// 	}
+// #endif
+
+// #ifdef SUPPORT_BATIPC
+// 	char strFwVersion[64] = {0};
+// 	snprintf(strFwVersion, sizeof(strFwVersion), "%d.%d.%d",
+// 			header->version.major,
+// 			header->version.minor,
+// 			header->version.revision);
+// 	_upg_SaveRst("SOC" , &header->md5_sum[32] , strFwVersion , EN_UPGRADE_PROGRESS_SUCCESS);
+// #endif
+
+// #if !(defined(SUPPORT_FAST_BOOT) && defined(ENV_CHECK_ADDR))
+// 	if (write_system_info(pfFlash, 0) != -3)
+//     {
+//     	NK_ERROR("write_system_info fail %d\n", errno);
+// 		goto firmware_program_err;
+// 	}
+// #endif
+
+// 	ret = 0;
+
+// firmware_program_err:
+
+// 	if(envDataBuf)
+// 	{
+// 		free(envDataBuf);
+// 		envDataBuf = NULL;
+// 	}
+
+//     return ret;
+// }
+
 #ifdef SUPPORT_ENCRYPTED_ROM
 static int Upgarde_Flash(psfFWFLASH pfFlash, FwHeader_encrypt_t *header, pstUPGARDE pUpgarde)
 #else
@@ -946,7 +1096,9 @@ static int Upgarde_Flash(psfFWFLASH pfFlash, FwHeader_t *header, pstUPGARDE pUpg
 #else
 	erase_system_info(pfFlash);
 #endif
-	for(i=0;i<header->block_cnt && pUpgarde->trigger;i++)
+
+	// Main upgrade loop - process each firmware block
+	for(i=0; i<header->block_cnt && pUpgarde->trigger; i++)
 	{
 		pBlock = &header->block[i];
 		if(NK_Nil == pBlock)
@@ -954,6 +1106,20 @@ static int Upgarde_Flash(psfFWFLASH pfFlash, FwHeader_t *header, pstUPGARDE pUpg
 			goto firmware_program_err;
 		}
 
+		if(strcmp(pBlock->name, "custom") == 0) {
+			NK_INFO("Skipping CUSTOM block[%s]:%s to preserve user data\n", 
+					pBlock->name, pBlock->flash);
+#ifdef SUPPORT_ENCRYPTED_ROM
+			// Still need to handle memory allocation for encrypted firmware
+			NK_PChar pfwFileOffset = calloc(pBlock->data_size, 1);
+			if (pfwFileOffset != NULL) {
+				free(pfwFileOffset);  // Free immediately since we're skipping
+			}
+#endif
+			continue;  
+		}
+
+		// Handle encrypted firmware decryption if supported
 #ifdef SUPPORT_ENCRYPTED_ROM
 		NK_PChar pfwFileOffset = calloc(pBlock->data_size, 1);
 		if (pfwFileOffset == NULL) {
@@ -964,13 +1130,14 @@ static int Upgarde_Flash(psfFWFLASH pfFlash, FwHeader_t *header, pstUPGARDE pUpg
 #else
 		NK_PChar pfwFileOffset = pFileBuf + pBlock->data_offset;
 #endif	
+
 		////
 #if 0
+		// Optional: MD5 check for blocks (currently disabled)
 		if(NK_TRUE == pUpgarde->bReadMtd)
 		{
 			if(NK_TRUE == upgarde_CheckBlockmd5(pFileBuf,nFileSize,pBlock,&pUpgarde->error))
 			{
-
 				pfFlash->AnalogWrite(pBlock->flash,pBlock->flash_offset,pfwFileOffset,pBlock->data_size,&pUpgarde->error);
 				nWriteSize += pBlock->data_size;
 				pUpgarde->nRate += (header.block[i].data_size * 100  / nTotal);
@@ -980,7 +1147,7 @@ static int Upgarde_Flash(psfFWFLASH pfFlash, FwHeader_t *header, pstUPGARDE pUpg
 #endif
 
 #if (defined(SUPPORT_FAST_BOOT) && defined(ENV_CHECK_ADDR))
-		//env FLAGenv FLAG uboot
+		// Handle environment/bootloader flag blocks
 		if(strncmp(pBlock->name, szFlagBlkName, strlen(szFlagBlkName)) == 0)
 		{
 			envBlock = pBlock->flash;
@@ -993,32 +1160,43 @@ static int Upgarde_Flash(psfFWFLASH pfFlash, FwHeader_t *header, pstUPGARDE pUpg
 			else{
 				NK_ERROR("calloc for envDataBuf fail !!!!");
 			}
-			continue;   // envflag
+#ifdef SUPPORT_ENCRYPTED_ROM
+			free(pfwFileOffset);
+#endif
+			continue;   // Skip writing env flag directly
 		}
 #endif
 
+		// Skip MCU blocks (if any)
 		if(0 != strcmp(pBlock->name , MCU_BOLCK_NAME))
 		{
 			NK_INFO("upgrade block[%s]:%s\n", pBlock->name, pBlock->flash);
 
-			if(NK_FALSE == pfFlash->write(pBlock->flash,pBlock->flash_offset,
-										pfwFileOffset,pBlock->data_size,&pUpgarde->error))
+			// Write the firmware block to flash
+			if(NK_FALSE == pfFlash->write(pBlock->flash, pBlock->flash_offset,
+										pfwFileOffset, pBlock->data_size, &pUpgarde->error))
 			{
-				////
+				NK_ERROR("Failed to write block[%s] to %s\n", pBlock->name, pBlock->flash);
+				// Continue with upgrade even if one block fails (depending on requirements)
 			}
 		}
+
 #if 0
+		// Optional: Progress tracking (currently disabled)
 		nWriteSize += pBlock->data_size;
 		pUpgarde->nWriteSize = nWriteSize;
 		pUpgarde->nRate = (nWriteSize * 100) / nTotal;
 		pUpgarde->bReadRate = NK_FALSE;
 #endif
+
+		// Free encrypted firmware buffer if allocated
 #ifdef SUPPORT_ENCRYPTED_ROM
 		free(pfwFileOffset);
 #endif
 	}
 
 #if (defined(SUPPORT_FAST_BOOT) && defined(ENV_CHECK_ADDR))
+	// Restore environment/bootloader flags after upgrade
 	if (envDataBuf)
 	{
 	    if (__block_flag_write(pfFlash, strFlagDev, envDataBuf, envDataSize) != 0)
@@ -1030,6 +1208,7 @@ static int Upgarde_Flash(psfFWFLASH pfFlash, FwHeader_t *header, pstUPGARDE pUpg
 #endif
 
 #ifdef SUPPORT_BATIPC
+	// Save upgrade result information
 	char strFwVersion[64] = {0};
 	snprintf(strFwVersion, sizeof(strFwVersion), "%d.%d.%d",
 			header->version.major,
@@ -1039,6 +1218,7 @@ static int Upgarde_Flash(psfFWFLASH pfFlash, FwHeader_t *header, pstUPGARDE pUpg
 #endif
 
 #if !(defined(SUPPORT_FAST_BOOT) && defined(ENV_CHECK_ADDR))
+	// Write system information if not using fast boot
 	if (write_system_info(pfFlash, 0) != -3)
     {
     	NK_ERROR("write_system_info fail %d\n", errno);
@@ -1046,10 +1226,12 @@ static int Upgarde_Flash(psfFWFLASH pfFlash, FwHeader_t *header, pstUPGARDE pUpg
 	}
 #endif
 
+	// Success - upgrade completed
 	ret = 0;
 
 firmware_program_err:
 
+	// Cleanup: Free environment data buffer if allocated
 	if(envDataBuf)
 	{
 		free(envDataBuf);

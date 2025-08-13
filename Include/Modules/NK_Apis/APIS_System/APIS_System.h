@@ -10,6 +10,7 @@ NK_Int APIS_PROCESS_Init();
 NK_Int APIS_PROCESS_Exit();
 NK_Int APIS_PROCESS_System(char* strCmd, int bBlocked);
 NK_UInt32 APIS_PROCESS_GetPid(char* task_name);
+int NK_process_exits();
 
 #define APIS_System(strCmd) 	APIS_PROCESS_System(strCmd, NK_TRUE)
 #define NK_System(strCmd) 	APIS_PROCESS_System(strCmd, NK_TRUE)

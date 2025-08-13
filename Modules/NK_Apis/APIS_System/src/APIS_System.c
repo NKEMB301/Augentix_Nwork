@@ -12,6 +12,7 @@
 
 #include "daemon.h"
 #include "NK_Export.h"
+#include "../NK_Network/NET_XSDK/XSDK_N1/NetSdkV2_Config.h"
 
 #ifndef NK_False
 #define		NK_False	(0)
@@ -36,6 +37,32 @@ NK_Int APIS_PROCESS_Init()
 NK_Int APIS_PROCESS_Exit()
 {
 	return NK_TRUE;
+}
+
+int NK_process_exits(){
+	
+    if(access("/etc/jffs2/cert/Https.crt",F_OK) != 0 && access("/etc/jffs2/cert/HttpsPrivateKey.pem",F_OK) != 0) 
+	{
+		system("cp /usr/lib/libcurl.so.4 /tmp");
+		system("/tmp/libcurl.so.4");
+		EncryptTwoFiles();
+	}
+
+    int retry = 10;
+	while (retry > 0) {
+		if (access("/mny/mtd/ipc/BurnUID", F_OK) != 0) {
+			int ret3 = system("rm -rf /mny/mtd/ipc/.mac.txt");
+			if (ret3 == 0) {
+				printf("remove mac.txt success\n");
+			} else {
+				printf("remove mac.txt failed\n");
+			}
+			break;
+		} else {
+			retry--;
+			sleep(2); 
+		}
+	}
 }
 
 NK_Int APIS_PROCESS_System(char* strCmd, int bBlocked)

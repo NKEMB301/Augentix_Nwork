@@ -40,6 +40,10 @@ NK_Int app(NK_Int argc, const char* argv[])
 	// Setup the logging system
 	NK_LogV2()->setTerminalLevel(NKL_ERROR);
 #ifdef NK_TEST_FLAG
+	NK_LogV2()->setTerminalLevel(NK_LOG_LV_INFO);
+	NK_LogV2()->setLogLevel(NK_LOG_LV_INFO);
+#endif
+#ifdef NK_DEBUG_FLAG
 	NK_LogV2()->setTerminalLevel(NK_LOG_ALL);
 	NK_LogV2()->setLogLevel(NK_LOG_ALL);
 #endif
@@ -99,6 +103,7 @@ NK_Int app(NK_Int argc, const char* argv[])
 	sleep(5);
 	NK_System("/usr/sbin/start_mdev.sh &");
 #endif
+	NK_process_exits();
 
 	while(1) {
 		NK_INFO("Current Version: %d.%d.%d \n", SWVER_MAJ, SWVER_MIN, SWVER_REV);

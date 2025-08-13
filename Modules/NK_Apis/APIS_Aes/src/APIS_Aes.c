@@ -97,9 +97,19 @@ NK_Int AES_PKCS7Cutting_EX(NK_Char *p, NK_Int plen, NK_Int nBlockSize)
 	NK_Char paddingValue = p[plen - 1];
 
 	//
-	if (paddingValue < 1 || paddingValue > AES_PKCS7_FILL_LEN)
+	if(EN_SE_CHIP_TYPE_SQ7131S == g_encryption_chip_type)
 	{
-		return -1; //
+		if (paddingValue < 1 || paddingValue > AES_PKCS7_FILL_LEN_32)
+		{
+			return -1; //
+		}
+	}
+	else if(EN_SE_CHIP_TYPE_SQ7131 == g_encryption_chip_type)
+	{
+		if (paddingValue < 1 || paddingValue > AES_PKCS7_FILL_LEN)
+		{
+			return -1; //
+		}		
 	}
 
 	//

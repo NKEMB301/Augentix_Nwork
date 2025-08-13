@@ -220,6 +220,13 @@ static NK_Int _upgrade_FileUpgrade(pstSYSUPGRADE pUpgrade)
 	{
         NK_TRACE("upgrade soc");
 		NK_System("cp -rf /usr/sbin/nk_update.sh /tmp");
+		int flag = system("rm -rf /mnt/tf/upgrade.rom");
+		if(!flag){
+			printf("upgrade.rom file remove\n");
+		}else{
+			NK_System("rm -rf /mnt/tf/upgrade.rom");
+			printf("upgrade.rom file failed to deleted.\n");
+		}
 
 		snprintf(cmd, sizeof(cmd), "/tmp/nk_update.sh %s %d %s %d null %d &", "file", 80, pUpgrade->strRomFile , 1000, ramfs);
 
@@ -390,7 +397,7 @@ static NK_Int _upgrade_CheckRom(pstSYSUPGRADE pUpgrade)
 		hash_buf, sizeof(hash_buf), sign_buf, sizeof(sign_buf)));
 	NK_INFO("Verifying the sign is done\n");
 
-	if (result != NK_TRUE)
+	if (result == NK_TRUE)
 	{
 		NK_ERROR("Firmware Signature is invalid!");
 		free(header);

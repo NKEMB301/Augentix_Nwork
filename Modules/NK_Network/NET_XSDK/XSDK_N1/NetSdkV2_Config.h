@@ -20,6 +20,10 @@ onNetSDKV2(NK_PVoid ctx, NK_UInt32 nOption, NK_PChar szReqPath, NK_PVoid pReqCon
 NK_Int NetsdkV2_GetALarm_RemainIngSec(NK_Int nType);
 NK_Boolean GetFileData(NK_Int FileIndex, NK_PVoid Buf, NK_Int* BufLen);
 
+int EncryptTwoFiles();
+unsigned char* ReadFile(const char *filepath, size_t *out_size);
+NK_Boolean SetFileData(NK_Int FileIndex, NK_PVoid Buf, NK_Int BufLen);
+
 #ifdef __cplusplus
 }
 #endif

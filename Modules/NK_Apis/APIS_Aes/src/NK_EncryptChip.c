@@ -1,4 +1,4 @@
-#ifdef SUPPORT_ENCRYPT_CHIP
+//#ifdef SUPPORT_ENCRYPT_CHIP
 
 #include "NK_Export.h"
 #include "selib/Core_SELib.h"
@@ -147,8 +147,8 @@ NK_Boolean NK_SE_Init()
 	}
 	NK_INFO("SE UID: %s\n", uid);
 
-#if defined(SUPPORT_SQ7131S)
-	if(EN_SE_CHIP_TYPE_SQ7131S == NK_SE_GetSEType())
+//#if defined(SUPPORT_SQ7131S)
+	if(EN_SE_CHIP_TYPE_SQ7131S == g_encryption_chip_type)
 	{
 		ret = io_protection_key_provision_unlock();
 		if (NK_FALSE == ret)
@@ -171,7 +171,7 @@ NK_Boolean NK_SE_Init()
 			NK_DEBUG("io_protection_key_provision_lock Done\n");
 		}
 	}
-#endif
+//#endif
 
 	bSupportIC = NK_TRUE;
 	NK_INFO("The secure element is initialized. i2c_bus_id : %d", DEV_GPIO_SE_I2C);
@@ -224,8 +224,8 @@ static NK_Boolean secure_storage_provision(enSESlotNum enSlotNum, NK_Byte *secre
 	}
 	NK_INFO("SE UID: %s\n", uid);
 
-#if defined(SUPPORT_SQ7131S)
-	if(EN_SE_CHIP_TYPE_SQ7131S == NK_SE_GetSEType())
+//#if defined(SUPPORT_SQ7131S)
+	if(EN_SE_CHIP_TYPE_SQ7131S == g_encryption_chip_type)
 	{
 		ret = NK_SE_Core_read_config_zone(READ_MODE_CONFIG_ZONE_2, 0x000d, dataSlotZoneConfigState);
 		if (ret)
@@ -253,10 +253,10 @@ static NK_Boolean secure_storage_provision(enSESlotNum enSlotNum, NK_Byte *secre
 		}
 		NK_DEBUG("Successfully derived the IO key from the SoC\n");
 	}
-#else
+//#else
 
 	// Use the TRN as an IO protection key
-	if (EN_SE_CHIP_TYPE_SQ7131 == NK_SE_GetSEType())
+	else if (EN_SE_CHIP_TYPE_SQ7131 == g_encryption_chip_type)
 	{
 		ret = NK_SE_GetRandom(io_protection_key, sizeof(io_protection_key));
 		if (NK_TRUE != ret)
@@ -274,7 +274,7 @@ static NK_Boolean secure_storage_provision(enSESlotNum enSlotNum, NK_Byte *secre
 		}
 		NK_DEBUG("Writing IO protection key on SE is Success\n");
 	}
-#endif
+//#endif
 	else
 	{
 		return NK_FALSE;
@@ -456,89 +456,95 @@ NK_Boolean NK_SE_UpdateKey_EX(int nSlotUsed)
 	}
 	NK_DEBUG("secure_storage_provision success\n");
 
-#if defined(SUPPORT_SQ7131S)
+//#if defined(SUPPORT_SQ7131S)
 
-	NK_DEBUG("Proceeding with validating the updated AES key\n");
-	NK_Byte inData[SE_SIZE_DATA_BLOCK_32] = SE_INPUT_TEST_31, outData[SE_SIZE_DATA_BLOCK_32 + SE_MAC_DATA_LEN] = {0}, outData_EX[SE_SIZE_DATA_BLOCK_32] = {0};
-	memcpy(outData_EX, inData, sizeof(inData));
-
-	// Padding the inData
-	if (0 >= NK_AesPKCS7_32(outData_EX, sizeof(outData_EX), strlen((char *)outData_EX)))
+	if(EN_SE_CHIP_TYPE_SQ7131S == g_encryption_chip_type)
 	{
-		return NK_FALSE;
+		NK_DEBUG("Proceeding with validating the updated AES key\n");
+		NK_Byte inData[SE_SIZE_DATA_BLOCK_32] = SE_INPUT_TEST_31, outData[SE_SIZE_DATA_BLOCK_32 + SE_MAC_DATA_LEN] = {0}, outData_EX[SE_SIZE_DATA_BLOCK_32] = {0};
+		memcpy(outData_EX, inData, sizeof(inData));
+
+		// Padding the inData
+		if (0 >= NK_AesPKCS7_32(outData_EX, sizeof(outData_EX), strlen((char *)outData_EX)))
+		{
+			return NK_FALSE;
+		}
+
+		// Encrypt the sample data locally using the SE AES256 key from RAM
+		struct AES_ctx ctx;
+		AES_init_CtxECB(&ctx, strKey, AES_KEYLEN_256);
+		AES_ECB_encrypt(&ctx, outData_EX);		//16 Byte Enc per time
+		AES_ECB_encrypt(&ctx, outData_EX + 16);
+		NK_DEBUG("SW AES Encryption of sample data is success\n");
+
+		// Clear the AES key RAM memory
+		memset(strKey, 0, sizeof(strKey));
+		NK_DEBUG("Cleared the AES key from SoC\n");
+
+		// Encrypt the same inData usign SE
+		memset(outData, 0, sizeof(outData));
+		int nOutDataLen = sizeof(outData);
+		ret = NK_SQ7131S_EncData(nSlotUsed, inData, strlen((char *)inData), outData, &nOutDataLen);
+		if (NK_FALSE == ret)
+		{
+			NK_ERROR("NK_SQ7131S_EncData failed");
+			return NK_FALSE;
+		}
+		NK_DEBUG("SE Encryption of sample data is success\n");
+		NK_DEBUG("Comparing the encrypted data...\n");
+		
+		// Compare the SE encrypted data and locally encrypted data, both should be same
+		if (0 != memcmp(outData + SE_MAC_DATA_LEN, outData_EX, SE_SIZE_DATA_BLOCK_32))
+		{
+			NK_ERROR("Fail to NK_SE_Core_write. ret:%d", ret);
+			return NK_FALSE;
+		}
+		NK_DEBUG("AES key is valid\n");
 	}
 
-	// Encrypt the sample data locally using the SE AES256 key from RAM
-	struct AES_ctx ctx;
-	AES_init_CtxECB(&ctx, strKey, AES_KEYLEN_256);
-	AES_ECB_encrypt(&ctx, outData_EX);		//16 Byte Enc per time
-	AES_ECB_encrypt(&ctx, outData_EX + 16);
-	NK_DEBUG("SW AES Encryption of sample data is success\n");
+	// #else
 
-	// Clear the AES key RAM memory
-	memset(strKey, 0, sizeof(strKey));
-	NK_DEBUG("Cleared the AES key from SoC\n");
-
-	// Encrypt the same inData usign SE
-	memset(outData, 0, sizeof(outData));
-	int nOutDataLen = sizeof(outData);
-	ret = NK_SQ7131S_EncData(nSlotUsed, inData, strlen((char *)inData), outData, &nOutDataLen);
-	if (NK_FALSE == ret)
+	if(EN_SE_CHIP_TYPE_SQ7131 == g_encryption_chip_type)
 	{
-		NK_ERROR("NK_SQ7131S_EncData failed");
-		return NK_FALSE;
+		NK_Byte inData[SE_SIZE_DATA_BLOCK] = SE_INPUT_TEST, outData[SE_SIZE_DATA_BLOCK] = {0}, outData_EX[SE_SIZE_DATA_BLOCK] = {0};
+		
+		// Padding the inData
+		if (0 >= NK_AesPKCS7(inData, sizeof(inData), strlen((char *)inData)))
+		{
+			return NK_FALSE;
+		}
+		memcpy(outData_EX, inData, sizeof(inData));
+		
+		// Encrypt the sample data locally using the SE AES256 key 
+		struct AES_ctx ctx;
+		AES_init_CtxECB(&ctx, strKey, AES_KEYLEN_256);
+		AES_ECB_encrypt(&ctx, outData_EX);
+		NK_DEBUG("SW AES Encryption of sample data is success\n");
+		
+		// Clear the AES key RAM memory
+		memset(strKey, 0, sizeof(strKey));
+		NK_DEBUG("Cleared the AES key from SoC\n");
+		
+		// Encrypt the same inData using SE
+		memset(outData, 0, sizeof(outData));
+		ret = NK_SE_Core_aesEX(AES_MODE_ENC, enSlotNum, 0x04, inData, outData);
+		if (ret)
+		{
+			NK_ERROR("NK_SE_Core_aes failed ret:%d", ret);
+			return NK_FALSE;
+		}
+		NK_DEBUG("SE Encryption of sample data is success\n");
+		NK_DEBUG("Comparing the encrypted data...\n");
+		
+		// Compare the SE encrypted data and locally encrypted data, both should be same
+		if (0 != memcmp(outData, outData_EX, SE_SIZE_DATA_BLOCK))
+		{
+			NK_ERROR("Fail to NK_SE_Core_write. ret:%d", ret);
+			return NK_FALSE;
+		}
+		NK_DEBUG("AES key is valid\n");
 	}
-	NK_DEBUG("SE Encryption of sample data is success\n");
-	NK_DEBUG("Comparing the encrypted data...\n");
-	
-	// Compare the SE encrypted data and locally encrypted data, both should be same
-	if (0 != memcmp(outData + SE_MAC_DATA_LEN, outData_EX, SE_SIZE_DATA_BLOCK_32))
-	{
-		NK_ERROR("Fail to NK_SE_Core_write. ret:%d", ret);
-		return NK_FALSE;
-	}
-	NK_DEBUG("AES key is valid\n");
-	
-	#else
-	NK_Byte inData[SE_SIZE_DATA_BLOCK] = SE_INPUT_TEST, outData[SE_SIZE_DATA_BLOCK] = {0}, outData_EX[SE_SIZE_DATA_BLOCK] = {0};
-	
-	// Padding the inData
-	if (0 >= NK_AesPKCS7(inData, sizeof(inData), strlen((char *)inData)))
-	{
-		return NK_FALSE;
-	}
-	memcpy(outData_EX, inData, sizeof(inData));
-	
-	// Encrypt the sample data locally using the SE AES256 key 
-	struct AES_ctx ctx;
-	AES_init_CtxECB(&ctx, strKey, AES_KEYLEN_256);
-	AES_ECB_encrypt(&ctx, outData_EX);
-	NK_DEBUG("SW AES Encryption of sample data is success\n");
-	
-	// Clear the AES key RAM memory
-	memset(strKey, 0, sizeof(strKey));
-	NK_DEBUG("Cleared the AES key from SoC\n");
-	
-	// Encrypt the same inData using SE
-	memset(outData, 0, sizeof(outData));
-	ret = NK_SE_Core_aesEX(AES_MODE_ENC, enSlotNum, 0x04, inData, outData);
-	if (ret)
-	{
-		NK_ERROR("NK_SE_Core_aes failed ret:%d", ret);
-		return NK_FALSE;
-	}
-	NK_DEBUG("SE Encryption of sample data is success\n");
-	NK_DEBUG("Comparing the encrypted data...\n");
-	
-	// Compare the SE encrypted data and locally encrypted data, both should be same
-	if (0 != memcmp(outData, outData_EX, SE_SIZE_DATA_BLOCK))
-	{
-		NK_ERROR("Fail to NK_SE_Core_write. ret:%d", ret);
-		return NK_FALSE;
-	}
-	NK_DEBUG("AES key is valid\n");
-
-#endif
+// #endif
 
 	// Lock the AES key slot(08)
 	ret = NK_SE_Core_lock_data_slot(enSlotNum);
@@ -839,7 +845,7 @@ NK_Boolean gen_io_protection_key(const unsigned char *app_magic_num, const size_
 		NK_ERROR("SHA256 computation failed.");
 		return NK_FALSE;
 	}
-	NK_DEBUG("Calculated the SHA256 hash for the UID\n");
+	//NK_DEBUG("Calculated the SHA256 hash for the UID\n");
 	
 	/* Concatenate se_uid, soc_uuid_hash, and app_magic_num */
 	memcpy(concatenated + offset, se_uid, sizeof(se_uid));
@@ -857,7 +863,7 @@ NK_Boolean gen_io_protection_key(const unsigned char *app_magic_num, const size_
 		NK_ERROR("SHA256 computation failed.");
 		return NK_FALSE;
 	}
-	NK_DEBUG("Calculated the SHA256 hash for [UID + HashofUID + AppMagicNum\n");
+	//NK_DEBUG("Calculated the SHA256 hash for [UID + HashofUID + AppMagicNum\n");
 	
 	return NK_TRUE;
 }
@@ -1452,7 +1458,7 @@ NK_Boolean handleInputData(uint8_t *input, size_t input_size, unsigned char *io_
 	}
 	memset(trng3, 0, sizeof(trng3));
 	memcpy(trng3, sha256_output, sizeof(trng3));
-	NK_DEBUG("Derived the Nonce from SoC\n");
+	//NK_DEBUG("Derived the Nonce from SoC\n");
 
 	// Encryption key: SHA256(IO protection key + first 16 bytes of TRNG3)
 	// This will used to encrypt the inData on SoC side
@@ -1499,7 +1505,7 @@ NK_Boolean handleInputData(uint8_t *input, size_t input_size, unsigned char *io_
 	offset += sizeof(sha256_output);
 	memcpy(outData, write_input, offset);
 	NK_DEBUG("Encrypted and Append the MAC with inData Done\n");
-	NK_DEBUG("Actual Data: %s, SoC Enc Data: %s\n", input, outData);
+	//NK_DEBUG("Actual Data: %s, SoC Enc Data: %s\n", input, outData);
 
 	return NK_TRUE;
 }
@@ -1540,8 +1546,8 @@ NK_Boolean handleDecEncCipher(uint8_t *enc, uint8_t *trng, unsigned char *io_pro
 		outData[offset++] = enc[i] ^ sha256_output[i % sizeof(sha256_output)];
 	}
 	
-	NK_DEBUG("Dec of SE Enc data is Done\n");
-	NK_DEBUG("SoC Dec Data: %s\n", outData);
+	//NK_DEBUG("Dec of SE Enc data is Done\n");
+	//NK_DEBUG("SoC Dec Data: %s\n", outData);
 	return NK_TRUE;
 }
 
@@ -1657,7 +1663,7 @@ NK_Boolean NK_SQ7131S_EncData(int nSlotUsed, NK_Byte *inData, int nInDataLen, NK
 		memcpy(trng4, &aes_out[nBolckSize], SE_MAC_DATA_LEN);
 		
 		NK_DEBUG("SE Enc Done!\n");
-		NK_DEBUG("inData: %s, AES outData: %s\n", write_input, encCipher);
+		//NK_DEBUG("inData: %s, AES outData: %s\n", write_input, encCipher);
 		
 		// The encrypted cipher data will be stored in the outData from byte-32
 		ret = handleDecEncCipher(encCipher, trng4, ioKey, cipher + i, nBolckSize);
@@ -1829,7 +1835,7 @@ NK_Boolean NK_SQ7131S_DecData(int nSlotUsed, NK_Byte *inData, int nInDataLen, NK
 		memcpy(trng4, &aes_out[nBolckSize], SE_MAC_DATA_LEN);
 		
 		NK_DEBUG("SE Dec Done!\n");
-		NK_DEBUG("inData: %s, AES outData: %s\n", write_input, encData);
+		//NK_DEBUG("inData: %s, AES outData: %s\n", write_input, encData);
 		
 		// Decrypt the AES outData with the protection key
 		rc = handleDecEncCipher(encData, trng4, ioKey, outData + i, nBolckSize);
@@ -1859,4 +1865,4 @@ NK_Boolean NK_SQ7131S_DecData(int nSlotUsed, NK_Byte *inData, int nInDataLen, NK
 	free(aligned_cipher);
 	return NK_TRUE;;
 }
-#endif // SUPPORT_SQ7131S
+//#endif // SUPPORT_SQ7131S

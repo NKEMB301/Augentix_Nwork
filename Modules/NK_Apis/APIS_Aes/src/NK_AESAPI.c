@@ -1,6 +1,8 @@
 #include "NK_Export.h"
 #include "NK_EncryptChip.h"
 
+enEncrytChipType g_encryption_chip_type = EN_SE_CHIP_TYPE_NONE;
+
 typedef struct _NK_AES_API
 {
 	NK_Boolean bUpdatedKey;
@@ -100,29 +102,42 @@ pstNK_AES_API NK_GetAESTool()
 	thiz->fnSE_GetUid						= NK_SE_GetUid;
 	thiz->fnSE_GetRandom					= NK_SE_GetRandom;
 	thiz->fnSE_UpdateKey_EX					= NK_SE_UpdateKey_EX;
-	#if defined(SUPPORT_SQ7131S)
-		if(EN_SE_CHIP_TYPE_SQ7131S == NK_SE_GetSEType())
-		{
-			thiz->fnEncryptData_Aes256_EX			= NK_SQ7131S_EncData;
-			thiz->fnDecryptData_Aes256_EX			= NK_SQ7131S_DecData;
-		}
-		else
-		{
-			NK_ERROR("Invalid SE Type\n");
-			return NULL;
-		}
-	#else
-		if(EN_SE_CHIP_TYPE_SQ7131 == NK_SE_GetSEType())
-		{
-			thiz->fnEncryptData_Aes256_EX			= NK_SE_EncryptData_Aes256_EX;
-			thiz->fnDecryptData_Aes256_EX			= NK_SE_DecryptData_Aes256_EX;
-		}
-		else
-		{
-			NK_ERROR("Invalid SE Type\n");
-			return NULL;
-		}
-	#endif
+	// #if defined(SUPPORT_SQ7131S)
+
+	if(EN_SE_CHIP_TYPE_SQ7131S == NK_SE_GetSEType())
+	{
+		g_encryption_chip_type = EN_SE_CHIP_TYPE_SQ7131S;
+		NK_ERROR("\n \n \n \n \n \n This is SQ7131S chip \n \n \n \n \n \n");
+		 thiz->fnEncryptData_Aes256_EX			= NK_SQ7131S_EncData;
+		 thiz->fnDecryptData_Aes256_EX			= NK_SQ7131S_DecData;
+	}
+
+	else if(EN_SE_CHIP_TYPE_SQ7131 == NK_SE_GetSEType())
+	{
+		g_encryption_chip_type = EN_SE_CHIP_TYPE_SQ7131;
+		NK_ERROR("\n \n \n \n \n \n This is SQ7131 chip \n \n \n \n \n \n");
+		thiz->fnEncryptData_Aes256_EX			= NK_SE_EncryptData_Aes256_EX;
+		thiz->fnDecryptData_Aes256_EX			= NK_SE_DecryptData_Aes256_EX;
+	}
+
+	else
+	{
+		NK_ERROR("Invalid SE Type\n");
+		return NULL;
+	}
+
+	// #else
+	// 	if(EN_SE_CHIP_TYPE_SQ7131 == NK_SE_GetSEType())
+	// 	{
+	// 		thiz->fnEncryptData_Aes256_EX			= NK_SE_EncryptData_Aes256_EX;
+	// 		thiz->fnDecryptData_Aes256_EX			= NK_SE_DecryptData_Aes256_EX;
+	// 	}
+	// 	else
+	// 	{
+	// 		NK_ERROR("Invalid SE Type\n");
+	// 		return NULL;
+	// 	}
+	// #endif
 	bInit = NK_TRUE;
 	return &g_stAESTool;
 #else

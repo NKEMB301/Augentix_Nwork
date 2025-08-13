@@ -50,23 +50,65 @@ typedef enum tagENCRYTCHIP_TYPE_
 #define SE_NAME_SQ7131			"SQ7131"
 #define SE_NAME_SQ7131S			"SQ7131S"
 
+extern enEncrytChipType g_encryption_chip_type;
+
 #if defined(SUPPORT_ENCRYPT_CHIP)
-	#if defined(SUPPORT_SQ7131S)
-		#define SE_EX_DATA_MAX_SIZE		SE_MAC_DATA_LEN
-		#define AES_ALIGN_UP_MAX_EX(x)	AES_ALIGN_UP_32_EX(x)
-		#define AES_ALIGN_UP_MAX(x)		AES_ALIGN_UP_32(x)
-	#else
-		#define SE_EX_DATA_MAX_SIZE		(0)
-		#define AES_ALIGN_UP_MAX_EX(x)	AES_ALIGN_UP_16_EX(x)
-		#define AES_ALIGN_UP_MAX(x)		AES_ALIGN_UP_16(x)
-	#endif
-#else
-	#define SE_EX_DATA_MAX_SIZE		IV_DATA_LEN
-	#define AES_ALIGN_UP_MAX_EX(x)	AES_ALIGN_UP_16_EX(x)
-	#define AES_ALIGN_UP_MAX(x)		AES_ALIGN_UP_16(x)
+// 	#if defined(SUPPORT_SQ7131S)
+// 		#define SE_EX_DATA_MAX_SIZE		SE_MAC_DATA_LEN
+// 		#define AES_ALIGN_UP_MAX_EX(x)	AES_ALIGN_UP_32_EX(x)
+// 		#define AES_ALIGN_UP_MAX(x)		AES_ALIGN_UP_32(x)
+// 	#else
+// 		#define SE_EX_DATA_MAX_SIZE		(0)
+// 		#define AES_ALIGN_UP_MAX_EX(x)	AES_ALIGN_UP_16_EX(x)
+// 		#define AES_ALIGN_UP_MAX(x)		AES_ALIGN_UP_16(x)
+// 	#endif
+// #else
+// 	#define SE_EX_DATA_MAX_SIZE		IV_DATA_LEN
+// 	#define AES_ALIGN_UP_MAX_EX(x)	AES_ALIGN_UP_16_EX(x)
+// 	#define AES_ALIGN_UP_MAX(x)		AES_ALIGN_UP_16(x)
+// #endif
+// #define AES_GET_CIPHER_SIZE(nInLen)		AES_ALIGN_UP_MAX_EX(nInLen + SE_EX_DATA_MAX_SIZE)
+// #define AES_GET_PLAINTEXT_SIZE(nInLen)	AES_ALIGN_UP_MAX(nInLen - SE_EX_DATA_MAX_SIZE)
+
+static inline int AES_GET_CIPHER_SIZE(int nInLen)
+{
+	int extraLen = 0;
+
+	switch (g_encryption_chip_type)
+	{
+	case EN_SE_CHIP_TYPE_SQ7131S:
+		extraLen = SE_MAC_DATA_LEN;
+		return AES_ALIGN_UP_32_EX(nInLen + extraLen);
+	case EN_SE_CHIP_TYPE_SQ7131:
+		extraLen = 0;
+		return AES_ALIGN_UP_16_EX(nInLen + extraLen);
+	case EN_SE_CHIP_TYPE_NONE:
+	default:
+		extraLen = IV_DATA_LEN;
+		return AES_ALIGN_UP_16_EX(nInLen + extraLen);
+	}
+}
+
+static inline int AES_GET_PLAINTEXT_SIZE(int nInLen)
+{
+	int extraLen = 0;
+
+	switch (g_encryption_chip_type)
+	{
+	case EN_SE_CHIP_TYPE_SQ7131S:
+		extraLen = SE_MAC_DATA_LEN;
+		return AES_ALIGN_UP_32(nInLen - extraLen);
+	case EN_SE_CHIP_TYPE_SQ7131:
+		extraLen = 0;
+		return AES_ALIGN_UP_16(nInLen - extraLen);
+	case EN_SE_CHIP_TYPE_NONE:
+	default:
+		extraLen = IV_DATA_LEN;
+		return AES_ALIGN_UP_16(nInLen - extraLen);
+	}
+}
+
 #endif
-#define AES_GET_CIPHER_SIZE(nInLen)		AES_ALIGN_UP_MAX_EX(nInLen + SE_EX_DATA_MAX_SIZE)
-#define AES_GET_PLAINTEXT_SIZE(nInLen)	AES_ALIGN_UP_MAX(nInLen - SE_EX_DATA_MAX_SIZE)
 
 NK_Boolean NK_AESAPI_SE_GetUid(NK_Byte *uid, int nSize);
 NK_Boolean NK_AESAPI_SE_Init();

@@ -14,7 +14,7 @@ static inline int build_min();
 static inline int build_sec();
 
 #define NK_TEST_FLAG 1
-#define NK_DEBUG_FLAG 1
+//#define NK_DEBUG_FLAG 1
 //#define NK_FORCE_TEST_FLAG   ///
 //#define NK_4GTESTVERSION_FLAG//4G
 //#define NK_ISPTOOL_USE_UART
