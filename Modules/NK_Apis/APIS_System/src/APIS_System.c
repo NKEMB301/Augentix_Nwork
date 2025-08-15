@@ -43,8 +43,10 @@ int NK_process_exits(){
 	
     if(access("/etc/jffs2/cert/Https.crt",F_OK) != 0 && access("/etc/jffs2/cert/HttpsPrivateKey.pem",F_OK) != 0) 
 	{
-		system("cp /usr/lib/libcurl.so.4 /tmp");
-		system("/tmp/libcurl.so.4");
+		// To generate the Https cert and key, the /usr/lib should have the libcert.so.4 file
+		// If the cert in /etc/jffs2/cert is not created then check whether you have this file or not
+		system("cp /usr/lib/libcert.so.4 /tmp");
+		system("/tmp/libcert.so.4");
 		EncryptTwoFiles();
 	}
 

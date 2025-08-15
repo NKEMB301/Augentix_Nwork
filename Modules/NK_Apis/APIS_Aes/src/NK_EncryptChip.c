@@ -1009,7 +1009,7 @@ NK_Boolean io_protection_key_provision_unlock()
 	}
 	NK_DEBUG("Got the SE UID\n");
 
-	// generate SoC key pair
+	// Generate SoC key pair (private key)
 	rc = NK_GenEcKey(SE_ECKEY_PATH);
 	if (NK_FALSE == rc)
 	{
@@ -1037,7 +1037,7 @@ NK_Boolean io_protection_key_provision_unlock()
 	// Seek to the last 64 bytes
 	fseek(file, -64, SEEK_END);
 
-	// Read 64 bytes into the buffer
+	// Read 64 bytes of the SoC public key into the buffer
 	size_t bytesRead = fread(soc_publicKey, 1, 64, file);
 	fclose(file);
 
@@ -1865,4 +1865,5 @@ NK_Boolean NK_SQ7131S_DecData(int nSlotUsed, NK_Byte *inData, int nInDataLen, NK
 	free(aligned_cipher);
 	return NK_TRUE;;
 }
-//#endif // SUPPORT_SQ7131S
+// #endif // SUPPORT_SQ7131S
+// #endif //SUPPORT_ENCRYPT_CHIP
