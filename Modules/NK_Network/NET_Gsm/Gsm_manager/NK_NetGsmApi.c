@@ -2,6 +2,8 @@
 #include "NK_CommonAt.h"
 #include "NK_MoMagic.h"
 
+#define TEMP_MAX_LEN 256
+
 typedef struct{
 	NK_Char szMccMnc[7];
 	enGSM_SIM_OPER enSimOper;
@@ -879,7 +881,7 @@ NK_Int NK_GsmApi_GetApn(stGSMAPN* pstGsmApn)
 		NK_UInt8 alen = 0;
 		if(0 == NK_DEVMSG_Gsm_GetMsg(NK_DEVMSG_GSM_H2D_GET_APN_CFG, pBuff, sizeof(pBuff), NK_DEVMSG_WAIT_T, 0))
 		{
-			if(strlen(pBuff) == 0)
+			if(strnlen(pBuff, sizeof(pBuff)) == 0)
 				return 0;
 			len = *(NK_UInt8 *)pBuff;
 			alen++;
@@ -939,7 +941,7 @@ NK_Int NK_GsmApi_SetApn(NK_Boolean bClearApn, stGSMAPN* pstGsmApn)
 		alen++;
 		if(!bClearApn)
 		{
-			len = strlen(pstGsmApn->szAPN);
+			len = strnlen(pstGsmApn->szAPN, TEMP_MAX_LEN);
 			memcpy(pBuff+alen, &len, sizeof(NK_UInt8));
 			alen++;
 			if(len > 0)
@@ -947,7 +949,7 @@ NK_Int NK_GsmApi_SetApn(NK_Boolean bClearApn, stGSMAPN* pstGsmApn)
 				memcpy(pBuff+alen, pstGsmApn->szAPN, len);
 				alen += len;
 			}
-			len = strlen(pstGsmApn->szUsr);
+			len = strnlen(pstGsmApn->szUsr, TEMP_MAX_LEN);
 			memcpy(pBuff+alen, &len, sizeof(NK_UInt8));
 			alen++;
 			if(len > 0)
@@ -955,7 +957,7 @@ NK_Int NK_GsmApi_SetApn(NK_Boolean bClearApn, stGSMAPN* pstGsmApn)
 				memcpy(pBuff+alen, pstGsmApn->szUsr, len);
 				alen += len;
 			}
-			len = strlen(pstGsmApn->szPsk);
+			len = strnlen(pstGsmApn->szPsk, TEMP_MAX_LEN);
 			memcpy(pBuff+alen, &len, sizeof(NK_UInt8));
 			alen++;
 			if(len > 0)
@@ -1292,7 +1294,7 @@ NK_Int NK_GsmApi_GetArea(NK_Char* szIdenty, NK_Char* szVersion, NK_Char* Area, N
 	pstNetGsmApi thiz = &s_mApi;
 	if(thiz->bInit && (NK_Nil != Area))
 	{
-		if(strlen(Area) > 0)
+		if(strnlen(Area, TEMP_MAX_LEN) > 0)
 		{
 			return 0;
 		}
@@ -2227,7 +2229,7 @@ NK_Int NK_GsmApi_IsTDD(NK_Boolean *pIsTDD)
 	}
 	return 0;
 }
-
+/*
 NK_Int NK_GsmApi_GetMccMnc(NK_Char *szMcc, NK_Int nSizeMcc, NK_Char *szMnc, NK_Int nSizeMnc)
 {
 	if (NK_Nil == szMcc || 4 > nSizeMcc || NK_Nil == szMcc || 4 > nSizeMnc)
@@ -2253,6 +2255,34 @@ NK_Int NK_GsmApi_GetMccMnc(NK_Char *szMcc, NK_Int nSizeMcc, NK_Char *szMnc, NK_I
 	}
 	return 0;
 }
+*/
+
+NK_Int NK_GsmApi_GetMccMnc(NK_Char *szMcc, NK_Int nSizeMcc, NK_Char *szMnc, NK_Int nSizeMnc)
+{
+    if (szMcc == NK_Nil || nSizeMcc < 4 || szMnc == NK_Nil || nSizeMnc < 4) {
+        return 0;
+    }
+
+    pstNetGsmApi thiz = &s_mApi;
+    if (thiz->bInit && NK_GsmSerial_IsOpen() && thiz->stApi.fnGetImsi) {
+        NK_Char imsi[32] = {0};
+        if (NK_GsmApi_GetImsi(imsi, sizeof(imsi)) == 0) {
+            return 0;
+        }
+
+        NK_Int nMncByte = 2;
+        if (thiz->stApi.fnGetMncByte) {
+            nMncByte = thiz->stApi.fnGetMncByte();
+        }
+
+        snprintf(szMcc, nSizeMcc, "%.3s", imsi);                     // MCC is first 3 digits
+        snprintf(szMnc, nSizeMnc, "%.*s", nMncByte, imsi + 3);       // MNC is next 2 or 3 digits
+        return 1;
+    }
+
+    return 0;
+}
+
 
 NK_Int NK_GsmApi_Init(NK_Int nVender, NK_Int nType)
 {

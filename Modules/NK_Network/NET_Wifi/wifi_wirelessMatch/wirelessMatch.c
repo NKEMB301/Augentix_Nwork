@@ -2,6 +2,9 @@
 #include "wirelessMatch_export.h"
 
 #define NK_STA_PAIR_TIMEOUT (1200)
+#define TEMP_MAX_LEN 256
+
+
 typedef struct
 
 {
@@ -135,7 +138,7 @@ static NK_Int Func_fe94e3e941814ab2(NK_Char *szEssid, NK_Char *szPsk, NK_Int bDh
 	{
 		return -1;
 	}
-	if(strlen(szEssid) <= 0)
+	if(strnlen(szEssid, TEMP_MAX_LEN) <= 0)
 	{
 		return -1;
 	}
@@ -191,7 +194,7 @@ static NK_Int Func_9ca9ad9e7cd6eb97()
 	{
 		Func_c9c3db3ad9dbcb94(&thiz->ApData, 1, &thiz->nApDataLen);
 	}
-	if(thiz->nApDataLen > 0 && strlen(thiz->ApData.szEssid) > 0 && strlen(thiz->ApData.szPsk) > 0)
+	if(thiz->nApDataLen > 0 && strnlen(thiz->ApData.szEssid, TEMP_MAX_LEN) > 0 && strnlen(thiz->ApData.szPsk, TEMP_MAX_LEN) > 0)
 	{
 		printf("\033[32m [INFO] [%s:%d]:Ap Data:Essid:%s u8Ip:%hhu.\n \033[0m",__func__,__LINE__, thiz->ApData.szEssid,thiz->ApData.u8Ip);
 		nRet = 0;
@@ -378,7 +381,7 @@ static NK_Void *Func_c6823f82510ab6ec(void *arg)
 			}
 			memset(&stHotSpotData, 0, sizeof(stHotSpotData));
 			Func_c9c3db3ad9dbcb94(&stHotSpotData, 1, &iCount);
-			if(iCount > 0 && strlen(stHotSpotData.szEssid) > 0)
+			if(iCount > 0 && strnlen(stHotSpotData.szEssid, TEMP_MAX_LEN) > 0)
 			{
 				pthread_mutex_lock(&s_mLock);
 				thiz->nApDataLen = iCount;

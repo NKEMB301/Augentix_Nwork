@@ -51,7 +51,7 @@ typedef struct
 //#define WPA_CONF_FILE			"/etc/jffs2/wpa_supplicant.conf" ///< WPA 
 
 static stWpaStatus s_mWpa;
-#define MATCH_EVENT(__evt, __type) (0 == strncmp((__evt), (__type), strlen(__evt)) ? NK_True : NK_False)
+#define MATCH_EVENT(__evt, __type) (0 == strncmp((__evt), (__type), strnlen(__evt, 256)) ? NK_True : NK_False)
 
 //return -1 need restart wlan0;return 0 igore, return 1 normal.
 static NK_Int _check_eth_status(NK_Char *szIfName)

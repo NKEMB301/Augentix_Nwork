@@ -9,6 +9,7 @@
 #define MAX_MSG_NUM          50  //
 #define MIX_MSG_NUM          5  //
 #define MAX_NAME_LEN		(64)
+#define TEMP_MAX_LEN 128
 typedef struct{
 	NK_Char msgName[MAX_NAME_LEN];
 	NK_Int 	msgQueueID;
@@ -57,7 +58,7 @@ HANDCTMSG APIS_MSG_Create(NK_PChar name ,NK_Int maxnum)
 	NK_Int nRet;
     NK_Int i;
 	NK_Int nLen = 0;
-	nLen = strlen(name);
+	nLen = strnlen(name, TEMP_MAX_LEN);
 	if(MAX_NAME_LEN < nLen )
 	{
 		return NULL;

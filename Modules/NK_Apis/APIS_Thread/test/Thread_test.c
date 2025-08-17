@@ -5,7 +5,7 @@
 #include<time.h>
 
 #include "NK_Export.h"
-
+/*
 void* Test_loop(void * arg)
 {
 	NK_Int i = 0;
@@ -35,6 +35,45 @@ void* Test_loop(void * arg)
 	NK_INFO("Test_loop 44444444444444444444 \n");
 	APIS_THR_Cancel(hThead);
 	return NK_Nil;
+}
+*/
+
+void* Test_loop(void * arg)
+{
+    NK_Int i = 0;
+    NK_Int nChn = 0;
+    void* pCtx = NK_Nil;
+
+    NK_INFO("Test_loop 111111111111111 \n");
+
+    HTHREAD hThead = (HTHREAD)arg;
+    if (NK_Nil == hThead)
+    {
+        return NK_Nil;
+    }
+
+    NK_INFO("Test_loop 22222222222222 \n");
+
+    pCtx = APIS_THR_GetUserCtx(hThead);
+    if (NK_Nil == pCtx)
+    {
+        return NK_Nil;
+    }
+
+    // Correct: dereference the pointer to get the actual int value
+    nChn = *((NK_Int*)pCtx);
+
+    while (APIS_THR_Triger(hThead))
+    {
+        NK_INFO("Test_loop nChn[%d]=%d \n", nChn, i++);
+        usleep(100 * 1000);
+    }
+
+    NK_INFO("Test_loop 44444444444444444444 \n");
+
+    APIS_THR_Cancel(hThead);
+
+    return NK_Nil;
 }
 
 int main(int argc,char *argv[])

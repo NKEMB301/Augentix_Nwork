@@ -2,6 +2,10 @@
 #include "tfcard_export.h"
 #include <dirent.h>
 
+#define PATH_STRING_MAX 256
+
+#define PSTR_FileName__MAX 256
+#define NAME_MAX 255 
 
 /////
 NK_Void Second2time(NK_Size nlocalSec, struct tm* plocaltime)
@@ -12,7 +16,7 @@ NK_Void Second2time(NK_Size nlocalSec, struct tm* plocaltime)
 NK_Int TFFILE_HasFile(NK_PChar path)
 {
 	NK_Int hasFile = NK_FALSE;
-	if(NK_Nil == path || strlen(path) <= 0)
+	if(NK_Nil == path || strnlen(path, PATH_STRING_MAX) <= 0)
 	{
 		return NK_FALSE;
 	}
@@ -130,10 +134,10 @@ NK_Int TFFILE_MakeDir(NK_PChar sPathName)
 	NK_Char DirName[256] = {0};
 	NK_Int i, len;
 	snprintf(DirName, sizeof(DirName), "%s", sPathName);
-	len = strlen(DirName);
+	len = strnlen(DirName, sizeof(DirName));
 	if('/' != DirName[len-1])
 	{
-		snprintf(DirName + strlen(DirName), sizeof(DirName) - strlen(DirName), "/");
+		snprintf(DirName + strnlen(DirName, sizeof(DirName)), sizeof(DirName) - strnlen(DirName, sizeof(DirName)), "/");
 	    len++;
 	}
 
@@ -156,73 +160,196 @@ NK_Int TFFILE_MakeDir(NK_PChar sPathName)
 	return NK_TRUE;
 }
 
-NK_Int TFFILE_PareFileName(NK_PChar pstrFileName, NK_Size* nSecStart ,NK_Size* nUsedTime, NK_Int* nFileMode,NK_Int* nFileType)
+// NK_Int TFFILE_PareFileName(NK_PChar pstrFileName, NK_Size* nSecStart ,NK_Size* nUsedTime, NK_Int* nFileMode,NK_Int* nFileType)
+// {
+// 	////HHMMSS-00005-T.mp4 
+// 	////113425-00060-M.TS 113425-00060-M-0002.TS
+// 	NK_Int nSecDay = 0;
+// 	NK_PChar pStr = NULL;
+// 	NK_PChar pSaveStr = NULL;
+// 	NK_Int i = 0;
+// 	NK_Char chrMode = 0;
+// 	NK_Char strtmp[4] = {0};
+// 	if(NK_Nil == pstrFileName)
+// 	{
+// 		return NK_FALSE;
+// 	}
+// 	////
+// 	if(strnlen("HHMMSS-00005-T-0001.TS", sizeof("HHMMSS-00005-T-0001.TS")) != strnlen(pstrFileName, PSTR_FileName__MAX) && strnlen("HHMMSS-00005-T.TS", sizeof("HHMMSS-00005-T.TS")) != strnlen(pstrFileName, PSTR_FileName__MAX))
+// 	{
+// 		return NK_FALSE;
+// 	}
+// 	////
+// 	NK_Int bOldFlag = NK_FALSE;
+// 	if(strnlen("HHMMSS-00005-T.TS", sizeof("HHMMSS-00005-T.TS")) == strnlen(pstrFileName, PSTR_FileName__MAX))
+// 	{
+// 		bOldFlag = NK_TRUE;
+// 	}
+
+// 	pStr = strtok_r(pstrFileName, "-",&pSaveStr);;
+// 	if(!pStr || strnlen("HHMMSS", sizeof("HHMMSS")) != strnlen(pStr, PSTR_FileName__MAX))
+// 	{
+// 		return NK_FALSE;
+// 	}
+// 	memset(&strtmp, 0 , sizeof(strtmp));
+// 	strtmp[0] = pStr[0];
+// 	strtmp[1] = pStr[1];
+// 	nSecDay += atoi(strtmp) * 60 * 60;
+
+// 	memset(&strtmp, 0 , sizeof(strtmp));
+// 	strtmp[0] = pStr[2];
+// 	strtmp[1] = pStr[3];
+// 	nSecDay += atoi(strtmp) * 60;
+
+// 	memset(&strtmp, 0 , sizeof(strtmp));
+// 	strtmp[0] = pStr[4];
+// 	strtmp[1] = pStr[5];
+// 	nSecDay += atoi(strtmp);
+// 	while((pStr = strtok_r(NULL, "-",&pSaveStr)))
+// 	{
+// 		i++;
+// 		if(1 == i) *nUsedTime = atoi(pStr);
+// 		if(2 == i) chrMode = pStr[0]; /////T
+// 		if(3 == i && !bOldFlag)
+// 		{
+// 			snprintf(strtmp,sizeof(strtmp)+1,"%s",pStr);
+// 			*nFileType = atoi(strtmp);
+// 		}
+// 	}
+// 	*nFileMode = chrMode;
+// 	*nSecStart = nSecDay;
+
+// 	if(bOldFlag)
+// 	{
+// 		////
+// 		*nFileType = TFPLAY_GetFileMode(*nFileMode);
+// 	}
+// 	return NK_TRUE;
+// }
+
+NK_Int TFFILE_PareFileName(NK_PChar pstrFileName, NK_Size* nSecStart, NK_Size* nUsedTime, NK_Int* nFileMode, NK_Int* nFileType)
 {
-	////HHMMSS-00005-T.mp4 
-	////113425-00060-M.TS 113425-00060-M-0002.TS
-	NK_Int nSecDay = 0;
-	NK_PChar pStr = NULL;
-	NK_PChar pSaveStr = NULL;
-	NK_Int i = 0;
-	NK_Char chrMode = 0;
-	NK_Char strtmp[4] = {0};
-	if(NK_Nil == pstrFileName)
-	{
-		return NK_FALSE;
-	}
-	////
-	if(strlen("HHMMSS-00005-T-0001.TS") != strlen(pstrFileName) && strlen("HHMMSS-00005-T.TS") != strlen(pstrFileName))
-	{
-		return NK_FALSE;
-	}
-	////
-	NK_Int bOldFlag = NK_FALSE;
-	if(strlen("HHMMSS-00005-T.TS") == strlen(pstrFileName))
-	{
-		bOldFlag = NK_TRUE;
-	}
+    // HHMMSS-00005-T.mp4 
+    // 113425-00060-M.TS 113425-00060-M-0002.TS
+    NK_Int nSecDay = 0;
+    NK_PChar pStr = NULL;
+    NK_PChar pSaveStr = NULL;
+    NK_Int i = 0;
+    NK_Char chrMode = 0;
+    NK_Char strtmp[4] = {0};
+    char *endptr = NULL;
+    long val = 0;
 
-	pStr = strtok_r(pstrFileName, "-",&pSaveStr);;
-	if(!pStr || strlen("HHMMSS") != strlen(pStr))
-	{
-		return NK_FALSE;
-	}
-	memset(&strtmp, 0 , sizeof(strtmp));
-	strtmp[0] = pStr[0];
-	strtmp[1] = pStr[1];
-	nSecDay += atoi(strtmp) * 60 * 60;
+    // Input validation
+    if (pstrFileName == NK_Nil || 
+    nSecStart   == NULL   || 
+    nUsedTime   == NULL   || 
+    nFileMode   == NULL   || 
+    nFileType   == NULL)
+    {
+        return NK_FALSE;
+    }
 
-	memset(&strtmp, 0 , sizeof(strtmp));
-	strtmp[0] = pStr[2];
-	strtmp[1] = pStr[3];
-	nSecDay += atoi(strtmp) * 60;
+    // Initialize output parameters
+    *nSecStart = 0;
+    *nUsedTime = 0;
+    *nFileMode = 0;
+    *nFileType = 0;
 
-	memset(&strtmp, 0 , sizeof(strtmp));
-	strtmp[0] = pStr[4];
-	strtmp[1] = pStr[5];
-	nSecDay += atoi(strtmp);
-	while((pStr = strtok_r(NULL, "-",&pSaveStr)))
-	{
-		i++;
-		if(1 == i) *nUsedTime = atoi(pStr);
-		if(2 == i) chrMode = pStr[0]; /////T
-		if(3 == i && !bOldFlag)
-		{
-			snprintf(strtmp,sizeof(strtmp)+1,"%s",pStr);
-			*nFileType = atoi(strtmp);
-		}
-	}
-	*nFileMode = chrMode;
-	*nSecStart = nSecDay;
+    // Validate filename length
+    size_t len = strnlen(pstrFileName, PSTR_FileName__MAX);
+    if (len != strnlen("HHMMSS-00005-T-0001.TS", sizeof("HHMMSS-00005-T-0001.TS")) && 
+        len != strnlen("HHMMSS-00005-T.TS", sizeof("HHMMSS-00005-T.TS")))
+    {
+        return NK_FALSE;
+    }
 
-	if(bOldFlag)
-	{
-		////
-		*nFileType = TFPLAY_GetFileMode(*nFileMode);
-	}
-	return NK_TRUE;
+    NK_Int bOldFlag = (len == strnlen("HHMMSS-00005-T.TS", sizeof("HHMMSS-00005-T.TS")));
+
+    // Make a copy of the input string since strtok_r modifies it
+    NK_Char filenameCopy[PSTR_FileName__MAX];
+    strncpy(filenameCopy, pstrFileName, sizeof(filenameCopy) - 1);
+    filenameCopy[sizeof(filenameCopy) - 1] = '\0';
+
+    pStr = strtok_r(filenameCopy, "-", &pSaveStr);
+    if (!pStr || strnlen(pStr, PSTR_FileName__MAX) != 6) // HHMMSS should be 6 chars
+    {
+        return NK_FALSE;
+    }
+
+    // Parse hours (first 2 chars)
+    strtmp[0] = pStr[0];
+    strtmp[1] = pStr[1];
+    strtmp[2] = '\0';
+    val = strtol(strtmp, &endptr, 10);
+    if (endptr == strtmp || *endptr != '\0' || val < 0 || val > 23)
+    {
+        return NK_FALSE;
+    }
+    nSecDay += val * 60 * 60;
+
+    // Parse minutes (next 2 chars)
+    strtmp[0] = pStr[2];
+    strtmp[1] = pStr[3];
+    strtmp[2] = '\0';
+    val = strtol(strtmp, &endptr, 10);
+    if (endptr == strtmp || *endptr != '\0' || val < 0 || val > 59)
+    {
+        return NK_FALSE;
+    }
+    nSecDay += val * 60;
+
+    // Parse seconds (last 2 chars)
+    strtmp[0] = pStr[4];
+    strtmp[1] = pStr[5];
+    strtmp[2] = '\0';
+    val = strtol(strtmp, &endptr, 10);
+    if (endptr == strtmp || *endptr != '\0' || val < 0 || val > 59)
+    {
+        return NK_FALSE;
+    }
+    nSecDay += val;
+
+    // Parse remaining parts
+    while ((pStr = strtok_r(NULL, "-", &pSaveStr)))
+    {
+        i++;
+        if (1 == i) 
+        {
+            // Parse used time
+            val = strtol(pStr, &endptr, 10);
+            if (endptr == pStr || *endptr != '\0' || val < 0)
+            {
+                return NK_FALSE;
+            }
+            *nUsedTime = (NK_Size)val;
+        }
+        else if (2 == i) 
+        {
+            chrMode = pStr[0]; // T/M/etc.
+        }
+        else if (3 == i && !bOldFlag) 
+        {
+            // Parse file type number
+            val = strtol(pStr, &endptr, 10);
+            if (endptr == pStr || *endptr != '\0' || val < 0)
+            {
+                return NK_FALSE;
+            }
+            *nFileType = (NK_Int)val;
+        }
+    }
+
+    *nFileMode = chrMode;
+    *nSecStart = nSecDay;
+
+    if (bOldFlag)
+    {
+        *nFileType = TFPLAY_GetFileMode(*nFileMode);
+    }
+
+    return NK_TRUE;
 }
-
 #if defined(SUPPORT_INDIA_PROJECT)
 // 
 static int convertToSeconds(const char *timeStr)
@@ -238,7 +365,7 @@ NK_Int TFFILE_PareFileName2(NK_PChar pstrFileName, NK_Size* nSecStart ,NK_Size* 
 	{
 		return NK_FALSE;
 	}
-	if (strlen(pstrFileName) < 6)
+	if (strnlen(pstrFileName, PSTR_FileName__MAX) < 6)
 	{
 		return NK_FALSE;
 	}
@@ -260,7 +387,7 @@ NK_Int TFFILE_PareFileName2(NK_PChar pstrFileName, NK_Size* nSecStart ,NK_Size* 
 	}
 
 	token = strtok_r(NULL, "_", &saveptr); // 
-	if(NK_Nil == token || strlen("HHMMSS") != strlen(token))
+	if(NK_Nil == token || strnlen("HHMMSS", sizeof("HHMMSS")) != strnlen(token, NAME_MAX))
 	{
 		return NK_FALSE;
 	}
@@ -440,7 +567,7 @@ NK_Int  TFFILE_RemoveOldfile(NK_PChar pFilePath, NK_Int nTotal)
 		NK_ERROR("Directory file exception(count > 1024), forced to delete directory(count:%d To 0)\n",count);
 		count = 0;
 	}
-	else if(count == 1 && strlen((entry_list[i]->d_name)) == 0)
+	else if(count == 1 && strnlen(entry_list[i]->d_name, NAME_MAX + 1)	== 0)
 	{
 		//count1 name  0 
 		count = 0;

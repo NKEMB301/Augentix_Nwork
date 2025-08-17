@@ -190,27 +190,56 @@ static NK_Void NET_ParseRoute(NK_PChar pstrETH0, pstETHERNET pEthernet, NK_PChar
 		return;
 	}
 
-	if(NK_TRUE == pEthernet->bEnable)
-	{
-		inet_ntop(AF_INET, &pEthernet->ipAddress.v4, szIp, sizeof(szIp));
-		inet_ntop(AF_INET, &pEthernet->ipMask.v4, szMask, sizeof(szMask));
-		//delete eth0
-		if(0 != strcmp(szIp, "0.0.0.0") ||
-			0 != strcmp(szMask, "0.0.0.0")
+    if(NK_TRUE == pEthernet->bEnable)
+    {
+        inet_ntop(AF_INET, &pEthernet->ipAddress.v4, szIp, sizeof(szIp));
+        inet_ntop(AF_INET, &pEthernet->ipMask.v4, szMask, sizeof(szMask));
+        //delete eth0
+        if(0 != strcmp(szIp, "0.0.0.0") ||
+           0 != strcmp(szMask, "0.0.0.0")
+        ){
+            // Manual parsing of szIp into tmp[]
+            {
+                const char *p = szIp;
+                for(i = 0; i < 4; i++)
+                {
+                    NK_Int val = 0;
+                    while(*p >= '0' && *p <= '9')
+                    {
+                        val = val * 10 + (*p - '0');
+                        p++;
+                    }
+                    tmp[i] = val;
+                    if(i < 3 && *p == '.')
+                        p++;
+                }
+            }
+            // Manual parsing of szMask into netmask_tmp[]
+            {
+                const char *p = szMask;
+                for(i = 0; i < 4; i++)
+                {
+                    NK_Int val = 0;
+                    while(*p >= '0' && *p <= '9')
+                    {
+                        val = val * 10 + (*p - '0');
+                        p++;
+                    }
+                    netmask_tmp[i] = val;
+                    if(i < 3 && *p == '.')
+                        p++;
+                }
+            }
+            //
+            for (i=0; i<4; i++) {
+                tmp[i] &= netmask_tmp[i];
+            }
+            tmp[3] = 0;
 
-		){
-			sscanf(szIp, "%d.%d.%d.%d", &tmp[0], &tmp[1], &tmp[2], &tmp[3]);
-			sscanf(szMask, "%d.%d.%d.%d", &netmask_tmp[0], &netmask_tmp[1], &netmask_tmp[2], &netmask_tmp[3]);
-			//
-			for (i=0; i<4; i++) {
-				tmp[i] &= netmask_tmp[i];
-			}
-			tmp[3] = 0;
+            snprintf(routeIp, routeIpLen, "%d.%d.%d.%d", tmp[0], tmp[1], tmp[2], tmp[3]);
 
-			snprintf(routeIp, routeIpLen, "%d.%d.%d.%d", tmp[0], tmp[1], tmp[2], tmp[3]);
-
-		}
-	}
+        }
+    }
 }
 
 NK_Int NET_AddEthernetDirectRoute(NK_PChar pstrETH0, pstETHERNET pEthernet)
@@ -259,7 +288,7 @@ NK_Int NET_AddEthernetRoute(NK_PChar pstrETH0, pstETHERNET pEthernet)
 	}
 
 	NET_ParseRoute(pstrETH0, pEthernet, route, sizeof(route));
-	if(NK_Nil != route && strlen(route) > 0){
+	if(NK_Nil != route && strnlen(route, sizeof(route)) > 0){
 			inet_ntop(AF_INET, &pEthernet->ipMask.v4, szMask, sizeof(szMask));
 			pNetTool->addroute2(pEthernet->strEthName, route, "0.0.0.0", szMask);
 	}else{
@@ -283,7 +312,7 @@ NK_Int NET_DelEthernetRoute(NK_PChar pstrETH0, pstETHERNET pEthernet)
 	}
 
 	NET_ParseRoute(pstrETH0, pEthernet, route, sizeof(route));
-	if(NK_Nil != route && strlen(route) > 0){
+	if(NK_Nil != route && strnlen(route, sizeof(route)) > 0){
 			inet_ntop(AF_INET, &pEthernet->ipMask.v4, szMask, sizeof(szMask));
 			pNetTool->delroute2(pEthernet->strEthName, route, "0.0.0.0", szMask);
 	}else{
@@ -409,7 +438,7 @@ NK_Int NET_AddWifiRoute(NK_PChar pstrWLAN0, pstWIFIPARAM pWif)
 	}
 
 	NET_ParseRoute(pstrWLAN0, &pWif->stEthernet, route, sizeof(route));
-	if(NK_Nil != route && strlen(route) > 0){
+	if(NK_Nil != route && strnlen(route, sizeof(route)) > 0){
 			inet_ntop(AF_INET, &pWif->stEthernet.ipMask.v4, szMask, sizeof(szMask));
 			pNetTool->addroute2(pWif->stEthernet.strEthName, route, "0.0.0.0", szMask);
 	}else{
@@ -432,7 +461,7 @@ NK_Int NET_DelWifiRoute(NK_PChar pstrWLAN0, pstWIFIPARAM pWif)
 	}
 
 	NET_ParseRoute(pstrWLAN0, &pWif->stEthernet, route, sizeof(route));
-	if(NK_Nil != route && strlen(route) > 0){
+	if(NK_Nil != route && strnlen(route, sizeof(route)) > 0){
 			inet_ntop(AF_INET, &pWif->stEthernet.ipMask.v4, szMask, sizeof(szMask));
 			pNetTool->delroute2(pWif->stEthernet.strEthName, route, "0.0.0.0", szMask);
 	}else{

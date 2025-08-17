@@ -121,7 +121,7 @@ static void upgradeCgi_ackResponse(int client)
         "\r\n"
         "%d", gs_currentUpgradeRate
     );
-    send(client, buf, strlen(buf), 0);
+    send(client, buf, strnlen(buf, sizeof(buf)), 0);
 }
 
 static int upgradeCgi_buildlink(int *port)

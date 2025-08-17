@@ -7,6 +7,7 @@
 #define VOSD_TEXT_MAX_BYTES	(64)//OSD
 #define VOSD_COORDINATE_Magnification_X (78)
 #define VOSD_COORDINATE_Magnification_Y (85)
+#define TEMP_MAX_LEN 256
 static stOSDTABLE gOsdMagnification;
 
 typedef struct tagOSDTHR_
@@ -74,7 +75,7 @@ static int utf8_to_unicode(char *ppOutput, char *pInput)
 {
 	int outputSize = 0;
 
-	memset(ppOutput, 0, strlen(pInput) * 2);
+	memset(ppOutput, 0, strnlen(pInput, TEMP_MAX_LEN) * 2);
 	char *tmp = ppOutput;
 
 	while (*pInput)
@@ -471,7 +472,7 @@ static NK_Boolean IS_VALID_SN(NK_Char *pSn)
 		return NK_FALSE;
 	}
 
-	if(0 == strlen(pSn) || 0 == strncmp(pSn,"H",1))
+	if(0 == strnlen(pSn, TEMP_MAX_LEN) || 0 == strncmp(pSn,"H",1))
 	{
 		return NK_FALSE;
 	}
@@ -747,7 +748,7 @@ static NK_Int VOSD_DateUpdate(pstCFG_VIDEOINFO pVideo, NK_Boolean *bDispDate)
 
 	if(NK_METADATA_GetBoolean("$.Video.Input[0].Osd.Time.DispDate", NK_True))
 	{
-		size_t ninLen = strlen(str_gb2312);
+		size_t ninLen = strnlen(str_gb2312, sizeof(str_gb2312));
 		size_t nOutLen = ninLen;
 		if(EN_OSD_TEXT_CODEC_UTF_8 == gst_CtlOsdAttr.eOsdCodec){
 			if(0 > vosd_g2u(str_gb2312, &ninLen, (char *)osd_str, &nOutLen))
@@ -795,81 +796,93 @@ static NK_Int VOSD_DateUpdate(pstCFG_VIDEOINFO pVideo, NK_Boolean *bDispDate)
 	return NK_TRUE;
 }
 
-static NK_Int VOSD_ShowContent(const pstOSDcontent pstContent , NK_PVoid pVOsd, NK_Boolean bReSetPos)
+// 
+static NK_Int VOSD_ShowContent(const pstOSDcontent pstContent, NK_PVoid pVOsd, NK_Boolean bReSetPos)
 {
-	NK_Int i = 0;
-	NK_Int nChn = 0;
-	NK_Char osd_str[VOSD_TEXT_MAX_BYTES] = {0};//osds
-	size_t ninLen = 0;
-	size_t nOutLen = 0;
-	stOSDcontent stContent;
+    NK_Int i = 0;
+    NK_Int nChn = 0;
+    NK_Char osd_str[VOSD_TEXT_MAX_BYTES] = {0}; // OSD text buffer
+    size_t ninLen = 0;
+    size_t nOutLen = 0;
+    stOSDcontent stContent;
 
-	if(NK_Nil == pstContent || NK_Nil == pVOsd)
-	{
-		return NK_False;
-	}
+    // Validate input pointers
+    if (NK_Nil == pstContent || NK_Nil == pVOsd)
+    {
+        NK_ERROR("VOSD: Invalid input pointers");
+        return NK_False;
+    }
 
-	memcpy(&stContent , pstContent , sizeof(stOSDcontent));
+    memcpy(&stContent, pstContent, sizeof(stOSDcontent));
 
-	for(i = 0 ; i < stContent.nTotalLine ; i++)
-	{
-		ninLen = strlen(stContent.pText[i]);
-		nOutLen = ninLen;
-		if(ninLen > 0)
-		{
-			//GB2312UTF-8,GB2312
-			if(EN_OSD_TEXT_CODEC_GB2312 == stContent.enEncode)
-			{
-				if(0 > vosd_u2g(stContent.pText[i], &ninLen, (char *)osd_str, &nOutLen))
-				{
-					NK_ERROR("VOSD Trun to Format GB2312 Failed");
-					return NK_False;
-				}
-				else
-				{
-					snprintf(stContent.pText[i] , VOSD_TEXT_MAX_BYTES , "%s", osd_str);
-				}
-			}
-			else if(EN_OSD_TEXT_CODEC_UTF_8 == stContent.enEncode)
-			{
-				//UTF8 
-			}
-			else
-			{
-				NK_ERROR("VOSD NO Encode = %d" , stContent.enEncode);
-				return NK_False;
-			}
-		}
-		else
-		{
-			NK_INFO("VOSD %d Content Line Len <= 0", i);
-			//continue;
-		}
-	}
+    // ======== CRITICAL FIX ========
+    // Limit iterations to array bounds
+    const NK_Int max_lines = ARRAY_SIZE(stContent.pText); // Array size (3)
+    const NK_Int loop_limit = (stContent.nTotalLine < max_lines) ? 
+                             stContent.nTotalLine : max_lines;
 
-	//
-	if(bReSetPos)
-	{
-		if(NK_FALSE == APIS_VOSD_SetParam(pVOsd, EN_APIS_VOSD_ATTR_XYPOS, &stContent.stCoordinate))
-		{
-			NK_ERROR("VOSD ReSetPos Error");
-			return NK_FALSE;
-		}
-	}
-	//
-	if(NK_FALSE == APIS_VOSD_SetParam(pVOsd, EN_APIS_VOSD_ATTR_CLEAR , NK_Nil))
-	{
-		NK_ERROR("VOSD Clear TEXT Error");
-		return NK_FALSE;
-	}
-	if(NK_FALSE == APIS_VOSD_SetParam(pVOsd, EN_APIS_VOSD_ATTR_CONTENT, &stContent))
-	{
-		NK_ERROR("VOSD Show Content Error");
-		return NK_FALSE;
-	}
+    // Process OSD text lines safely
+    for (i = 0; i < loop_limit; i++)  // Use loop_limit instead of nTotalLine
+    {
+        ninLen = strnlen(stContent.pText[i], TEMP_MAX_LEN);
+        nOutLen = ninLen;
 
-	return NK_True;
+        if (ninLen > 0)
+        {
+            // Character encoding conversion logic
+            if (EN_OSD_TEXT_CODEC_GB2312 == stContent.enEncode)
+            {
+                if (0 > vosd_u2g(stContent.pText[i], &ninLen, osd_str, &nOutLen))
+                {
+                    NK_ERROR("VOSD: GB2312 conversion failed for line %d", i);
+                    return NK_False;
+                }
+                snprintf(stContent.pText[i], VOSD_TEXT_MAX_BYTES, "%s", osd_str);
+            }
+            else if (EN_OSD_TEXT_CODEC_UTF_8 == stContent.enEncode)
+            {
+                // UTF-8 handling (no conversion needed)
+            }
+            else
+            {
+                NK_ERROR("VOSD: Unsupported encoding %d", stContent.enEncode);
+                return NK_False;
+            }
+        }
+        else
+        {
+            NK_INFO("VOSD: Line %d has empty content", i);
+        }
+    }
+
+    // Position reset handling
+    if (bReSetPos)
+    {
+        if (NK_FALSE == APIS_VOSD_SetParam(pVOsd, EN_APIS_VOSD_ATTR_XYPOS, &stContent.stCoordinate))
+        {
+            NK_ERROR("VOSD: Failed to set position");
+            return NK_False;
+        }
+    }
+
+    // Clear previous content
+    if (NK_FALSE == APIS_VOSD_SetParam(pVOsd, EN_APIS_VOSD_ATTR_CLEAR, NK_Nil))
+    {
+        NK_ERROR("VOSD: Failed to clear OSD");
+        return NK_False;
+    }
+
+    // Update new content
+    if (NK_FALSE == APIS_VOSD_SetParam(pVOsd, EN_APIS_VOSD_ATTR_CONTENT, &stContent))
+    {
+        NK_ERROR("VOSD: Failed to show content");
+        return NK_False;
+    }
+
+    return NK_True;
 }
+
+
 
 static NK_Int VOSD_ShowChnName(pstOSDTEXT pstChnName, NK_Int bForceRefresh)
 {
@@ -971,7 +984,7 @@ static NK_Int VOSD_ShowChnName(pstOSDTEXT pstChnName, NK_Int bForceRefresh)
 #else
 		//
 		NK_METADATA_GetString("$.Video.Input[0].Osd.ChnName.Text", strText, sizeof(strText), "*");
-		if(0 >= strlen(strText))
+		if(0 >= strnlen(strText, sizeof(strText)))
 		{
 			snprintf(stContent.pText[stContent.nTotalLine] , VOSD_TEXT_MAX_BYTES , "%s", "IPCAM");
 		}
@@ -1425,7 +1438,7 @@ NK_Int PLAM_VOSD_Init(pstOSDPARAM pOsdParam)
 #ifdef NK_TEST_FLAG
 	snprintf(pOsdParam->stChnName.strText, sizeof(pOsdParam->stChnName.strText), "%s", "**Test Version**");
 #endif
-	if(0 >= strlen(pOsdParam->stChnName.strText))//
+	if(0 >= strnlen(pOsdParam->stChnName.strText, sizeof(pOsdParam->stChnName.strText)))//
 	{
 		snprintf(pOsdParam->stChnName.strText, sizeof(pOsdParam->stChnName.strText), "%s", "IPCAM");
 	}
@@ -1607,7 +1620,7 @@ NK_Int PLAM_VOSD_SetParam(NK_Int nChn, enMSGCMDTYPE enMsgType, NK_PVoid wParam, 
 					break;
 				}
 
-				size_t ninLen = strlen(pstChnName->strText);
+				size_t ninLen = strnlen(pstChnName->strText, sizeof(pstChnName->strText));
 				if(ninLen <= 0)
 				{
 					snprintf(pstChnName->strText, sizeof(pstChnName->strText), "%s", "IPCAM");

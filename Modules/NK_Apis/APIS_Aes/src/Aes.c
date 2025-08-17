@@ -38,6 +38,8 @@ NOTE:   String length must be evenly divisible by 16byte (str_len % 16 == 0)
 #include <stdint.h>
 #include <string.h> // CBC mode, for memset
 #include "Aes.h"
+#include <assert.h>
+
 
 /*****************************************************************************/
 /* Defines:                                                                  */
@@ -138,7 +140,7 @@ static uint8_t getSBoxInvert(uint8_t num)
 #define getSBoxInvert(num) (rsbox[(num)])
 
 // This function produces Nb(Nr+1) round keys. The round keys are used in each round to decrypt the states.
-static void KeyExpansion(pstAES_ctx pctx, uint8_t* RoundKey, const uint8_t* Key)
+/*static void KeyExpansion(pstAES_ctx pctx, uint8_t* RoundKey, const uint8_t* Key)
 {
   unsigned i, j, k;
   uint8_t tempa[4]; // Used for the column/row operations
@@ -212,6 +214,80 @@ static void KeyExpansion(pstAES_ctx pctx, uint8_t* RoundKey, const uint8_t* Key)
     RoundKey[j + 3] = RoundKey[k + 3] ^ tempa[3];
   }
 }
+*/
+
+
+void KeyExpansion(struct AES_ctx *pctx, uint8_t *RoundKey, const uint8_t *Key) {
+    unsigned i, j, k;
+    uint8_t tempa[4]; // Temporary array for operations
+
+    // Validate inputs
+    assert(pctx != NULL);
+    assert(RoundKey != NULL);
+    assert(Key != NULL);
+
+    // Validate AES parameters (nNk, nNr)
+    if (!(pctx->nNk == 4 || pctx->nNk == 6 || pctx->nNk == 8)) {
+        // Invalid key length
+        return;
+    }
+
+    if (!(pctx->nNr == 10 || pctx->nNr == 12 || pctx->nNr == 14)) {
+        // Invalid number of rounds
+        return;
+    }
+
+    // 1. Copy the original key into the first round key slots
+    for (i = 0; i < pctx->nNk; ++i) {
+        RoundKey[(i * 4) + 0] = Key[(i * 4) + 0];
+        RoundKey[(i * 4) + 1] = Key[(i * 4) + 1];
+        RoundKey[(i * 4) + 2] = Key[(i * 4) + 2];
+        RoundKey[(i * 4) + 3] = Key[(i * 4) + 3];
+    }
+
+    // 2. Generate the rest of the round keys
+    for (i = pctx->nNk; i < Nb * (pctx->nNr + 1); ++i) {
+        k = (i - 1) * 4;
+        tempa[0] = RoundKey[k + 0];
+        tempa[1] = RoundKey[k + 1];
+        tempa[2] = RoundKey[k + 2];
+        tempa[3] = RoundKey[k + 3];
+
+        if (i % pctx->nNk == 0) {
+            // Rotate word
+            uint8_t t = tempa[0];
+            tempa[0] = tempa[1];
+            tempa[1] = tempa[2];
+            tempa[2] = tempa[3];
+            tempa[3] = t;
+
+            // Apply S-box (you must define `getSBoxValue`)
+            tempa[0] = getSBoxValue(tempa[0]);
+            tempa[1] = getSBoxValue(tempa[1]);
+            tempa[2] = getSBoxValue(tempa[2]);
+            tempa[3] = getSBoxValue(tempa[3]);
+
+            // XOR with Rcon (you must define `Rcon`)
+            tempa[0] = tempa[0] ^ Rcon[i / pctx->nNk];
+        }
+
+        // For AES-256, extra transformation
+        if (pctx->nNk > 6 && i % pctx->nNk == 4) {
+            tempa[0] = getSBoxValue(tempa[0]);
+            tempa[1] = getSBoxValue(tempa[1]);
+            tempa[2] = getSBoxValue(tempa[2]);
+            tempa[3] = getSBoxValue(tempa[3]);
+        }
+
+        // Final XOR to generate round key
+        j = (i - pctx->nNk) * 4;
+        RoundKey[i * 4 + 0] = RoundKey[j + 0] ^ tempa[0];
+        RoundKey[i * 4 + 1] = RoundKey[j + 1] ^ tempa[1];
+        RoundKey[i * 4 + 2] = RoundKey[j + 2] ^ tempa[2];
+        RoundKey[i * 4 + 3] = RoundKey[j + 3] ^ tempa[3];
+    }
+}
+
 
 void AES_init_ctx(struct AES_ctx* ctx, const uint8_t* key)
 {

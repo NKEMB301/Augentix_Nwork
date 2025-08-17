@@ -72,6 +72,8 @@ typedef enum tag_DZCALTYPE_
 #define DZ_APIS_SET (1)
 #define DZ_APIS_GET (0)
 
+#define IS_VALID_LENS(i) ((i) >= 0 && (i) < s_stDigitalZoomInfo.nLensNum)
+
 typedef struct _tagDZEVENT_CTRL
 {
 	NK_Float nRadio;			//
@@ -372,7 +374,15 @@ static int _DigitalZoom_Get_RadioParam(NK_Float nRadio,pstVideoCrop pstRadioCrop
 
 static int _DigitalZoom_SwitchPoint_(NK_Int nLensType)
 {
-	pstDigitalZoomInfo thiz = &s_stDigitalZoomInfo;
+	//pstDigitalZoomInfo thiz = &s_stDigitalZoomInfo;
+
+
+    pstDigitalZoomInfo thiz = &s_stDigitalZoomInfo;
+    int num = thiz->nLensNum;
+    if (!IS_VALID_LENS(nLensType)) {
+        NK_ERROR("Invalid lens type %d", nLensType);
+        return NK_FALSE;
+    }
 
 	int ret = 0,i = 0;
 	NK_Int nMaxHeight = 0,nMaxWidth = 0;
@@ -466,51 +476,38 @@ ERROR:
 
 static NK_Int _DigitalZoom_GetCurrent_Magnificattion(NK_Float *nCurMagnification)
 {
-	pstDigitalZoomInfo thiz = &s_stDigitalZoomInfo;
+    pstDigitalZoomInfo thiz = &s_stDigitalZoomInfo;
+    if (!nCurMagnification) return NK_FALSE;
 
-	if(!nCurMagnification)
-	{
-		goto ERROR;
-	}
+    NK_Float RealRadio = 0, nPercent = 0;
+    if (!_DigitalZoom_Get_CropParam(NULL, &RealRadio, &nPercent))
+        return NK_FALSE;
 
-	int nRet = 0;
-	NK_Float RealRadio = 0,nPercent = 0;
-	NK_Float nSwitchRadioInit;
-	NK_Float nSwitchRadioRange;
+    int cur = thiz->nSwitchLens_Type;
+    int num = thiz->nLensNum;
+    NK_Float init = 1.0f;
+    NK_Float radioInit = init;
+    NK_Float radioRange = 0;
+    NK_Float realRange = 0;
 
-	NK_Float nRealRadioInit = 1.0;
-	NK_Float nRealRadioRange;
-	NK_Float nMagTmp;
+    if (cur > 0 && cur - 1 < num) {
+        radioInit = thiz->stLenOdm.stSwitch[cur - 1].nMaxMagnification;
+    }
+    if (IS_VALID_LENS(cur)) {
+        radioRange = thiz->stLenOdm.stSwitch[cur].nMaxMagnification - radioInit;
+        realRange   = thiz->stLenOdm.stSwitch[cur].nMagnification - init;
+    }
 
-	/*  */
-	nRet = _DigitalZoom_Get_CropParam(NULL,&RealRadio,&nPercent);
-	if(!nRet)
-	{
-		goto ERROR;
-	}
+    NK_Float tmp = NK_FloatTrans(1, radioRange / (realRange ? realRange : 1) * (RealRadio - init)) + radioInit;
+    _NK_FLOAT_VAL_CHECK(tmp, thiz->nMagnificationMax, thiz->nMagnificationMin, nCurMagnification);
 
-	// 1.0
-	nSwitchRadioInit = (thiz->nSwitchLens_Type == 0 ? 1.0 : thiz->stLenOdm.stSwitch[thiz->nSwitchLens_Type - 1].nMaxMagnification);
+    // clamp to max
+    if (IS_VALID_LENS(cur) && *nCurMagnification == thiz->stLenOdm.stSwitch[cur].nMaxMagnification
+        && *nCurMagnification != thiz->nMagnificationMax) {
+        *nCurMagnification -= 0.1f;
+    }
 
-	// ()
-	nSwitchRadioRange = thiz->stLenOdm.stSwitch[thiz->nSwitchLens_Type].nMaxMagnification - nSwitchRadioInit;
-
-	// ()
-	nRealRadioInit = 1.0;// 1.0
-	nRealRadioRange = thiz->stLenOdm.stSwitch[thiz->nSwitchLens_Type].nMagnification - nRealRadioInit;
-
-	// ()
-	nMagTmp = NK_FloatTrans(1,  nSwitchRadioRange / nRealRadioRange * (RealRadio - nRealRadioInit)) + nSwitchRadioInit;
-
-	_NK_FLOAT_VAL_CHECK(nMagTmp,thiz->nMagnificationMax,thiz->nMagnificationMin,nCurMagnification);
-
-	*nCurMagnification = ((*nCurMagnification == thiz->stLenOdm.stSwitch[thiz->nSwitchLens_Type].nMaxMagnification
-							&& *nCurMagnification != thiz->nMagnificationMax) ?
-							(thiz->stLenOdm.stSwitch[thiz->nSwitchLens_Type].nMaxMagnification - 0.1) : *nCurMagnification);
-
-	return NK_TRUE;
-ERROR:
-	return NK_FALSE;
+    return NK_TRUE;
 }
 
 static NK_Int _DigitalZoom_Step(NK_Float nRadio,NK_Int nDelayTime, NK_Int bGradually)
@@ -643,109 +640,373 @@ ERROR:
 }
 
 /*  */
+// static int _DigitalZoom_Display(NK_Float nRadio, NK_Int nDelayTime[EN_SWITCH_LEN_TYPE_MAX_NUMBER], NK_Int bGradually)
+// {
+// 	pstDigitalZoomInfo thiz = &s_stDigitalZoomInfo;
+    
+
+// 	pstDigitalZoomInfo thiz = &s_stDigitalZoomInfo;
+//     int num = thiz->nLensNum;
+//     int dest = 0;
+//     for (int i = 0; i < num; ++i) {
+//         if (nRadio >= thiz->stLenOdm.stSwitch[i].nMaxMagnification) {
+//             dest = (nRadio == thiz->nMagnificationMax && i < num - 1) ? i : i + 1;
+//             if (dest >= num) dest = num - 1;
+//         }
+//     }
+
+
+
+
+// 	NK_Int nRet = EN_DIGITALZOOM_RET_NORMAL, i = 0, dir = 1;
+// 	NK_Int nDestLens = 0, nStartLens = thiz->nSwitchLens_Type, nSwitchLensNum = 0;
+// 	NK_Float nNextRadio = 1.0, nTmpRadio = 1.0;
+// 	NK_Int nCurLenDelayTime = nDelayTime[thiz->nSwitchLens_Type];
+
+// 	NK_Float nSwitchRadioInit;
+// 	NK_Float nSwitchRadioRange;
+// 	NK_Float nRealRadioNext;
+// 	NK_Float nRealRadioInit = 1.0;
+// 	NK_Float nRealRadioRange;
+
+// 	//
+// 	for(i = 0; i < thiz->nLensNum; i++)
+// 	{
+// 		NK_INFO("nRadio %f > %f ? %d !", nRadio, thiz->stLenOdm.stSwitch[i].nMaxMagnification, nRadio >= thiz->stLenOdm.stSwitch[i].nMaxMagnification);
+// 		if(nRadio >= thiz->stLenOdm.stSwitch[i].nMaxMagnification)
+// 		{
+// 			nDestLens = ((nRadio == thiz->nMagnificationMax) ? i : (i+1));
+// 		}
+// 	}
+
+// 	//
+// 	nSwitchLensNum = abs(nDestLens - nStartLens);
+
+// 	//
+// 	if(nRadio < thiz->nCurMagnification)
+// 	{
+// 		dir = -1;
+// 	}
+
+// 	NK_INFO("Now Lens %d@%f Dest Lens %d@%f !", nStartLens, thiz->nCurMagnification, nDestLens, nRadio);
+
+// 	//
+// 	if(bGradually)
+// 	{
+// 		for(i = 0; i < nSwitchLensNum; i++)
+// 		{
+// 			nNextRadio = 1;
+// 			if(dir > 0)
+// 			{
+// 				nNextRadio = thiz->stLenOdm.stSwitch[nStartLens].nMagnification;
+// 			}
+// 			NK_INFO("Goto Lens %d@%f!", thiz->nSwitchLens_Type, nNextRadio);
+
+// 			nRet = _DigitalZoom_Step(nNextRadio, nCurLenDelayTime, bGradually);
+
+// 			if(nRet == EN_DIGITALZOOM_RET_STOP)
+// 			{
+// 				break;
+
+// 			}
+
+// 			nStartLens += dir;
+// 			_DigitalZoom_SwitchPoint_(nStartLens);
+// 			nCurLenDelayTime = nDelayTime[thiz->nSwitchLens_Type];
+// 		}
+// 	}
+// 	else
+// 	{
+// 		if(nSwitchLensNum > 0)
+// 		{
+// 			_DigitalZoom_SwitchPoint_(nDestLens);
+// 		}
+// 	}
+
+// 	/*  */
+// 	if(NK_TRUE == thiz->bStopFlag)
+// 	{
+// 		nRet = EN_DIGITALZOOM_RET_STOP;
+// 	}
+
+// 	//
+// 	_DigitalZoom_GetCurrent_Magnificattion(&nTmpRadio);
+// 	if(!NK_FloatCmp(nRadio, nTmpRadio) && nRet == EN_DIGITALZOOM_RET_NORMAL)
+// 	{
+// 		//
+// 		//nSwitchRadioInit = ((thiz->nSwitchLens_Type == 0) ? 1.0 : thiz->stLenOdm.stSwitch[nDestLens - 1].nMaxMagnification);
+        
+//         if (thiz->nSwitchLens_Type > 0 && thiz->nSwitchLens_Type <= thiz->nLensNum - 1) {
+// 			nSwitchRadioInit = thiz->stLenOdm.stSwitch[thiz->nSwitchLens_Type - 1].nMaxMagnification;
+// 		} else {
+// 			nSwitchRadioInit = 1.0;
+// 		}
+
+// 		//
+// 		nNextRadio = nRadio - nSwitchRadioInit;
+
+// 		// ()
+// 		nSwitchRadioRange = thiz->stLenOdm.stSwitch[nDestLens].nMaxMagnification - nSwitchRadioInit;
+
+// 		// ()
+// 		nRealRadioRange = thiz->stLenOdm.stSwitch[nDestLens].nMagnification - nRealRadioInit;
+
+// 		//
+// 		nRealRadioNext = NK_FloatTrans(2 , (nNextRadio / nSwitchRadioRange) * nRealRadioRange + nRealRadioInit);
+
+// 		NK_INFO("Goto Lens %d@%f ,Magnification %f to %f, Next (%f = %f - %f)@Range %f", thiz->nSwitchLens_Type, nRealRadioNext,
+// 			nTmpRadio, nRadio, nNextRadio, nRadio, nSwitchRadioInit, nSwitchRadioRange);
+
+// 		nRet = _DigitalZoom_Step(nRealRadioNext, nCurLenDelayTime, bGradually);
+// 	}
+
+// 	return nRet;
+// }
+
+// static int _DigitalZoom_Display(NK_Float nRadio, NK_Int nDelayTime[EN_SWITCH_LEN_TYPE_MAX_NUMBER], NK_Int bGradually)
+// {
+//     pstDigitalZoomInfo thiz = &s_stDigitalZoomInfo;
+//     NK_Int nRet = EN_DIGITALZOOM_RET_NORMAL, i = 0, dir = 1;
+//     NK_Int nDestLens = 0, nStartLens = thiz->nSwitchLens_Type, nSwitchLensNum = 0;
+//     NK_Float nNextRadio = 1.0, nTmpRadio = 1.0;
+//     NK_Int nCurLenDelayTime = nDelayTime[thiz->nSwitchLens_Type];
+
+//     NK_Float nSwitchRadioInit;
+//     NK_Float nSwitchRadioRange;
+//     NK_Float nRealRadioNext;
+//     NK_Float nRealRadioInit = 1.0;
+//     NK_Float nRealRadioRange;
+
+//     // ======== FIX 1: Add array bounds protection ========
+//     const NK_Int max_switch = ARRAY_SIZE(thiz->stLenOdm.stSwitch);  // Get actual array size (3)
+//     const NK_Int loop_limit = (thiz->nLensNum < max_switch) ? thiz->nLensNum : max_switch;
+
+//     // Find destination lens with safe iteration
+//     for(i = 0; i < loop_limit; i++)  // Critical fix: Use loop_limit instead of nLensNum
+//     {
+//         NK_INFO("nRadio %f > %f ? %d !", 
+//                nRadio, 
+//                thiz->stLenOdm.stSwitch[i].nMaxMagnification, 
+//                nRadio >= thiz->stLenOdm.stSwitch[i].nMaxMagnification);
+        
+//         if(nRadio >= thiz->stLenOdm.stSwitch[i].nMaxMagnification)
+//         {
+//             // ======== FIX 2: Prevent i+1 overflow ========
+//             const NK_Boolean is_last_index = (i == (max_switch - 1));
+//             nDestLens = (nRadio == thiz->nMagnificationMax || is_last_index) ? i : (i + 1);
+//         }
+//     }
+
+//     nSwitchLensNum = abs(nDestLens - nStartLens);
+
+//     if(nRadio < thiz->nCurMagnification)
+//     {
+//         dir = -1;
+//     }
+
+//     NK_INFO("Now Lens %d@%f Dest Lens %d@%f !", 
+//            nStartLens, thiz->nCurMagnification, nDestLens, nRadio);
+
+//     if(bGradually)
+//     {
+//         for(i = 0; i < nSwitchLensNum; i++)
+//         {
+//             nNextRadio = 1;
+//             if(dir > 0)
+//             {
+//                 nNextRadio = thiz->stLenOdm.stSwitch[nStartLens].nMagnification;
+//             }
+//             NK_INFO("Goto Lens %d@%f!", thiz->nSwitchLens_Type, nNextRadio);
+
+//             nRet = _DigitalZoom_Step(nNextRadio, nCurLenDelayTime, bGradually);
+
+//             if(nRet == EN_DIGITALZOOM_RET_STOP)
+//             {
+//                 break;
+//             }
+
+//             nStartLens += dir;
+//             _DigitalZoom_SwitchPoint_(nStartLens);
+//             nCurLenDelayTime = nDelayTime[thiz->nSwitchLens_Type];
+//         }
+//     }
+//     else
+//     {
+//         if(nSwitchLensNum > 0)
+//         {
+//             _DigitalZoom_SwitchPoint_(nDestLens);
+//         }
+//     }
+
+//     if(NK_TRUE == thiz->bStopFlag)
+//     {
+//         nRet = EN_DIGITALZOOM_RET_STOP;
+//     }
+
+//     _DigitalZoom_GetCurrent_Magnificattion(&nTmpRadio);
+//     if(!NK_FloatCmp(nRadio, nTmpRadio) && nRet == EN_DIGITALZOOM_RET_NORMAL)
+//     {
+//         nSwitchRadioInit = ((thiz->nSwitchLens_Type == 0) ? 
+//                           1.0 : 
+//                           thiz->stLenOdm.stSwitch[nDestLens - 1].nMaxMagnification);
+
+//         nNextRadio = nRadio - nSwitchRadioInit;
+//         nSwitchRadioRange = thiz->stLenOdm.stSwitch[nDestLens].nMaxMagnification - nSwitchRadioInit;
+//         nRealRadioRange = thiz->stLenOdm.stSwitch[nDestLens].nMagnification - nRealRadioInit;
+//         nRealRadioNext = NK_FloatTrans(2 , (nNextRadio / nSwitchRadioRange) * nRealRadioRange + nRealRadioInit);
+
+//         NK_INFO("Goto Lens %d@%f ,Magnification %f to %f, Next (%f = %f - %f)@Range %f", 
+//                thiz->nSwitchLens_Type, nRealRadioNext,
+//                nTmpRadio, nRadio, nNextRadio, nRadio, nSwitchRadioInit, nSwitchRadioRange);
+
+//         nRet = _DigitalZoom_Step(nRealRadioNext, nCurLenDelayTime, bGradually);
+//     }
+
+//     return nRet;
+// }
+
+#define MAX_LENS_SWITCHES 3  // Add at top of file
+
+
 static int _DigitalZoom_Display(NK_Float nRadio, NK_Int nDelayTime[EN_SWITCH_LEN_TYPE_MAX_NUMBER], NK_Int bGradually)
 {
-	pstDigitalZoomInfo thiz = &s_stDigitalZoomInfo;
-	NK_Int nRet = EN_DIGITALZOOM_RET_NORMAL, i = 0, dir = 1;
-	NK_Int nDestLens = 0, nStartLens = thiz->nSwitchLens_Type, nSwitchLensNum = 0;
-	NK_Float nNextRadio = 1.0, nTmpRadio = 1.0;
-	NK_Int nCurLenDelayTime = nDelayTime[thiz->nSwitchLens_Type];
+    pstDigitalZoomInfo thiz = &s_stDigitalZoomInfo;
+    NK_Int nRet = EN_DIGITALZOOM_RET_NORMAL, i = 0, dir = 1;
+    NK_Int nDestLens = 0, nStartLens = thiz->nSwitchLens_Type, nSwitchLensNum = 0;
+    NK_Float nNextRadio = 1.0, nTmpRadio = 1.0;
+    NK_Int nCurLenDelayTime = nDelayTime[thiz->nSwitchLens_Type];
 
-	NK_Float nSwitchRadioInit;
-	NK_Float nSwitchRadioRange;
-	NK_Float nRealRadioNext;
-	NK_Float nRealRadioInit = 1.0;
-	NK_Float nRealRadioRange;
+    NK_Float nSwitchRadioInit;
+    NK_Float nSwitchRadioRange;
+    NK_Float nRealRadioNext;
+    NK_Float nRealRadioInit = 1.0;
+    NK_Float nRealRadioRange;
 
-	//
-	for(i = 0; i < thiz->nLensNum; i++)
-	{
-		NK_INFO("nRadio %f > %f ? %d !", nRadio, thiz->stLenOdm.stSwitch[i].nMaxMagnification, nRadio >= thiz->stLenOdm.stSwitch[i].nMaxMagnification);
-		if(nRadio >= thiz->stLenOdm.stSwitch[i].nMaxMagnification)
-		{
-			nDestLens = ((nRadio == thiz->nMagnificationMax) ? i : (i+1));
-		}
-	}
+    // 1. Fix destination lens calculation with bounds checking
+    for(i = 0; i < thiz->nLensNum && i < 3; i++) // Hardcoded 3 for 3-element array
+    {
+        NK_INFO("nRadio %f > %f ? %d !", nRadio, thiz->stLenOdm.stSwitch[i].nMaxMagnification, 
+                nRadio >= thiz->stLenOdm.stSwitch[i].nMaxMagnification);
 
-	//
-	nSwitchLensNum = abs(nDestLens - nStartLens);
+        if(nRadio >= thiz->stLenOdm.stSwitch[i].nMaxMagnification)
+        {
+            // Handle last element case
+            if(i == thiz->nLensNum - 1)
+            {
+                nDestLens = i;
+                break;
+            }
+            nDestLens = (nRadio == thiz->nMagnificationMax) ? i : (i + 1);
+        }
+        else
+        {
+            break;
+        }
+    }
 
-	//
-	if(nRadio < thiz->nCurMagnification)
-	{
-		dir = -1;
-	}
+    // Manual clamp replacement for NK_CLAMP
+    nDestLens = (nDestLens < 0) ? 0 : (nDestLens >= 3) ? 2 : nDestLens; // 3 elements (0-2)
+    nSwitchLensNum = abs(nDestLens - nStartLens);
 
-	NK_INFO("Now Lens %d@%f Dest Lens %d@%f !", nStartLens, thiz->nCurMagnification, nDestLens, nRadio);
+    if(nRadio < thiz->nCurMagnification)
+    {
+        dir = -1;
+    }
 
-	//
-	if(bGradually)
-	{
-		for(i = 0; i < nSwitchLensNum; i++)
-		{
-			nNextRadio = 1;
-			if(dir > 0)
-			{
-				nNextRadio = thiz->stLenOdm.stSwitch[nStartLens].nMagnification;
-			}
-			NK_INFO("Goto Lens %d@%f!", thiz->nSwitchLens_Type, nNextRadio);
+    NK_INFO("Now Lens %d@%f Dest Lens %d@%f !", nStartLens, thiz->nCurMagnification, nDestLens, nRadio);
 
-			nRet = _DigitalZoom_Step(nNextRadio, nCurLenDelayTime, bGradually);
+    if(bGradually)
+    {
+        for(i = 0; i < nSwitchLensNum; i++)
+        {
+            nNextRadio = 1;
+            if(dir > 0)
+            {
+                // Critical bounds check before array access
+                if(nStartLens >= 3 || nStartLens < 0) // Hardcoded 3-element check
+                {
+                    NK_ERROR("Invalid lens index: %d", nStartLens);
+                    break;
+                }
+                nNextRadio = thiz->stLenOdm.stSwitch[nStartLens].nMagnification;
+            }
+            NK_INFO("Goto Lens %d@%f!", thiz->nSwitchLens_Type, nNextRadio);
 
-			if(nRet == EN_DIGITALZOOM_RET_STOP)
-			{
-				break;
+            nRet = _DigitalZoom_Step(nNextRadio, nCurLenDelayTime, bGradually);
+            if(nRet == EN_DIGITALZOOM_RET_STOP)
+            {
+                break;
+            }
 
-			}
+            nStartLens += dir;
+            // Post-increment validation
+            if(nStartLens < 0 || nStartLens >= 3) // Hardcoded 3-element check
+            {
+                NK_ERROR("Invalid lens index after increment: %d", nStartLens);
+                break;
+            }
+            _DigitalZoom_SwitchPoint_(nStartLens);
+            nCurLenDelayTime = nDelayTime[thiz->nSwitchLens_Type];
+        }
+    }
+    else
+    {
+        if(nSwitchLensNum > 0)
+        {
+            if(nDestLens >= 0 && nDestLens < 3) // Hardcoded 3-element check
+            {
+                _DigitalZoom_SwitchPoint_(nDestLens);
+            }
+            else
+            {
+                NK_ERROR("Invalid destination lens index: %d", nDestLens);
+            }
+        }
+    }
 
-			nStartLens += dir;
-			_DigitalZoom_SwitchPoint_(nStartLens);
-			nCurLenDelayTime = nDelayTime[thiz->nSwitchLens_Type];
-		}
-	}
-	else
-	{
-		if(nSwitchLensNum > 0)
-		{
-			_DigitalZoom_SwitchPoint_(nDestLens);
-		}
-	}
+    if(NK_TRUE == thiz->bStopFlag)
+    {
+        nRet = EN_DIGITALZOOM_RET_STOP;
+    }
 
-	/*  */
-	if(NK_TRUE == thiz->bStopFlag)
-	{
-		nRet = EN_DIGITALZOOM_RET_STOP;
-	}
+    _DigitalZoom_GetCurrent_Magnificattion(&nTmpRadio);
+    if(!NK_FloatCmp(nRadio, nTmpRadio) && nRet == EN_DIGITALZOOM_RET_NORMAL)
+    {
+        if(thiz->nSwitchLens_Type > 0)
+        {
+            nSwitchRadioInit = thiz->stLenOdm.stSwitch[thiz->nSwitchLens_Type - 1].nMaxMagnification;
+        }
+        else
+        {
+            nSwitchRadioInit = 1.0;
+        }
 
-	//
-	_DigitalZoom_GetCurrent_Magnificattion(&nTmpRadio);
-	if(!NK_FloatCmp(nRadio, nTmpRadio) && nRet == EN_DIGITALZOOM_RET_NORMAL)
-	{
-		//
-		nSwitchRadioInit = ((thiz->nSwitchLens_Type == 0) ? 1.0 : thiz->stLenOdm.stSwitch[nDestLens - 1].nMaxMagnification);
+        // Final validation for nDestLens
+        if(nDestLens >= 0 && nDestLens < 3) // Hardcoded 3-element check
+        {
+            nSwitchRadioRange = thiz->stLenOdm.stSwitch[nDestLens].nMaxMagnification - nSwitchRadioInit;
+            nRealRadioRange = thiz->stLenOdm.stSwitch[nDestLens].nMagnification - nRealRadioInit;
+        }
+        else
+        {
+            NK_ERROR("Invalid lens index in final calculation");
+            return -1;
+        }
 
-		//
-		nNextRadio = nRadio - nSwitchRadioInit;
+        nNextRadio = nRadio - nSwitchRadioInit;
+        nRealRadioNext = NK_FloatTrans(2, (nNextRadio / nSwitchRadioRange) * nRealRadioRange + nRealRadioInit);
 
-		// ()
-		nSwitchRadioRange = thiz->stLenOdm.stSwitch[nDestLens].nMaxMagnification - nSwitchRadioInit;
+        NK_INFO("Goto Lens %d@%f, Magnification %f to %f, Next (%f = %f - %f)@Range %f", 
+               thiz->nSwitchLens_Type, nRealRadioNext,
+               nTmpRadio, nRadio, nNextRadio, nRadio, nSwitchRadioInit, nSwitchRadioRange);
 
-		// ()
-		nRealRadioRange = thiz->stLenOdm.stSwitch[nDestLens].nMagnification - nRealRadioInit;
+        nRet = _DigitalZoom_Step(nRealRadioNext, nCurLenDelayTime, bGradually);
+    }
 
-		//
-		nRealRadioNext = NK_FloatTrans(2 , (nNextRadio / nSwitchRadioRange) * nRealRadioRange + nRealRadioInit);
-
-		NK_INFO("Goto Lens %d@%f ,Magnification %f to %f, Next (%f = %f - %f)@Range %f", thiz->nSwitchLens_Type, nRealRadioNext,
-			nTmpRadio, nRadio, nNextRadio, nRadio, nSwitchRadioInit, nSwitchRadioRange);
-
-		nRet = _DigitalZoom_Step(nRealRadioNext, nCurLenDelayTime, bGradually);
-	}
-
-	return nRet;
+    return nRet;
 }
-
 /* osd */
+
 static NK_Int _DigitalZoom_OsdEvnet_Star()
 {
 	pstDigitalZoomInfo thiz = &s_stDigitalZoomInfo;

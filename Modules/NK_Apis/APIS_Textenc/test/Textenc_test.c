@@ -6,6 +6,7 @@
 
 #include "NK_Export.h"
 
+#define TEMP_MAX_LEN 256
 
 int main(int argc, char **argv)
 {
@@ -15,8 +16,8 @@ int main(int argc, char **argv)
     char utf8buffer[256] = {0};
     char gbkbuffer[256] = {0};
 
-    uint32_t utf8_len = strlen(utf8);
-    uint32_t gbk_len = strlen(gbk);
+    uint32_t utf8_len = strnlen(utf8, TEMP_MAX_LEN);
+    uint32_t gbk_len = strnlen(gbk, TEMP_MAX_LEN);
     uint32_t utf8buffer_len = sizeof(utf8buffer);
     uint32_t gbkbuffer_len = sizeof(gbkbuffer);
 

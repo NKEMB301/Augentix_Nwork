@@ -9,6 +9,7 @@
 #include "NkEmbedded/mem_allocator.h"
 #include "NkEmbedded/tls.h"
 
+#define TEMP_MAX_LEN 256
 
 #include "Aes.h"
 
@@ -188,12 +189,12 @@ NK_Int AES_decrypt_Base64cbc128(NK_Char *input, NK_Char *output, NK_Int *outlen,
 {
 	struct AES_ctx ctx1;
 
-	if(NULL == input || NULL == output || 0 == strlen(input))
+	if(NULL == input || NULL == output || 0 == strnlen(input, TEMP_MAX_LEN))
 	{
 		return -1;
 	}
 
-	NK_Int buffLen = strlen(input)/4*3;
+	NK_Int buffLen = strnlen(input, TEMP_MAX_LEN)/4*3;
 	NK_Char *buffer = (NK_Char *)malloc(buffLen);
 	if(NULL == buffer)
 	{
@@ -244,7 +245,7 @@ NK_Int AES_encrypt_cbc128Base64(NK_Char *input, NK_Char *output, NK_Int *outlen,
 	}
 	struct AES_ctx ctx;
 	AES_init_ctx_iv(&ctx, (uint8_t *)key, (uint8_t *)iv, AES_KEYLEN_128);
-	NK_Int maclen = strlen(input) + 32;
+	NK_Int maclen = strnlen(input, TEMP_MAX_LEN) + 32;
 	NK_Char *in = (NK_Char *)malloc(maclen);
 	if(NULL == in)
 	{
@@ -252,10 +253,10 @@ NK_Int AES_encrypt_cbc128Base64(NK_Char *input, NK_Char *output, NK_Int *outlen,
 	}
 
 	memset(in, 0, maclen);
-	memcpy(in, input, strlen(input));
+	memcpy(in, input, strnlen(input, TEMP_MAX_LEN));
 
 	//padding
-	NK_Int len = strlen(in);
+	NK_Int len = strnlen(in, TEMP_MAX_LEN);
 	NK_Int verify_str_len = len/ctx.nAesKeyLen;
 #if 1
 	//padding 7
@@ -303,7 +304,7 @@ NK_Int AES_encrypt_cbc128Base64(NK_Char *input, NK_Char *output, NK_Int *outlen,
 
 	//if(NULL != output)
 	{
-		*outlen = strlen(output);
+		*outlen = strnlen(output, TEMP_MAX_LEN);
 	}
 
 	//if(NULL != in)
@@ -435,7 +436,7 @@ NK_Boolean NK_GetCertInfoFromFile(char *szCertPath, pstCertificate pstCertificat
 {
 	int nRet = NK_FALSE;
 
-	if (NULL == szCertPath || 0 == strlen(szCertPath) || NULL == pstCertificateInfo)
+	if (NULL == szCertPath || 0 == strnlen(szCertPath, TEMP_MAX_LEN) || NULL == pstCertificateInfo)
 	{
 		return NK_FALSE;
 	}

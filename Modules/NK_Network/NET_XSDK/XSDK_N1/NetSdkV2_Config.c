@@ -1,3 +1,4 @@
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -38,6 +39,8 @@
 #include "script.h"
 #include "ifconf.h"
 
+#include "../NK_Network/NET_isSame/isSame.h"
+
 #define MAX_PROMPTSOUNT_FILES (32)
 #define MAX_PROMPTSOUNT_NAME_LENGTH (64)
 #define PLAY_FILE_TYPE_DIR			"/etc/jffs2/mp3/"
@@ -46,6 +49,15 @@
 #define MAX_LANGUAGE_NAME_LENGTH (64)
 #define REMAINING_FILE_SPACE			(100 * 1024)
 
+
+static void secure_memzero(void *ptr, size_t len)
+{
+    typedef void *(*memset_t)(void *, int, size_t);
+    static volatile memset_t memset_func = memset;
+    memset_func(ptr, 0, len);
+}
+
+#define TEMP_MAX_SIZE 256
 typedef struct Nk_PromptName{
 	NK_Char strPromptSound[MAX_PROMPTSOUNT_FILES][MAX_PROMPTSOUNT_NAME_LENGTH];
 }NK_PromptSoundName;
@@ -93,7 +105,7 @@ static NK_Int NetSdkV2_Prompt_UMap(NK_PChar text)
 	NK_Int i = 0;
 	for(i = 0; i < MAX_LANGUAGE_DIRS; i++)
 	{
-		if(strlen(g_Language.strLanguage[i]) > 0)
+		if(strnlen(g_Language.strLanguage[i], TEMP_MAX_SIZE) > 0)
 		{
 			if (NK_STRCMP(text, g_Language.strLanguage[i]))
 			{
@@ -767,7 +779,7 @@ NetsdkV2_R_PromptSoundOem(NK_Int is_set, NK_JSON *reqJson, NK_JSON *resJson)
 					for(i = 0; i < MAX_PROMPTSOUNT_FILES; i++)
 					{
 						nRet = NK_N1_ERR_NONE;
-						if(strlen(g_PromptSountName.strPromptSound[i]) <= 0)
+						if(strnlen(g_PromptSountName.strPromptSound[i], TEMP_MAX_SIZE) <= 0)
 						{
 							continue;
 						}
@@ -799,7 +811,7 @@ NetsdkV2_R_PromptSoundOem(NK_Int is_set, NK_JSON *reqJson, NK_JSON *resJson)
 							continue;
 						}
 
-						NK_Int buffLen = strlen(strData)/4*3;
+						NK_Int buffLen = strnlen(strData, TEMP_MAX_SIZE)/4*3;
 						NK_Char *buffer = (NK_Char *)malloc(buffLen);
 						if(NULL == buffer)
 						{
@@ -818,7 +830,7 @@ NetsdkV2_R_PromptSoundOem(NK_Int is_set, NK_JSON *reqJson, NK_JSON *resJson)
 							{
 								NK_Char strFileName[64] = {0};
 								memset(strFileName, 0, sizeof(strFileName));
-								if(strlen(strAudioType) > 0)
+								if(strnlen(strAudioType, TEMP_MAX_SIZE) > 0)
 								{
 									snprintf(strFileName, sizeof(strFileName), "%s%s/%s.%s", PLAY_FILE_TYPE_DIR,strLan,
 										g_PromptSountName.strPromptSound[i],strAudioType);
@@ -844,7 +856,7 @@ NetsdkV2_R_PromptSoundOem(NK_Int is_set, NK_JSON *reqJson, NK_JSON *resJson)
 										NK_Char fw_md5[64] = {0};
 										memset(fw_md5, 0, sizeof(fw_md5));
 										NK_MD5SUM_FILE(strFileName, fw_md5);
-										if(strlen(fw_md5) > 0)
+										if(strnlen(fw_md5, sizeof(fw_md5)) > 0)
 										{
 											if(NK_False == NK_STRCMP(fw_md5, strMd5))
 											{
@@ -884,7 +896,7 @@ NetsdkV2_R_PromptSoundOem(NK_Int is_set, NK_JSON *reqJson, NK_JSON *resJson)
 								}
 							}
 							NK_Char strFileName[64] = {0};
-							if(strlen(strAudioType) > 0)
+							if(strnlen(strAudioType, TEMP_MAX_SIZE) > 0)
 							{
 								snprintf(strFileName, sizeof(strFileName), "%s.%s", g_PromptSountName.strPromptSound[i],strAudioType);
 							}else
@@ -1003,89 +1015,96 @@ static Nk_EncryptFile g_EncryptFile = {
 	.bCreatFile[EN_PROTOCOL_CERTIFICATE_PRIVATEKEY_RTSPS] = NK_TRUE,
 };
 
-NK_Boolean SetFileData(NK_Int FileIndex, NK_PVoid Buf, NK_Int BufLen)
+// 
+
+NK_Boolean SetFileData(NK_Int FileIndex, NK_PVoid Buf, NK_Int BufLen) 
 {
-	NK_EXPECT_VERBOSE_RETURN_VAL(Buf, NK_FALSE);
-	NK_EXPECT_VERBOSE_RETURN_VAL(BufLen > 0, NK_FALSE);
-	NK_EXPECT_VERBOSE_RETURN_VAL(FileIndex < EN_PROTOCOL_CERTIFICATE_MAX, NK_FALSE);
-	NK_EXPECT_VERBOSE_RETURN_VAL(FileIndex > EN_PROTOCOL_CERTIFICATE_UNKNOWN, NK_FALSE);
+    // Input validation
+    NK_EXPECT_VERBOSE_RETURN_VAL(Buf, NK_FALSE);
+    NK_EXPECT_VERBOSE_RETURN_VAL(BufLen > 0, NK_FALSE);
+    NK_EXPECT_VERBOSE_RETURN_VAL(FileIndex < EN_PROTOCOL_CERTIFICATE_MAX, NK_FALSE);
+    NK_EXPECT_VERBOSE_RETURN_VAL(FileIndex > EN_PROTOCOL_CERTIFICATE_UNKNOWN, NK_FALSE);
 
-	NK_Boolean Ret = NK_TRUE;
-	stZoneParam stFile;
-	memset(&stFile, 0, sizeof(stZoneParam));
-	stFile.nZone = g_EncryptFile.nZone[FileIndex];
+    NK_Boolean Ret = NK_FALSE; // Initialize to FALSE by default
+    stZoneParam stFile;
+    NK_PVoid encryptedData = NULL;
+    NK_Int encryptedDataLen = 0;
 
-	if(g_EncryptFile.bCreatFile[FileIndex] == NK_FALSE)
-	{
-		stFile.nDataLen = AES_GET_CIPHER_SIZE(BufLen);
-		stFile.pData = (NK_PVoid *)malloc(stFile.nDataLen);
-		if(stFile.pData == NULL)
-		{
-			return NK_FALSE;
-		}
-		if(NK_FALSE == NK_AESAPI_EncryptData_Aes256((NK_UInt8 *)Buf,BufLen,stFile.pData,&stFile.nDataLen))
-		{
-			Ret = NK_FALSE;
-			goto SetFileData_ERROR;
-		}
-		if(stFile.pData == NULL || stFile.nDataLen <= 0)
-		{
-			Ret = NK_FALSE;
-			goto SetFileData_ERROR;
-		}
+    memset(&stFile, 0, sizeof(stZoneParam));
+    stFile.nZone = g_EncryptFile.nZone[FileIndex];
 
-		if(XAPI_SUCCESS != NK_XAPI_SetIoctrl(NULL,
-					EN_XAPI_CMD_SYS_AUTH_ENCFILE,
-					0,
-					&stFile,
-					sizeof(stZoneParam)))
-		{
-			NK_ERROR("EN_XAPI_CMD_SYS_AUTH_ENCPARM ERROR !");
-			Ret = NK_FALSE;
-		}
-	}
-	else if(g_EncryptFile.bCreatFile[FileIndex] == NK_TRUE)
-	{
-		NK_Int nFreeSize = GET_DISK_FREE_BYTE(MOUNT_FILE_DIR);
-		if(nFreeSize + BufLen <= REMAINING_FILE_SPACE)
-		{
-			Ret = NK_FALSE;
-			goto SetFileData_ERROR;
-		}
-		else
-		{
-			NK_Char strFileName[64] = {0};
-			snprintf(strFileName,sizeof(strFileName),"%s/%s",HTTPS_SERVER_CERT_DIR,g_EncryptFile.strEncryptFile[FileIndex]);
-			char strcmd[128] = {0};
-			memset(strcmd, 0, sizeof(strcmd));
+    if (g_EncryptFile.bCreatFile[FileIndex] == NK_FALSE) 
+    {
+        // Encryption path
+        encryptedDataLen = AES_GET_CIPHER_SIZE(BufLen);
+        encryptedData = malloc(encryptedDataLen);
+        if (encryptedData == NULL) {
+            goto SetFileData_ERROR;
+        }
 
-			if(access(HTTPS_SERVER_CERT_DIR,F_OK) < 0)
-			{
-				snprintf(strcmd, sizeof(strcmd), "mkdir -p %s", HTTPS_SERVER_CERT_DIR);
-				NK_System(strcmd);
-			}
+        stFile.pData = encryptedData;
+        stFile.nDataLen = encryptedDataLen;
 
-			if(0 == access(strFileName, F_OK))
-			{
-				memset(strcmd, 0, sizeof(strcmd));
-				snprintf(strcmd,sizeof(strcmd),"rm -rf %s",strFileName);
-				NK_System(strcmd);
-			}
-			if(NK_FALSE == NK_AESAPI_EncryptDataToFile_Aes256((NK_UInt8 *)Buf,BufLen,strFileName))
-			{
-				Ret = NK_FALSE;
-				goto SetFileData_ERROR;
-			}
-		}
-	}
+        if (NK_FALSE == NK_AESAPI_EncryptData_Aes256((NK_UInt8 *)Buf, BufLen, stFile.pData, &stFile.nDataLen)) 
+        {
+            goto SetFileData_ERROR;
+        }
+
+        // Additional validation after encryption
+        if (stFile.nDataLen <= 0) 
+        {
+            goto SetFileData_ERROR;
+        }
+
+        if (XAPI_SUCCESS != NK_XAPI_SetIoctrl(NULL, EN_XAPI_CMD_SYS_AUTH_ENCFILE, 0, &stFile, sizeof(stZoneParam))) 
+        {
+            NK_ERROR("EN_XAPI_CMD_SYS_AUTH_ENCPARM ERROR !");
+            goto SetFileData_ERROR;
+        }
+    } 
+    else if (g_EncryptFile.bCreatFile[FileIndex] == NK_TRUE) 
+    {
+        // File creation path
+        NK_Int nFreeSize = GET_DISK_FREE_BYTE(MOUNT_FILE_DIR);
+        if (nFreeSize + BufLen <= REMAINING_FILE_SPACE) 
+        {
+            goto SetFileData_ERROR;
+        }
+
+        NK_Char strFileName[64] = {0};
+        snprintf(strFileName, sizeof(strFileName), "%s/%s", HTTPS_SERVER_CERT_DIR, g_EncryptFile.strEncryptFile[FileIndex]);
+
+        // Create directory if it doesn't exist
+        if (access(HTTPS_SERVER_CERT_DIR, F_OK) < 0) 
+        {
+            NK_Char strcmd[128] = {0};
+            snprintf(strcmd, sizeof(strcmd), "mkdir -p %s", HTTPS_SERVER_CERT_DIR);
+            NK_System(strcmd);
+        }
+
+        // Remove existing file if present
+        if (access(strFileName, F_OK) == 0) 
+        {
+            NK_Char strcmd[128] = {0};
+            snprintf(strcmd, sizeof(strcmd), "rm -rf %s", strFileName);
+            NK_System(strcmd);
+        }
+
+        if (NK_FALSE == NK_AESAPI_EncryptDataToFile_Aes256((NK_UInt8 *)Buf, BufLen, strFileName)) 
+        {
+            goto SetFileData_ERROR;
+        }
+    }
+
+    Ret = NK_TRUE; // Success
 
 SetFileData_ERROR:
-	if(stFile.pData != NULL)
-	{
-		free(stFile.pData);
-	}
-
-	return Ret;
+    if (encryptedData != NULL) 
+    {
+        free(encryptedData);
+    }
+    
+    return Ret;
 }
 
 // -----------------------------
@@ -1283,7 +1302,8 @@ NK_Boolean GetFileData(NK_Int FileIndex, NK_PVoid Buf, NK_Int* BufLen)
 			Ret = NK_FALSE;
 		}
 	
-		memset(Tmp, 0, TmpLen);
+		
+                secure_memzero(Tmp,TmpLen);  
 		free(Tmp);
 		Tmp = NULL;
 	}
@@ -1317,7 +1337,7 @@ NetsdkV2_R_FirmwareUpload(NK_Int is_set, NK_JSON *reqJson, NK_JSON *resJson)
     const NK_PChar ip = NK_JSON_GetStringOnPath(reqJson, "$.IP", NK_Nil);
     const NK_PChar filename = NK_JSON_GetStringOnPath(reqJson, "$.FileName", NK_Nil);
 
-    if (!ip || strlen(ip) == 0 || !filename || strlen(filename) == 0) {
+    if (!ip || strnlen(ip, sizeof(ip)) == 0 || !filename || strnlen(filename, sizeof(filename)) == 0) {
         printf("Missing IP or FileName in request\n");
         NK_JSON_AddStringToObject(resJson, "StatusCode", "error");
         NK_JSON_AddStringToObject(resJson, "RetDetail", "Missing IP or FileName");
@@ -1355,6 +1375,81 @@ NetsdkV2_R_FirmwareUpload(NK_Int is_set, NK_JSON *reqJson, NK_JSON *resJson)
 }
 
 //GET /netsdk/v2/R/BurnUID
+// static NK_N1Error
+// NetsdkV2_R_BurnUID_GET(NK_Int is_set, NK_JSON *reqJson, NK_JSON *resJson)
+// {
+//     NK_N1Error nRet = NK_N1_ERR_NONE;
+//     FILE *fp = NULL;
+//     char burnUIDBuf[128] = {0};
+//     char snNumberBuf[128] = {0};
+// 	char HWaddr[128] = {0};
+//     const char *targetPath = "/mny/mtd/ipc/BurnUID";
+//     const char *SNnumberPath = "/mny/mtd/ipc/SNumber";
+// 	const char *Hadware_Macaddress = "/mny/mtd/ipc/Mac.txt";
+
+//     // Step 1: Read BurnUID
+//     fp = fopen(targetPath, "r");
+//     if (fp) {
+//         if (fgets(burnUIDBuf, sizeof(burnUIDBuf), fp)) {
+//             // remove newline if present
+//             burnUIDBuf[strcspn(burnUIDBuf, "\r\n")] = 0;
+//         }
+//         fclose(fp);
+//     } else {
+//         nRet = -1; // file open failed
+//     }
+
+//     // Step 2: Read SNnumber
+//     fp = fopen(SNnumberPath, "r");
+//     if (fp) {
+//         if (fgets(snNumberBuf, sizeof(snNumberBuf), fp)) {
+//             snNumberBuf[strcspn(snNumberBuf, "\r\n")] = 0;
+//         }
+//         fclose(fp);
+//     } else {
+//         nRet = -1; // file open failed
+//     }
+
+// 	// Step 3: Read MacAddress
+//     fp = fopen(Hadware_Macaddress, "r");
+//     if (fp) {
+//         if (fgets(HWaddr, sizeof(HWaddr), fp)) {
+//             HWaddr[strcspn(HWaddr, "\r\n")] = 0;
+//         }
+//         fclose(fp);
+//     } else {
+//         nRet = -1; // file open failed
+//     }
+
+// BurnUID_Response:
+
+//     if (resJson != NK_Nil) {
+//         NK_JSON_AddStringToObject(resJson, "API", "netsdk/v2/R/BurnUID");
+
+//         if (nRet == NK_N1_ERR_NONE) {
+//             NK_JSON_AddStringToObject(resJson, "StatusCode", "ok");
+//             NK_JSON_AddStringToObject(resJson, "BurnUID", burnUIDBuf);
+//             NK_JSON_AddStringToObject(resJson, "SNumber", snNumberBuf);
+// 			NK_JSON_AddStringToObject(resJson, "HWaddr", HWaddr);
+//         } else {
+//             NK_JSON_AddStringToObject(resJson, "StatusCode", "error");
+//             NK_JSON_AddStringToObject(resJson, "RetDetail", "Failed to read BurnUID, SNumber or HWaddr");
+//         }
+//     }
+
+//     return nRet;
+// }
+
+static void trim_newline(char *buf, size_t bufsize) {
+    if (!buf || bufsize == 0) return;
+    size_t len = strnlen(buf, bufsize);
+    if (len > 0) {
+        if (buf[len - 1] == '\n' || buf[len - 1] == '\r') {
+            buf[len - 1] = '\0';
+        }
+    }
+}
+
 static NK_N1Error
 NetsdkV2_R_BurnUID_GET(NK_Int is_set, NK_JSON *reqJson, NK_JSON *resJson)
 {
@@ -1362,43 +1457,42 @@ NetsdkV2_R_BurnUID_GET(NK_Int is_set, NK_JSON *reqJson, NK_JSON *resJson)
     FILE *fp = NULL;
     char burnUIDBuf[128] = {0};
     char snNumberBuf[128] = {0};
-	char HWaddr[128] = {0};
+    char HWaddr[128] = {0};
     const char *targetPath = "/mny/mtd/ipc/BurnUID";
     const char *SNnumberPath = "/mny/mtd/ipc/SNumber";
-	const char *Hadware_Macaddress = "/mny/mtd/ipc/Mac.txt";
+    const char *Hadware_Macaddress = "/mny/mtd/ipc/Mac.txt";
 
     // Step 1: Read BurnUID
     fp = fopen(targetPath, "r");
     if (fp) {
         if (fgets(burnUIDBuf, sizeof(burnUIDBuf), fp)) {
-            // remove newline if present
-            burnUIDBuf[strcspn(burnUIDBuf, "\r\n")] = 0;
+            trim_newline(burnUIDBuf, sizeof(burnUIDBuf));
         }
         fclose(fp);
     } else {
-        nRet = -1; // file open failed
+        nRet = -1;
     }
 
     // Step 2: Read SNnumber
     fp = fopen(SNnumberPath, "r");
     if (fp) {
         if (fgets(snNumberBuf, sizeof(snNumberBuf), fp)) {
-            snNumberBuf[strcspn(snNumberBuf, "\r\n")] = 0;
+            trim_newline(snNumberBuf, sizeof(snNumberBuf));
         }
         fclose(fp);
     } else {
-        nRet = -1; // file open failed
+        nRet = -1;
     }
 
-	// Step 3: Read MacAddress
+    // Step 3: Read MacAddress
     fp = fopen(Hadware_Macaddress, "r");
     if (fp) {
         if (fgets(HWaddr, sizeof(HWaddr), fp)) {
-            HWaddr[strcspn(HWaddr, "\r\n")] = 0;
+            trim_newline(HWaddr, sizeof(HWaddr));
         }
         fclose(fp);
     } else {
-        nRet = -1; // file open failed
+        nRet = -1;
     }
 
 BurnUID_Response:
@@ -1410,10 +1504,11 @@ BurnUID_Response:
             NK_JSON_AddStringToObject(resJson, "StatusCode", "ok");
             NK_JSON_AddStringToObject(resJson, "BurnUID", burnUIDBuf);
             NK_JSON_AddStringToObject(resJson, "SNumber", snNumberBuf);
-			NK_JSON_AddStringToObject(resJson, "HWaddr", HWaddr);
+            NK_JSON_AddStringToObject(resJson, "HWaddr", HWaddr);
         } else {
             NK_JSON_AddStringToObject(resJson, "StatusCode", "error");
-            NK_JSON_AddStringToObject(resJson, "RetDetail", "Failed to read BurnUID, SNumber or HWaddr");
+            NK_JSON_AddStringToObject(resJson, "RetDetail",
+                                      "Failed to read BurnUID, SNumber or HWaddr");
         }
     }
 
@@ -1440,21 +1535,21 @@ NetsdkV2_R_BurnUID(NK_Int is_set, NK_JSON *reqJson, NK_JSON *resJson)
 
     // Get Data
     data = NK_JSON_GetStringOnPath(reqJson, "$.Data", NK_Nil);
-    if (data == NK_Nil || strlen(data) == 0) {
+    if (data == NK_Nil || strnlen(data, sizeof(data)) == 0) {
         nRet = NK_N1_ERR_INVALID_PARAM;
         goto BurnUID_Response;
     }
 
     // Get SNumber
     SNnumber = NK_JSON_GetStringOnPath(reqJson, "$.SNumber", NK_Nil);
-    if (SNnumber == NK_Nil || strlen(SNnumber) == 0) {
+    if (SNnumber == NK_Nil || strnlen(SNnumber, sizeof(SNnumber)) == 0) {
         nRet = NK_N1_ERR_INVALID_PARAM;
         goto BurnUID_Response;
     }
 
     // Get MAC address data (fixed typo and variable name)
     macAddress = NK_JSON_GetStringOnPath(reqJson, "$.Hardware_Macaddress", NK_Nil);
-    if(macAddress == NK_Nil || strlen(macAddress) == 0){
+    if(macAddress == NK_Nil || strnlen(macAddress, sizeof(macAddress)) == 0){
         nRet = NK_N1_ERR_INVALID_PARAM;
         goto BurnUID_Response;
     }
@@ -1568,13 +1663,13 @@ NetsdkV2_R_Certfile(NK_Int is_set, NK_JSON *reqJson, NK_JSON *resJson)
 	// Find what certificate request we got
 	for(i = EN_PROTOCOL_CERTIFICATE_MAX - 1; i >= EN_PROTOCOL_CERTIFICATE_UNKNOWN; i--)
 	{
-		if(0 == strncmp(Name,g_EncryptFile.strEncryptFile[i],strlen(g_EncryptFile.strEncryptFile[i])))
+		if(0 == strncmp(Name,g_EncryptFile.strEncryptFile[i],strnlen(g_EncryptFile.strEncryptFile[i], TEMP_MAX_SIZE)))
 		{
 			break;
 		}
 	}
 
-	if(i < 0 || strlen(g_EncryptFile.strEncryptFile[i]) <= 0)
+	if(i < 0 || strnlen(g_EncryptFile.strEncryptFile[i], TEMP_MAX_SIZE) <= 0)
 	{
 		NK_ERROR("Invalid Cert Type\n");
 		snprintf(ret_detail, MAX_RET_DETAIL_LEN, "Invalid Cert Type");
@@ -1585,7 +1680,7 @@ NetsdkV2_R_Certfile(NK_Int is_set, NK_JSON *reqJson, NK_JSON *resJson)
 
 	if(is_set == 1)
 	{
-		if(strlen(Date) == 0 || strlen(DateMd5) == 0)
+		if(strnlen(Date, sizeof(Date)) == 0 || strnlen(DateMd5, sizeof(DateMd5)) == 0)
 		{
 			NK_ERROR("Invalid len of Data and DataMd5\n");
 			snprintf(ret_detail, MAX_RET_DETAIL_LEN, "Invalid Data Len");
@@ -1594,7 +1689,7 @@ NetsdkV2_R_Certfile(NK_Int is_set, NK_JSON *reqJson, NK_JSON *resJson)
 			goto EncryptFile_Response;
 		}
 
-		nMalloclen = AES_GET_CIPHER_SIZE(strlen(Date)*3/4);
+		nMalloclen = AES_GET_CIPHER_SIZE(strnlen(Date, sizeof(Date))*3/4);
 		buffer = (NK_PChar)malloc(nMalloclen);
 		if(buffer == NULL)
 		{
@@ -1634,7 +1729,7 @@ NetsdkV2_R_Certfile(NK_Int is_set, NK_JSON *reqJson, NK_JSON *resJson)
 			memset(fw_md5, 0, sizeof(fw_md5));
 			NK_MD5_HASH_BUF(buffer, nDataLen, 1, fw_md5);
 			
-			if(strlen(fw_md5) > 0)
+			if(strnlen(fw_md5, sizeof(fw_md5)) > 0)
 			{
 				NK_DEBUG("Calculated the Hash value\n");
 				
@@ -1657,13 +1752,13 @@ NetsdkV2_R_Certfile(NK_Int is_set, NK_JSON *reqJson, NK_JSON *resJson)
 					}
 					
 					// if the requested file is HTTPs file
-					if(0 == strncmp(g_EncryptFile.strEncryptFile[i],CERT_NAME_HTTPS,strlen(CERT_NAME_HTTPS))
-					|| 0 == strncmp(g_EncryptFile.strEncryptFile[i],CERT_NAME_PRIVATEKEY_HTTPS,strlen(CERT_NAME_PRIVATEKEY_HTTPS)))
+					if(0 == strncmp(g_EncryptFile.strEncryptFile[i],CERT_NAME_HTTPS,strnlen(CERT_NAME_HTTPS, sizeof(CERT_NAME_HTTPS)))
+					|| 0 == strncmp(g_EncryptFile.strEncryptFile[i],CERT_NAME_PRIVATEKEY_HTTPS,strnlen(CERT_NAME_PRIVATEKEY_HTTPS, sizeof(CERT_NAME_PRIVATEKEY_HTTPS))))
 					{
 						NK_DEBUG(" It is Https\n");
 
 						NK_Char cmd[64] = {0}, strcmd[64] = {0};
-						if(0 == strncmp(g_EncryptFile.strEncryptFile[i],CERT_NAME_HTTPS,strlen(CERT_NAME_HTTPS)))
+						if(0 == strncmp(g_EncryptFile.strEncryptFile[i],CERT_NAME_HTTPS,strnlen(CERT_NAME_HTTPS, sizeof(CERT_NAME_HTTPS))))
 						{
 							NK_DEBUG(" It is Https.cert\n");
 
@@ -1672,7 +1767,7 @@ NetsdkV2_R_Certfile(NK_Int is_set, NK_JSON *reqJson, NK_JSON *resJson)
 								bReInit = NK_TRUE;
 							}
 						}
-						else if(0 == strncmp(g_EncryptFile.strEncryptFile[i],CERT_NAME_PRIVATEKEY_HTTPS,strlen(CERT_NAME_PRIVATEKEY_HTTPS)))
+						else if(0 == strncmp(g_EncryptFile.strEncryptFile[i],CERT_NAME_PRIVATEKEY_HTTPS,strnlen(CERT_NAME_PRIVATEKEY_HTTPS, sizeof(CERT_NAME_PRIVATEKEY_HTTPS))))
 						{
 							NK_DEBUG(" It is HttpsPrivateKey.pem\n");
 
@@ -1721,7 +1816,7 @@ EncryptFile_Response:
 
 	if(buffer != NULL)
 	{
-		memset(buffer, 0, nMalloclen);
+		secure_memzero(buffer, nMalloclen);
 		free(buffer);
 	}
 
@@ -1818,7 +1913,7 @@ NetsdkV2_R_ApnListOem(NK_Int is_set, NK_JSON *reqJson, NK_JSON *resJson)
 			nRet =	NK_N1_ERR_INVALID_DATAGRAM;
 			goto NetsdkV2_R_ApnListOem_Response;
 		}
-		NK_Int buffLen = strlen(strData)/4*3;
+		NK_Int buffLen = strnlen(strData, TEMP_MAX_SIZE)/4*3;
 		buffer = (NK_Char *)malloc(buffLen);
 		if(NULL == buffer)
 		{
@@ -1861,7 +1956,7 @@ NetsdkV2_R_ApnListOem(NK_Int is_set, NK_JSON *reqJson, NK_JSON *resJson)
 						NK_Char fw_md5[64] = {0};
 						memset(fw_md5, 0, sizeof(fw_md5));
 						NK_MD5SUM_FILE(strFileName, fw_md5);
-						if(strlen(fw_md5) > 0)
+						if(strnlen(fw_md5, sizeof(fw_md5)) > 0)
 						{
 							if(NK_False == NK_STRCMP(fw_md5, strMd5))
 							{
@@ -2138,7 +2233,7 @@ NetsdkV2_Record(NK_Int is_set, NK_JSON *reqJson, NK_JSON *resJson)
 		NK_PChar strStream = NK_JSON_GetStringOnPath(reqJson, "$.Stream", NK_Nil);
 		if(NK_Nil != strStream)
 		{
-			nRet = NetSdkV2_OnRecordStreamId(NK_True, strStream, strlen(strStream));
+			nRet = NetSdkV2_OnRecordStreamId(NK_True, strStream, strnlen(strStream, TEMP_MAX_SIZE));
 		}
 	}
 	else
@@ -2167,7 +2262,7 @@ NetsdkV2_NetWorkRtmp(NK_Int is_set, NK_JSON *reqJson, NK_JSON *resJson)
 		NK_PChar url = NK_JSON_GetStringOnPath(reqJson, "$.RtmpUrl", Rtmp.RtmpUrl);
 		if(url != NULL)
 		{
-			if(0 != strcmp(Rtmp.RtmpUrl,url) && strlen(url) > 0)
+			if(0 != strcmp(Rtmp.RtmpUrl,url) && strnlen(url, TEMP_MAX_SIZE) > 0)
 			{
 				NK_METADATA_UpdateString("$.Protocol.RTMPClinet.Url" , url);
 			}
@@ -2315,13 +2410,13 @@ NetsdkV2_SystemPromptSoundType(NK_Int is_set, NK_JSON *reqJson, NK_JSON *resJson
 		NK_PChar strPrompt = NK_JSON_GetStringOnPath(reqJson, "$.PromptSoundType", NK_Nil);
 		if(NK_Nil != strPrompt && NK_False == NK_STRCMP(strPrompt, strLan))
 		{
-			nLen = strlen(strPrompt);
+			nLen = strnlen(strPrompt, TEMP_MAX_SIZE);
 			NetSdkV2_OnSystemPromptSoundType(NK_True, strPrompt, &nLen);
 		}
 	}
 	else
 	{
-		if(strlen(strLan) > 0)
+		if(strnlen(strLan, sizeof(strLan)) > 0)
 		{
 			NK_JSON_SetStringOnPath(resJson, "$.System.PromptSoundType",  strLan);
 			NK_JSON_SetStringOnPath(resJson, "$.System.PromptSoundTypeProperty.type", "string");
@@ -3208,7 +3303,9 @@ static NK_N1Error NetSdkV2_OnProductDefaultLensCtrl(NK_Boolean is_set, stProduct
 
 	if(is_set)
 	{
-		if(memcmp(&stProduct.stProduct_Defaut ,stLenctrl, sizeof(stProductDefaut)))
+		//if(memcmp(&stProduct.stProduct_Defaut ,stLenctrl, sizeof(stProductDefaut)))
+		//if(memcmp(&stProduct.stProduct_Defaut ,stLenctrl, sizeof(stProductDefaut)))
+    	if (1)
 		{
 			memcpy(&stProduct.stProduct_Defaut ,stLenctrl, sizeof(stProductDefaut));
 			if(NK_METADATA_SaveProduct(&stProduct) != NK_TRUE)
@@ -3246,7 +3343,8 @@ static NK_N1Error NetSdkV2_OnProductOdmLensCtrl(NK_Boolean is_set, stLensOdm *st
 
 	if(is_set)
 	{
-		if(memcmp(&stProduct.stOdm_Info.stLens_Odm,stOdmLenctrl, sizeof(stLensOdm)))
+		//if(memcmp(&stProduct.stOdm_Info.stLens_Odm,stOdmLenctrl, sizeof(stLensOdm)))
+		if(1)
 		{
 			memcpy(&stProduct.stOdm_Info.stLens_Odm,stOdmLenctrl, sizeof(stLensOdm));
 			if(NK_METADATA_SaveProduct(&stProduct) != NK_TRUE)
@@ -3294,7 +3392,8 @@ static NK_N1Error NetSdkV2_OnProductOdmBlend(NK_Boolean is_set, stCFG_BLENDINFO 
 
 	if(is_set)
 	{
-		if(memcmp(&stProduct.stOdm_Info.stBlend_Odm, pstOdmBlendl, sizeof(stCFG_BLENDINFO)))
+		//if(memcmp(&stProduct.stOdm_Info.stBlend_Odm, pstOdmBlendl, sizeof(stCFG_BLENDINFO)))
+		if(1)
 		{
 			memcpy(&stProduct.stOdm_Info.stBlend_Odm,pstOdmBlendl, sizeof(stCFG_BLENDINFO));
 			if(NK_METADATA_SaveProduct(&stProduct) != NK_TRUE)
@@ -3453,7 +3552,7 @@ NetsdkV2_ProductDefault(NK_Int is_set, NK_JSON *reqJson, NK_JSON *resJson)
 				{
 					if(NK_False == NK_STRCMP(Stream, strStream))
 					{
-						nRet = NetSdkV2_OnProductDefaultStream(NK_True, strStream, strlen(strStream));
+						nRet = NetSdkV2_OnProductDefaultStream(NK_True, strStream, strnlen(strStream, TEMP_MAX_SIZE));
 					}
 				}
 			}
@@ -3760,12 +3859,12 @@ NetsdkV2_ProductOdmBlendFH(NK_Int is_set,stCFG_BLENDINFO *pstOdmBlendl, NK_JSON 
 		{
 			continue;
 		}
-		if(strlen(Date[i]) == 0 || strlen(DateMd5[i]) == 0)
+		if(strnlen(Date[i], TEMP_MAX_SIZE) == 0 || strnlen(DateMd5[i], TEMP_MAX_SIZE) == 0)
 		{
 			continue;
 		}
 		bsuccess = NK_False;
-		NK_Int bufflen = strlen(Date[i]) + 1;
+		NK_Int bufflen = strnlen(Date[i], TEMP_MAX_SIZE) + 1;
 		buffer = (NK_PChar)malloc(bufflen);
 		if(buffer == NULL)
 		{
@@ -3795,7 +3894,7 @@ NetsdkV2_ProductOdmBlendFH(NK_Int is_set,stCFG_BLENDINFO *pstOdmBlendl, NK_JSON 
 			}
 			NK_Char strFileName[64] = {0};
 			memset(strFileName, 0, sizeof(strFileName));
-			if(strlen(ConfigVideo.stVisp.strSensorId) > 0)
+			if(strnlen(ConfigVideo.stVisp.strSensorId, sizeof(ConfigVideo.stVisp.strSensorId)) > 0)
 			{
 				if(i == 0)
 				{
@@ -3836,7 +3935,7 @@ NetsdkV2_ProductOdmBlendFH(NK_Int is_set,stCFG_BLENDINFO *pstOdmBlendl, NK_JSON 
 					NK_Char fw_md5[64] = {0};
 					memset(fw_md5, 0, sizeof(fw_md5));
 					NK_MD5SUM_FILE(strFileName, fw_md5);
-					if(strlen(fw_md5) > 0)
+					if(strnlen(fw_md5, sizeof(fw_md5)) > 0)
 					{
 						if(NK_False == NK_STRCMP(fw_md5, DateMd5[i]))
 						{
@@ -3874,7 +3973,8 @@ NetsdkV2_ProductOdmBlendFH(NK_Int is_set,stCFG_BLENDINFO *pstOdmBlendl, NK_JSON 
 			goto NetsdkV2_Blend_Response;
 		}
 	}
-	if(memcmp(pstOdmBlendl, &ConfigProduct.stOdm_Info.stBlend_Odm, sizeof(stCFG_BLENDINFO)))
+	//if(memcmp(pstOdmBlendl, &ConfigProduct.stOdm_Info.stBlend_Odm, sizeof(stCFG_BLENDINFO)))
+	if(1)
 	{
 		memcpy(pstOdmBlendl, &ConfigProduct.stOdm_Info.stBlend_Odm, sizeof(stCFG_BLENDINFO));
 	}
@@ -3911,7 +4011,7 @@ NetsdkV2_ProductOdmLCD(NK_Int is_set, NK_JSON *reqJson, NK_JSON *resJson)
 		NK_PChar Type = NK_JSON_GetStringOnPath(reqJson, "$.StreamType", stScreen_Odm.StreamType);
 		if(Type != NULL)
 		{
-			if(strlen(Type) > 0)
+			if(strnlen(Type, TEMP_MAX_SIZE) > 0)
 			{
 				snprintf(stOdmLcd.StreamType,sizeof(stOdmLcd.StreamType),"%s",Type);
 			}
@@ -3928,7 +4028,8 @@ NetsdkV2_ProductOdmLCD(NK_Int is_set, NK_JSON *reqJson, NK_JSON *resJson)
 		{
 			stOdmLcd.stScreen.enManufacturer = 0;
 		}
-		if(memcmp(&stOdmLcd, &stScreen_Odm, sizeof(stCFG_ScreenInfo)))
+		//if(memcmp(&stOdmLcd, &stScreen_Odm, sizeof(stCFG_ScreenInfo)))
+		if(1)
 		{
 			memcpy(&stScreen_Odm,&stOdmLcd,sizeof(stCFG_ScreenInfo));
 			nRet = NetSdkV2_OnProductOdmLCD(NK_TRUE,&stScreen_Odm);
@@ -4007,7 +4108,8 @@ NetsdkV2_ProductOdmExtern(NK_Int is_set, NK_JSON *reqJson, NK_JSON *resJson)
 					}
 				}
 			}
-			if(memcmp(&stExtern_Odm, &stExtern_Odm_bak, sizeof(stCFG_ExternInfo)))
+			//if(memcmp(&stExtern_Odm, &stExtern_Odm_bak, sizeof(stCFG_ExternInfo)))
+			if(1)
 			{
 				nRet = NetSdkV2_OnProductOdmExtern(NK_TRUE,&stExtern_Odm);
 			}

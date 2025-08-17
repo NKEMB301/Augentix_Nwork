@@ -99,7 +99,7 @@ static NK_Int APIS_SoftProbe_GetGsm(NK_SOFTPROBE_GSM_S *pGsmInfo, int nChn)
 			{
 				NK_ERROR("get apn fail!");
 			}
-			if(strlen(szApn) > 0)
+			if(strnlen(szApn, sizeof(szApn)) > 0)
 			{
 				NK_DEBUG("net apn:%s", szApn);
 				snprintf(pGsmInfo->szApn, sizeof(pGsmInfo->szApn), "%s", szApn);
@@ -228,10 +228,10 @@ static NK_Int APIS_SoftProbe_GetProtocol(NK_SOFTPROBE_PROTOCOL_INFO_S *pProtocol
         NK_Int nMin = NK_MIN(cnt, 2);
         for(i = 0; i < nMin; i++)
         {
-            snprintf(szDnsList + strlen(szDnsList), sizeof(szDnsList) - strlen(szDnsList), "%s", szDns[i]);
+            snprintf(szDnsList + strnlen(szDnsList, sizeof(szDnsList)), sizeof(szDnsList) - strnlen(szDnsList, sizeof(szDnsList)), "%s", szDns[i]);
             if(i + 1 != nMin)
             {
-                snprintf(szDnsList + strlen(szDnsList), sizeof(szDnsList) - strlen(szDnsList), ",");
+                snprintf(szDnsList + strnlen(szDnsList, sizeof(szDnsList)), sizeof(szDnsList) - strnlen(szDnsList, sizeof(szDnsList)), ",");
             }
         }
         if(cnt > 0)
@@ -735,7 +735,7 @@ NK_Void APIS_SOFTPROBE_Init(pstDEBUG_PARAM pDebugParam)
             pParam.Health.iUploadPeriod = pDebugParam->UploadPeriod; //
             pParam.Event.iUploadPeriod = pDebugParam->UploadPeriod;
         }
-        if(NK_Nil != pDebugParam->szSource && strlen(pDebugParam->szSource))
+        if(NK_Nil != pDebugParam->szSource && strnlen(pDebugParam->szSource, sizeof(pDebugParam->szSource)))
         {
             SoftProbe_bDebug = 1;
             pParam.Health.bEnable = NK_TRUE;
@@ -778,7 +778,7 @@ NK_Void APIS_SOFTPROBE_Init(pstDEBUG_PARAM pDebugParam)
             break;
         }
         NK_DEVMSG_COM_GetMcuLastRBReason(szBuff, sizeof(szBuff));
-        if(strlen(szBuff) > 0)
+        if(strnlen(szBuff, sizeof(szBuff)) > 0)
         {
             APIS_SOFTPROBE_UpdateKeyValue(NK_SOFTPROBE_BATTERY, NK_SOFTPROBE_LOWPOER_MCU_REBOOT_REASON, szBuff);
         }

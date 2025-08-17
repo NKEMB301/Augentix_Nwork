@@ -5,6 +5,7 @@
 
 #pragma GCC diagnostic ignored "-Wmultichar"
 #define CHN_OBJECT_MAX 5
+#define TEMP_MAX_LEN 128
 
 typedef struct
 {
@@ -81,9 +82,9 @@ static int overlay_copy_object(stOVERLAY_OBJECT *dest, stOVERLAY_OBJECT *src, st
 				char **text = &dest->stText.szText;
 				NK_EXPECT_RETURN_VAL(*text, OVERLAY_ERR_VALUE);
 
-				*text = overlay_malloc(strlen(src->stText.szText) + 1);
+				*text = overlay_malloc(strnlen(src->stText.szText, TEMP_MAX_LEN) + 1);
 				NK_EXPECT_RETURN_VAL(*text, OVERLAY_ERR_MEMORY);
-				snprintf(*text, strlen(src->stText.szText) + 1, "%s", src->stText.szText);
+				snprintf(*text, strnlen(src->stText.szText, TEMP_MAX_LEN) + 1, "%s", src->stText.szText);
 			}
 			break;
 		case OVERLAY_OBJECT_IMAGE:

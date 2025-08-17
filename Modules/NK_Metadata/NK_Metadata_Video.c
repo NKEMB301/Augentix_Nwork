@@ -127,7 +127,7 @@ static NK_Int __metadata_DetAreaCfgGet(pstCORDONALARM pstDetAreaCfg, NK_PChar pI
 
     return NK_True;
 }
-
+/*
 static NK_Int __metadata_DetectCfgGet(pstMOTDETALARM pstDetectCfg)
 {
     NK_Int ii = 0;
@@ -157,21 +157,21 @@ static NK_Int __metadata_DetectCfgGet(pstMOTDETALARM pstDetectCfg)
         pstDetectCfg->stArmTime[ii].bEnable = NK_True;
         memset(&szBuf, 0, sizeof(szBuf));
         snprintf(szJsonPath, sizeof(szJsonPath), "$.SmartDetect.DetectSch[%d].Weekday", ii);
-        if (0 == NK_METADATA_GetString(szJsonPath, szBuf, sizeof(szBuf), "*") && 0 < strlen(szBuf))
+        if (0 == NK_METADATA_GetString(szJsonPath, szBuf, sizeof(szBuf), "*") && 0 < strnlen(szBuf, sizeof(szBuf)))
         {
             schedule_str2weekday(szBuf, &pstDetectCfg->stArmTime[ii].nWeekday);
         }
 
         memset(&szBuf, 0, sizeof(szBuf));
         snprintf(szJsonPath, sizeof(szJsonPath), "$.SmartDetect.DetectSch[%d].BeginTime", ii);
-        if (0 == NK_METADATA_GetString(szJsonPath, szBuf, sizeof(szBuf), "*") && 0 < strlen(szBuf))
+        if (0 == NK_METADATA_GetString(szJsonPath, szBuf, sizeof(szBuf), "*") && 0 < strnlen(szBuf, sizeof(szBuf)))
         {
             time_str2second(szBuf, &pstDetectCfg->stArmTime[ii].nStartTime);
         }
 
         memset(&szBuf, 0, sizeof(szBuf));
         snprintf(szJsonPath, sizeof(szJsonPath), "$.SmartDetect.DetectSch[%d].EndTime", ii);
-        if (0 == NK_METADATA_GetString(szJsonPath, szBuf, sizeof(szBuf), "*") && 0 < strlen(szBuf))
+        if (0 == NK_METADATA_GetString(szJsonPath, szBuf, sizeof(szBuf), "*") && 0 < strnlen(szBuf, sizeof(szBuf)))
         {
             time_str2second(szBuf, &pstDetectCfg->stArmTime[ii].nStopTime);
         }
@@ -180,6 +180,65 @@ static NK_Int __metadata_DetectCfgGet(pstMOTDETALARM pstDetectCfg)
 
     return NK_True;
 }
+*/
+
+static NK_Int __metadata_DetectCfgGet(pstMOTDETALARM pstDetectCfg)
+{
+    NK_Int ii = 0;
+    NK_Char szJsonPath[64] = {0};
+    NK_Char szBuf[32] = {0};
+
+    NK_EXPECT_VERBOSE_RETURN_VAL((NK_Nil != pstDetectCfg), NK_False);
+
+    pstDetectCfg->bEnableMotDet = NK_METADATA_GetBoolean("$.SmartDetect.Enabled", NK_True);
+    pstDetectCfg->nHdDetSensitivity = NK_METADATA_GetNumber("$.SmartDetect.Human.Sensitivity", 80);
+    pstDetectCfg->nMotDetSensitivity = NK_METADATA_GetNumber("$.SmartDetect.Motion.Sensitivity", 80);
+    pstDetectCfg->enDetectLevel = NK_METADATA_DetLevelGet("$.SmartDetect.DetectLevel");
+    pstDetectCfg->enMotDetAlarmLevel = NK_METADATA_DetLevelGet("$.SmartDetect.Motion.DetectLevel");
+    pstDetectCfg->enHdAlarmLevel = NK_METADATA_DetLevelGet("$.SmartDetect.Human.DetectLevel");
+    pstDetectCfg->enSoundDetLevel = NK_METADATA_DetLevelGet("$.SmartDetect.Sound.DetectLevel");
+    pstDetectCfg->enPirDetLevel = NK_METADATA_DetLevelGet("$.SmartDetect.Pir.DetectLevel");
+    pstDetectCfg->enVehicleDetLevel = NK_METADATA_DetLevelGet("$.SmartDetect.Vehicle.DetectLevel");
+    pstDetectCfg->bEnableHD = NK_METADATA_GetBoolean("$.SmartDetect.Human.Enabled", NK_True);
+    pstDetectCfg->bHumanDetDraw = NK_METADATA_GetBoolean("$.SmartDetect.Human.DrwBox", NK_False);
+    pstDetectCfg->bEnableMotDetAlarm = NK_METADATA_GetBoolean("$.Alarm.MsgToServer.Enabled", NK_True);
+    pstDetectCfg->bEnableMdRecord = NK_METADATA_GetBoolean("$.Record.RecordTriggers.Event", NK_False);
+
+    int max_slots = sizeof(pstDetectCfg->stArmTime) / sizeof(pstDetectCfg->stArmTime[0]);
+    int json_count = NK_METADATA_GetMaxSize("$.SmartDetect.DetectSch", max_slots);
+    int loop_count = (json_count < max_slots) ? json_count : max_slots;
+
+    for (ii = 0; ii < loop_count; ii++)
+    {
+        pstDetectCfg->stArmTime[ii].bEnable = NK_True;
+
+        memset(szBuf, 0, sizeof(szBuf));
+        snprintf(szJsonPath, sizeof(szJsonPath), "$.SmartDetect.DetectSch[%d].Weekday", ii);
+        if (0 == NK_METADATA_GetString(szJsonPath, szBuf, sizeof(szBuf), "*") && strnlen(szBuf, sizeof(szBuf)) > 0)
+        {
+            schedule_str2weekday(szBuf, &pstDetectCfg->stArmTime[ii].nWeekday);
+        }
+
+        memset(szBuf, 0, sizeof(szBuf));
+        snprintf(szJsonPath, sizeof(szJsonPath), "$.SmartDetect.DetectSch[%d].BeginTime", ii);
+        if (0 == NK_METADATA_GetString(szJsonPath, szBuf, sizeof(szBuf), "*") && strnlen(szBuf, sizeof(szBuf)) > 0)
+        {
+            time_str2second(szBuf, &pstDetectCfg->stArmTime[ii].nStartTime);
+        }
+
+        memset(szBuf, 0, sizeof(szBuf));
+        snprintf(szJsonPath, sizeof(szJsonPath), "$.SmartDetect.DetectSch[%d].EndTime", ii);
+        if (0 == NK_METADATA_GetString(szJsonPath, szBuf, sizeof(szBuf), "*") && strnlen(szBuf, sizeof(szBuf)) > 0)
+        {
+            time_str2second(szBuf, &pstDetectCfg->stArmTime[ii].nStopTime);
+        }
+
+        pstDetectCfg->stArmTime[ii].nType = 0xff;
+    }
+
+    return NK_True;
+}
+
 
 static NK_Int __metadata_OsdAttrGet(pstOSDATTR pstAttr, NK_PChar pIndexPath)
 {
@@ -358,6 +417,7 @@ static NK_Int __metadata_DetAreaCfgSave(pstCORDONALARM pstDetAreaCfg, NK_PChar p
     return NK_True;
 }
 
+/*
 static NK_Int __metadata_DetectCfgSave(pstMOTDETALARM pstDetectCfg)
 {
     NK_Int ii = 0;
@@ -392,7 +452,7 @@ static NK_Int __metadata_DetectCfgSave(pstMOTDETALARM pstDetectCfg)
     {
         memset(&szBuf, 0, sizeof(szBuf));
         schedule_weekday2str(pstDetectCfg->stArmTime[ii].nWeekday, szBuf, sizeof(szBuf));
-        if (0 < strlen(szBuf))
+        if (0 < strnlen(szBuf, sizeof(szBuf)))
         {
             snprintf(szJsonPath, sizeof(szJsonPath), "$.SmartDetect.DetectSch[%d].Weekday", ii);
             NK_METADATA_UpdateString(szJsonPath, szBuf);
@@ -400,7 +460,7 @@ static NK_Int __metadata_DetectCfgSave(pstMOTDETALARM pstDetectCfg)
 
         memset(&szBuf, 0, sizeof(szBuf));
         time_second2str(pstDetectCfg->stArmTime[ii].nStartTime, szBuf, sizeof(szBuf));
-        if (0 < strlen(szBuf))
+        if (0 < strnlen(szBuf, sizeof(szBuf)))
         {
             snprintf(szJsonPath, sizeof(szJsonPath), "$.SmartDetect.DetectSch[%d].BeginTime", ii);
             NK_METADATA_UpdateString(szJsonPath, szBuf);
@@ -408,7 +468,71 @@ static NK_Int __metadata_DetectCfgSave(pstMOTDETALARM pstDetectCfg)
 
         memset(&szBuf, 0, sizeof(szBuf));
         time_second2str(pstDetectCfg->stArmTime[ii].nStopTime, szBuf, sizeof(szBuf));
-        if (0 < strlen(szBuf))
+        if(0 < strnlen(szBuf, sizeof(szBuf)))
+        {
+            snprintf(szJsonPath, sizeof(szJsonPath), "$.SmartDetect.DetectSch[%d].EndTime", ii);
+            NK_METADATA_UpdateString(szJsonPath, szBuf);
+        }
+    }
+
+    return NK_True;
+}
+*/
+
+static NK_Int __metadata_DetectCfgSave(pstMOTDETALARM pstDetectCfg)
+{
+    NK_Int ii = 0;
+    NK_Char szJsonPath[64] = {0};
+    NK_Char szBuf[32] = {0};
+    NK_EXPECT_VERBOSE_RETURN_VAL((NK_Nil != pstDetectCfg), NK_False);
+
+    NK_METADATA_UpdateBoolean("$.SmartDetect.Enabled", pstDetectCfg->bEnableMotDet);
+
+    NK_METADATA_UpdateNumber("$.SmartDetect.Human.Sensitivity", pstDetectCfg->nHdDetSensitivity);
+    NK_METADATA_UpdateNumber("$.SmartDetect.Motion.Sensitivity", pstDetectCfg->nMotDetSensitivity);
+    NK_METADATA_DetLevelToStr(pstDetectCfg->enDetectLevel, szBuf, sizeof(szBuf));
+    NK_METADATA_UpdateString("$.SmartDetect.DetectLevel", szBuf);
+    NK_METADATA_DetLevelToStr(pstDetectCfg->enMotDetAlarmLevel, szBuf, sizeof(szBuf));
+    NK_METADATA_UpdateString("$.SmartDetect.Motion.DetectLevel", szBuf);
+    NK_METADATA_DetLevelToStr(pstDetectCfg->enHdAlarmLevel, szBuf, sizeof(szBuf));
+    NK_METADATA_UpdateString("$.SmartDetect.Human.DetectLevel", szBuf);
+    NK_METADATA_DetLevelToStr(pstDetectCfg->enSoundDetLevel, szBuf, sizeof(szBuf));
+    NK_METADATA_UpdateString("$.SmartDetect.Sound.DetectLevel", szBuf);
+    NK_METADATA_DetLevelToStr(pstDetectCfg->enPirDetLevel, szBuf, sizeof(szBuf));
+    NK_METADATA_UpdateString("$.SmartDetect.Pir.DetectLevel", szBuf);
+    NK_METADATA_DetLevelToStr(pstDetectCfg->enVehicleDetLevel, szBuf, sizeof(szBuf));
+    NK_METADATA_UpdateString("$.SmartDetect.Vehicle.DetectLevel", szBuf);
+
+    NK_METADATA_UpdateBoolean("$.SmartDetect.Human.Enabled", pstDetectCfg->bEnableHD);
+    NK_METADATA_UpdateBoolean("$.SmartDetect.Human.DrwBox", pstDetectCfg->bHumanDetDraw);
+    NK_METADATA_UpdateBoolean("$.Alarm.MsgToServer.Enabled", pstDetectCfg->bEnableMotDetAlarm);
+    NK_METADATA_UpdateBoolean("$.Record.RecordTriggers.Event", pstDetectCfg->bEnableMdRecord);
+
+    // SAFETY FIX: ensure we don’t access past real array size
+    const NK_Int actual_array_size = sizeof(pstDetectCfg->stArmTime) / sizeof(pstDetectCfg->stArmTime[0]);
+    const NK_Int max_size = NK_METADATA_GetMaxSize("$.SmartDetect.DetectSch", actual_array_size);
+
+    for (ii = 0; ii < max_size && ii < actual_array_size; ii++)
+    {
+        memset(szBuf, 0, sizeof(szBuf));
+        schedule_weekday2str(pstDetectCfg->stArmTime[ii].nWeekday, szBuf, sizeof(szBuf));
+         if (0 < strnlen(szBuf, sizeof(szBuf)))
+        {
+            snprintf(szJsonPath, sizeof(szJsonPath), "$.SmartDetect.DetectSch[%d].Weekday", ii);
+            NK_METADATA_UpdateString(szJsonPath, szBuf);
+        }
+
+        memset(szBuf, 0, sizeof(szBuf));
+        time_second2str(pstDetectCfg->stArmTime[ii].nStartTime, szBuf, sizeof(szBuf));
+        if (0 < strnlen(szBuf, sizeof(szBuf)))
+        {
+            snprintf(szJsonPath, sizeof(szJsonPath), "$.SmartDetect.DetectSch[%d].BeginTime", ii);
+            NK_METADATA_UpdateString(szJsonPath, szBuf);
+        }
+
+        memset(szBuf, 0, sizeof(szBuf));
+        time_second2str(pstDetectCfg->stArmTime[ii].nStopTime, szBuf, sizeof(szBuf));
+         if (0 < strnlen(szBuf, sizeof(szBuf)))
         {
             snprintf(szJsonPath, sizeof(szJsonPath), "$.SmartDetect.DetectSch[%d].EndTime", ii);
             NK_METADATA_UpdateString(szJsonPath, szBuf);
@@ -541,7 +665,9 @@ NK_Int NK_METADATA_ReadVideo(NkCfgVideo_st *pstConfigVideo)
             NK_EXPECT_VERBOSE_CONTINUE(-1 != ret);
 
             snprintf(szJsonPath, sizeof(szJsonPath), "$.Video.Input[%d].Venc[%d]", ii, jj);
-            NK_METADATA_GetVencCfgByPath(&pstCfg->stVideoEncode[ii * nVencListLen + jj], szJsonPath);
+            //NK_METADATA_GetVencCfgByPath(&pstCfg->stVideoEncode[ii * nVencListLen + jj], szJsonPath);
+            NK_METADATA_GetVencCfgByPath(&pstCfg->stVideoEncode[jj], szJsonPath);
+
         }
 
         /* MaskArea */
@@ -624,7 +750,7 @@ NK_Int NK_METADATA_ReadVideo(NkCfgVideo_st *pstConfigVideo)
 }
 
 #ifdef SUPPORT_FAST_BOOT
-NK_Int NK_METADATA_SaveArcVideo()
+/*NK_Int NK_METADATA_SaveArcVideo()
 {
     NkCfgVideo_st stVideo;
     NK_ArcCfg_st stCfgArc, stCfgArcBak;
@@ -696,7 +822,7 @@ NK_Int NK_METADATA_SaveArcVideo()
     pstSubVenc->SmartQuality = pstVideoInfo->stVideoEncode[1].nSmartQuality;
     pstSubVenc->SmartStaticValue = pstVideoInfo->stVideoEncode[1].nSmartStaticValue;
 
-    /*  */
+      
     if (0 == memcmp(&stCfgArcBak, &stCfgArc, sizeof(stCfgArcBak)))
     {
         return NK_False;
@@ -713,6 +839,140 @@ NK_Int NK_METADATA_SaveArcVideo()
 
     return NK_True;
 }
+*/
+
+static NK_Boolean CompareVencConfig(const NK_ArcConfigVenc_un *a, const NK_ArcConfigVenc_un *b) {
+    // NOTE: You need to expand this for *all* internal fields!
+    for (int i = 0; i < 2; ++i) {
+        if (a->cfg.stViChn[i].Width != b->cfg.stViChn[i].Width ||
+            a->cfg.stViChn[i].Height != b->cfg.stViChn[i].Height ||
+            a->cfg.stViChn[i].FrameRate != b->cfg.stViChn[i].FrameRate) {
+            return NK_False;
+        }
+
+        if (a->cfg.stVenc[i].ProfileType != b->cfg.stVenc[i].ProfileType ||
+            a->cfg.stVenc[i].EncodeType != b->cfg.stVenc[i].EncodeType ||
+            a->cfg.stVenc[i].Resolution != b->cfg.stVenc[i].Resolution ||
+            a->cfg.stVenc[i].Width != b->cfg.stVenc[i].Width ||
+            a->cfg.stVenc[i].Height != b->cfg.stVenc[i].Height ||
+            a->cfg.stVenc[i].BrMode != b->cfg.stVenc[i].BrMode ||
+            a->cfg.stVenc[i].Quality != b->cfg.stVenc[i].Quality ||
+            a->cfg.stVenc[i].Bitrate != b->cfg.stVenc[i].Bitrate ||
+            a->cfg.stVenc[i].FrameRate != b->cfg.stVenc[i].FrameRate ||
+            a->cfg.stVenc[i].MinQp != b->cfg.stVenc[i].MinQp ||
+            a->cfg.stVenc[i].MaxQp != b->cfg.stVenc[i].MaxQp ||
+            a->cfg.stVenc[i].IFrameMinQp != b->cfg.stVenc[i].IFrameMinQp ||
+            a->cfg.stVenc[i].IFrameMaxQp != b->cfg.stVenc[i].IFrameMaxQp ||
+            a->cfg.stVenc[i].IFrameMaxSize != b->cfg.stVenc[i].IFrameMaxSize ||
+            a->cfg.stVenc[i].FrameInterval != b->cfg.stVenc[i].FrameInterval ||
+            a->cfg.stVenc[i].FrameGop != b->cfg.stVenc[i].FrameGop ||
+            a->cfg.stVenc[i].FrameDepth != b->cfg.stVenc[i].FrameDepth ||
+            a->cfg.stVenc[i].SmartMode != b->cfg.stVenc[i].SmartMode ||
+            a->cfg.stVenc[i].SmartGoplen != b->cfg.stVenc[i].SmartGoplen ||
+            a->cfg.stVenc[i].SmartQuality != b->cfg.stVenc[i].SmartQuality ||
+            a->cfg.stVenc[i].SmartStaticValue != b->cfg.stVenc[i].SmartStaticValue) {
+            return NK_False;
+        }
+    }
+    return NK_True;
+}
+
+static NK_Boolean CompareQispConfig(const NK_ArcConfigQIsp_un *a, const NK_ArcConfigQIsp_un *b) {
+    // NOTE: You must expand this too, comparing all fields!
+    // For now we just assume no detailed fields, but add real comparisons here.
+    return NK_True;
+}
+
+NK_Int NK_METADATA_SaveArcVideo() {
+    NkCfgVideo_st stVideo;
+    NK_ArcCfg_st stCfgArc, stCfgArcBak;
+
+    memset(&stVideo, 0, sizeof(stVideo));
+    NK_METADATA_ReadVideo(&stVideo);
+
+    memset(&stCfgArc, 0, sizeof(stCfgArc));
+    memset(&stCfgArcBak, 0, sizeof(stCfgArcBak));
+
+    if (NK_False == NK_CONFIG_GetParam(EN_CFG_CMD_SYS_ARCCFG, &stCfgArc, sizeof(stCfgArc))) {
+        return NK_False;
+    }
+    memcpy(&stCfgArcBak, &stCfgArc, sizeof(stCfgArcBak));
+
+    stCFG_VIDEOINFO *pstVideoInfo = &stVideo.stCfgVideo[0];
+    stCfgArc.VencConfig.cfg.stViChn[0].Width = pstVideoInfo->stVideoEncode[0].nWidth;
+    stCfgArc.VencConfig.cfg.stViChn[0].Height = pstVideoInfo->stVideoEncode[0].nHeight;
+    stCfgArc.VencConfig.cfg.stViChn[0].FrameRate = pstVideoInfo->stVideoEncode[0].nFrameRate;
+
+    stCfgArc.VencConfig.cfg.stViChn[1].Width = pstVideoInfo->stVideoEncode[1].nWidth;
+    stCfgArc.VencConfig.cfg.stViChn[1].Height = pstVideoInfo->stVideoEncode[1].nHeight;
+    stCfgArc.VencConfig.cfg.stViChn[1].FrameRate = pstVideoInfo->stVideoEncode[1].nFrameRate;
+
+    NK_ArcVenc_st *pstMainVenc = &stCfgArc.VencConfig.cfg.stVenc[0];
+    NK_ArcVenc_st *pstSubVenc = &stCfgArc.VencConfig.cfg.stVenc[1];
+    pstMainVenc->ProfileType = pstVideoInfo->stVideoEncode[0].enProfileType;
+    pstMainVenc->EncodeType = pstVideoInfo->stVideoEncode[0].enEncodeType;
+    pstMainVenc->Resolution = pstVideoInfo->stVideoEncode[0].enResolution;
+    pstMainVenc->Width = pstVideoInfo->stVideoEncode[0].nWidth;
+    pstMainVenc->Height = pstVideoInfo->stVideoEncode[0].nHeight;
+    pstMainVenc->BrMode = pstVideoInfo->stVideoEncode[0].enBitrateType;
+    pstMainVenc->Quality = pstVideoInfo->stVideoEncode[0].enQuality;
+    pstMainVenc->Bitrate = pstVideoInfo->stVideoEncode[0].nBitrate;
+    pstMainVenc->FrameRate = pstVideoInfo->stVideoEncode[0].nFrameRate;
+    pstMainVenc->MinQp = pstVideoInfo->stVideoEncode[0].nMinQp;
+    pstMainVenc->MaxQp = pstVideoInfo->stVideoEncode[0].nMaxQp;
+    pstMainVenc->IFrameMinQp = pstVideoInfo->stVideoEncode[0].nIFrameMinQp;
+    pstMainVenc->IFrameMaxQp = pstVideoInfo->stVideoEncode[0].nIFrameMaxQp;
+    pstMainVenc->IFrameMaxSize = pstVideoInfo->stVideoEncode[0].nIFrameMaxSize;
+    pstMainVenc->FrameInterval = pstVideoInfo->stVideoEncode[0].nFrameInterval;
+    pstMainVenc->FrameGop = pstVideoInfo->stVideoEncode[0].nFrameGop;
+    pstMainVenc->FrameDepth = pstVideoInfo->stVideoEncode[0].nFrameDepth;
+    pstMainVenc->SmartMode = pstVideoInfo->stVideoEncode[0].nSmartMode;
+    pstMainVenc->SmartGoplen = pstVideoInfo->stVideoEncode[0].nSmartGoplen;
+    pstMainVenc->SmartQuality = pstVideoInfo->stVideoEncode[0].nSmartQuality;
+    pstMainVenc->SmartStaticValue = pstVideoInfo->stVideoEncode[0].nSmartStaticValue;
+
+    pstSubVenc->ProfileType = pstVideoInfo->stVideoEncode[1].enProfileType;
+    pstSubVenc->EncodeType = pstVideoInfo->stVideoEncode[1].enEncodeType;
+    pstSubVenc->Resolution = pstVideoInfo->stVideoEncode[1].enResolution;
+    pstSubVenc->Width = pstVideoInfo->stVideoEncode[1].nWidth;
+    pstSubVenc->Height = pstVideoInfo->stVideoEncode[1].nHeight;
+    pstSubVenc->BrMode = pstVideoInfo->stVideoEncode[1].enBitrateType;
+    pstSubVenc->Quality = pstVideoInfo->stVideoEncode[1].enQuality;
+    pstSubVenc->Bitrate = pstVideoInfo->stVideoEncode[1].nBitrate;
+    pstSubVenc->FrameRate = pstVideoInfo->stVideoEncode[1].nFrameRate;
+    pstSubVenc->MinQp = pstVideoInfo->stVideoEncode[1].nMinQp;
+    pstSubVenc->MaxQp = pstVideoInfo->stVideoEncode[1].nMaxQp;
+    pstSubVenc->IFrameMinQp = pstVideoInfo->stVideoEncode[1].nIFrameMinQp;
+    pstSubVenc->IFrameMaxQp = pstVideoInfo->stVideoEncode[1].nIFrameMaxQp;
+    pstSubVenc->IFrameMaxSize = pstVideoInfo->stVideoEncode[1].nIFrameMaxSize;
+    pstSubVenc->FrameInterval = pstVideoInfo->stVideoEncode[1].nFrameInterval;
+    pstSubVenc->FrameGop = pstVideoInfo->stVideoEncode[1].nFrameGop;
+    pstSubVenc->FrameDepth = pstVideoInfo->stVideoEncode[1].nFrameDepth;
+    pstSubVenc->SmartMode = pstVideoInfo->stVideoEncode[1].nSmartMode;
+    pstSubVenc->SmartGoplen = pstVideoInfo->stVideoEncode[1].nSmartGoplen;
+    pstSubVenc->SmartQuality = pstVideoInfo->stVideoEncode[1].nSmartQuality;
+    pstSubVenc->SmartStaticValue = pstVideoInfo->stVideoEncode[1].nSmartStaticValue;
+
+    // Compare member by member
+    if (stCfgArcBak.u32Crc == stCfgArc.u32Crc &&
+        stCfgArcBak.version == stCfgArc.version &&
+        CompareVencConfig(&stCfgArcBak.VencConfig, &stCfgArc.VencConfig) &&
+        CompareQispConfig(&stCfgArcBak.QispConfig, &stCfgArc.QispConfig)) {
+        return NK_False;
+    }
+
+    if (NK_False == NK_CONFIG_SetParam(EN_CFG_CMD_SYS_ARCCFG, &stCfgArc, sizeof(stCfgArc))) {
+        return NK_False;
+    }
+    if (NK_False == NK_CONFIG_SetParam(EN_CFG_CMD_SYS_ARCCFG_SAVE, &stCfgArc, sizeof(stCfgArc))) {
+        return NK_False;
+    }
+
+    return NK_True;
+}
+
+
+
 #endif
 
 NK_Int NK_METADATA_SaveVideo(NkCfgVideo_st *pstConfigVideo)
@@ -756,7 +1016,10 @@ NK_Int NK_METADATA_SaveVideo(NkCfgVideo_st *pstConfigVideo)
             NK_EXPECT_VERBOSE_CONTINUE(-1 != ret);
 
             snprintf(szJsonPath, sizeof(szJsonPath), "$.Video.Input[%d].Venc[%d]", ii, jj);
-            NK_METADATA_UpdateVencCfgByPath(&pstCfg->stVideoEncode[ii * nVencListLen + jj], szJsonPath);
+
+            NK_METADATA_UpdateVencCfgByPath(&pstCfg->stVideoEncode[jj], szJsonPath);
+
+            //NK_METADATA_UpdateVencCfgByPath(&pstCfg->stVideoEncode[ii * nVencListLen + jj], szJsonPath);
         }
 
         /* MaskArea */

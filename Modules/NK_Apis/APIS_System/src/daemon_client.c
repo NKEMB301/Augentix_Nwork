@@ -1,4 +1,7 @@
 #include "daemon.h"
+
+#define TEMP_MAX_LEN 128
+
 static int cmd_fd = -1;
 static sem_t g_sem;//
 
@@ -405,7 +408,7 @@ int NK_ProcessCmdPush(char* szCmd, int bBlocked)
 		goto EXIT;
 	}
 
-	nLen = strlen(szCmd);//
+	nLen = strnlen(szCmd, TEMP_MAX_LEN);//
 	if (nLen > CMD_MAX_LEN)
 	{
 		printf("%s() error!nLen=%u, too big than %d\n", __FUNCTION__, nLen, CMD_MAX_LEN);
@@ -475,7 +478,7 @@ int NK_ProcessPopen(char* szCmd,  char *pRetBuf, int *pRetLen, int nRetMaxLen)
 		goto EXIT;
 	}
 
-	nLen = strlen(szCmd);//
+	nLen = strnlen(szCmd, TEMP_MAX_LEN);//
 	if (nLen > CMD_MAX_LEN)
 	{
 		printf("%s() error!nLen=%u, too big than %d\n", __FUNCTION__, nLen, CMD_MAX_LEN);

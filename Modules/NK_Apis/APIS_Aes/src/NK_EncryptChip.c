@@ -464,11 +464,11 @@ NK_Boolean NK_SE_UpdateKey_EX(int nSlotUsed)
 		NK_Byte inData[SE_SIZE_DATA_BLOCK_32] = SE_INPUT_TEST_31, outData[SE_SIZE_DATA_BLOCK_32 + SE_MAC_DATA_LEN] = {0}, outData_EX[SE_SIZE_DATA_BLOCK_32] = {0};
 		memcpy(outData_EX, inData, sizeof(inData));
 
-		// Padding the inData
-		if (0 >= NK_AesPKCS7_32(outData_EX, sizeof(outData_EX), strlen((char *)outData_EX)))
-		{
-			return NK_FALSE;
-		}
+	// Padding the inData
+	if (0 >= NK_AesPKCS7_32(outData_EX, sizeof(outData_EX), strnlen(((char *)outData_EX), sizeof(outData_EX))))
+	{
+		return NK_FALSE;
+	}
 
 		// Encrypt the sample data locally using the SE AES256 key from RAM
 		struct AES_ctx ctx;
@@ -484,7 +484,7 @@ NK_Boolean NK_SE_UpdateKey_EX(int nSlotUsed)
 		// Encrypt the same inData usign SE
 		memset(outData, 0, sizeof(outData));
 		int nOutDataLen = sizeof(outData);
-		ret = NK_SQ7131S_EncData(nSlotUsed, inData, strlen((char *)inData), outData, &nOutDataLen);
+	ret = NK_SQ7131S_EncData(nSlotUsed, inData, strnlen((char *)inData, sizeof(inData)), outData, &nOutDataLen);
 		if (NK_FALSE == ret)
 		{
 			NK_ERROR("NK_SQ7131S_EncData failed");
@@ -509,7 +509,7 @@ NK_Boolean NK_SE_UpdateKey_EX(int nSlotUsed)
 		NK_Byte inData[SE_SIZE_DATA_BLOCK] = SE_INPUT_TEST, outData[SE_SIZE_DATA_BLOCK] = {0}, outData_EX[SE_SIZE_DATA_BLOCK] = {0};
 		
 		// Padding the inData
-		if (0 >= NK_AesPKCS7(inData, sizeof(inData), strlen((char *)inData)))
+	if (0 >= NK_AesPKCS7(inData, sizeof(inData), strnlen((char *)inData, sizeof(inData))))
 		{
 			return NK_FALSE;
 		}
@@ -916,7 +916,7 @@ NK_Boolean generate_der_file_from_internal_key(const unsigned char internal_publ
 			 public_key_bitstring_prefix, pad, uncompressed_key);
 
 	// Convert the hex string to binary data
-	size_t hex_len = strlen(der_hex);
+	 size_t hex_len = strnlen(der_hex, sizeof(der_hex));
 	size_t bin_len = hex_len / 2;
 	unsigned char *binary_data = (unsigned char *)malloc(bin_len);
 	if (binary_data == NULL)
@@ -928,7 +928,8 @@ NK_Boolean generate_der_file_from_internal_key(const unsigned char internal_publ
 	// Convert the hex string to binary data
 	for (size_t i = 0; i < bin_len; i++)
 	{
-		sscanf(der_hex + 2 * i, "%2hhx", &binary_data[i]);
+		 char hex_byte[3] = { der_hex[2 * i], der_hex[2 * i + 1], '\0' };
+		 binary_data[i] = (unsigned char)strtoul(hex_byte, NULL, 16);
 	}
 
 	// Open the output file for writing binary data

@@ -132,8 +132,10 @@ NK_H264Utils_SeekStartCode(NK_PVoid mem, NK_Size len, NK_PByte *start_code, NK_S
 	/**
 	 * 
 	 */
-	if (0 == memcmp((NK_PByte)nalu - 1,
-				H264_LONG_NALU_START_CODE, sizeof(H264_LONG_NALU_START_CODE))) {
+//	if (0 == memcmp((NK_PByte)nalu - 1,
+//				H264_LONG_NALU_START_CODE, sizeof(H264_LONG_NALU_START_CODE))) {
+	if (memcmp((NK_PByte)nalu, H264_LONG_NALU_START_CODE, sizeof(H264_LONG_NALU_START_CODE)) == 0) {
+
 		/**
 		 * 
 		 */

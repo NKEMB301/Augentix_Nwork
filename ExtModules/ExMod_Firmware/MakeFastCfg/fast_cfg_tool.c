@@ -6,6 +6,8 @@
 #include "NkEmbedded/stdlib.h"
 #include "NkEmbedded/logv2.h"
 
+#define OUTPUT_PATH_MAX 256
+
 static void usage()
 {
     fprintf(stderr, "make arc bin:  ./xx_tool [-m odm_file] [-d template_file] [-b output_arc_bin]\r\n");
@@ -19,7 +21,7 @@ static int handle_make_arc(char *template_file, char * odm_file, char * output_a
         NK_LogV2()->error("nk_fastcfg_init fail!");
         return -1;
     }
-    NK_EXPECT_VERBOSE_RETURN_VAL(strlen(output_arc_bin) > 0, -1);
+    NK_EXPECT_VERBOSE_RETURN_VAL(strnlen(output_arc_bin, OUTPUT_PATH_MAX) > 0, -1);
     if(NK_TRUE != nk_fastcfg_make_bin(output_arc_bin))
     {
         NK_LogV2()->error("nk_fastcfg_make_bin fail!");

@@ -247,7 +247,7 @@ static NK_Int _cfg_get_default_venc_resolution(NK_Int nChn, NK_Int *pW, NK_Int *
     }
     return NK_TRUE;
 }
-
+/*
 static NK_Int _cfg_get_default_frameModeAndDepth(NK_Int nChn, enRESTYPE nRes, NK_Int *pMode, NK_Int *pDepth)
 {
     NK_Int nDepth = 3, nMode = NK_VI_SLICE_MODE;
@@ -306,6 +306,58 @@ static NK_Int _cfg_get_default_frameModeAndDepth(NK_Int nChn, enRESTYPE nRes, NK
     }
     return NK_TRUE;
 }
+*/
+
+
+static NK_Int _cfg_get_default_frameModeAndDepth(NK_Int nChn, enRESTYPE nRes, NK_Int *pMode, NK_Int *pDepth)
+{
+    NK_Int nDepth = 3;
+#if defined(Anyka)
+    NK_Int nMode = (nChn == 0) ? NK_VI_SLICE_MODE : NK_VI_FRAME_MODE;
+#else
+    NK_Int nMode = NK_VI_SLICE_MODE;
+#endif
+
+    // Depth logic
+    if (EN_RESOLUTION_4MP_1440P <= nRes ||
+        EN_RESOLUTION_4MP_2160P_VS <= nRes)
+    {
+        nDepth = 3;
+    }
+    else
+    {
+#if defined(Ak3918AV100) || defined(AK3918EV300L)
+        if (EN_RESOLUTION_5MP_1620P == nRes ||
+            EN_RESOLUTION_5MP_1920P == nRes)
+        {
+            nDepth = 4;
+        }
+        else
+        {
+            nDepth = 3;
+#ifdef SUPPORT_SPLICING
+            if (nChn == 1)
+            {
+                nDepth = 2;
+            }
+#endif
+        }
+#else
+        nDepth = 2;
+#endif
+    }
+
+    if (pMode)
+    {
+        *pMode = nMode;
+    }
+    if (pDepth)
+    {
+        *pDepth = nDepth;
+    }
+    return NK_TRUE;
+}
+
 
 static NK_Int _cfg_get_default_bitrate(NK_Int nChn, enRESTYPE nEncMaxRes, NK_Int *pBitrate)
 {
@@ -535,7 +587,7 @@ static NK_Int _cfg_get_default_qp(NK_Int nVencChn,
     }
     return NK_TRUE;
 }
-
+/*
 static NK_Int _cfg_get_default_frameIntv(NK_Int nVencChn, NK_Int *pIntv)
 {
     NK_EXPECT_VERBOSE_RETURN_VAL(pIntv, NK_FALSE);
@@ -562,6 +614,27 @@ static NK_Int _cfg_get_default_frameIntv(NK_Int nVencChn, NK_Int *pIntv)
     *pIntv = nIntv;
     return NK_TRUE;
 }
+*/
+static NK_Int _cfg_get_default_frameIntv(NK_Int nVencChn, NK_Int *pIntv)
+{
+    NK_EXPECT_VERBOSE_RETURN_VAL(pIntv, NK_FALSE);
+
+    NK_Int nIntv = VIDEO_GOP_TIME_SPACE; // Default to 10s
+
+#if defined(SUPPORT_WIRED)
+    nIntv = VIDEO_GOP_TIME_SPACE_2S;     // Override to 2s for wired
+#endif
+
+#if defined(SUPPORT_SMARTP)
+    #ifndef NOT_SUPPORT_SUB_STREAM_SMARTP
+        nIntv = VIDEO_GOP_TIME_SPACE_2S; // Set to 2s for SMARTP regardless of channel
+    #endif
+#endif
+
+    *pIntv = nIntv;
+    return NK_TRUE;
+}
+
 
 static NK_Int _cfg_get_default_encType(NK_Int nVencChn, NK_Int *pEncType)
 {
@@ -1035,13 +1108,11 @@ NK_Int NK_Config_VpssDefault(NK_ArcViChn_st *pstVpssCfgList, NK_Int pVpssChnMax,
         NK_EXPECT_VERBOSE_JUMP(NK_TRUE == _cfg_get_default_vi(NK_Nil, pStitchType), __NK_VPSS_ERR);
     }
 
-    do{
         for(chn = 0; chn < pVpssChnMax; chn++)
         {
             NK_EXPECT_VERBOSE_JUMP(NK_TRUE == _cfg_get_default_vpss(&pstVpssCfgList[chn], chn), __NK_VPSS_ERR);
         }
         ret = NK_TRUE;
-    }while (0);
 
     return ret;
 

@@ -43,21 +43,26 @@ static NK_Int g_SoundCtl = NK_FALSE;
 static NK_Int g_PlayAfterInit[5] = {0};
 static NK_Int g_PlayIndex = 0;
 
-#define AO_PLAY_SAFE_LOCK() \
-    do{ \
-        if(g_pstAudioCtl) \
-        {  \
-            pthread_mutex_lock (&g_pstAudioCtl->audioPlayerMutex);  \
-        }   \
-    }while(0)
+static NK_Boolean g_audioPlayerLockHeld = NK_FALSE;
 
-#define AO_PLAY_SAFE_UNLOCK()   \
-    do{ \
-        if(g_pstAudioCtl) \
-        {   \
-            pthread_mutex_unlock (&g_pstAudioCtl->audioPlayerMutex);  \
-        }   \
-    }while(0)
+
+#define AO_PLAY_SAFE_LOCK() \
+    do { \
+        pthread_mutex_t *lock_ptr = (g_pstAudioCtl) ? &g_pstAudioCtl->audioPlayerMutex : NULL; \
+        if (lock_ptr) { \
+            pthread_mutex_lock(lock_ptr); \
+            g_audioPlayerLockHeld = NK_TRUE; \
+        } \
+    } while (0)
+
+#define AO_PLAY_SAFE_UNLOCK() \
+    do { \
+        pthread_mutex_t *lock_ptr = (g_pstAudioCtl) ? &g_pstAudioCtl->audioPlayerMutex : NULL; \
+        if (lock_ptr && g_audioPlayerLockHeld) { \
+            pthread_mutex_unlock(lock_ptr); \
+            g_audioPlayerLockHeld = NK_FALSE; \
+        } \
+    } while (0)
 
 
 NK_Int APIS_Audio_PutBuf(NK_PChar pAudioBuffer, NK_UInt32 nSize)
@@ -1968,251 +1973,540 @@ NK_Int PLAM_ManCtl_AlarmAudio(NK_Int duration)
 	return NK_True;
 }
 
-NK_Int PLAM_AUDIO_SetParam(NK_Int nChn, enMSGCMDTYPE enMsgType, NK_PVoid wParam, NK_Int wSize)
+// NK_Int PLAM_AUDIO_SetParam(NK_Int nChn, enMSGCMDTYPE enMsgType, NK_PVoid wParam, NK_Int wSize)
+// {
+
+// 	switch(enMsgType)
+// 	{
+// 		case EN_OPT_CMD_SYS_AUDIO_METADATE_SET:
+// 			{
+// 				pstCFG_AUDIOINFO pstCfg = (pstCFG_AUDIOINFO)wParam;
+// 				if ((NK_Nil == pstCfg) || (wSize != sizeof(stCFG_AUDIOINFO)))
+// 				{
+// 					return NK_FALSE;
+// 				}
+
+// 				NK_Int ret = NK_False;
+// 				NK_JSON *pJson = NK_Nil;
+// 				pJson = NK_JSON_CreateObject(NK_DEF_MEMALLOC());
+// 				NK_EXPECT_VERBOSE_RETURN_VAL((NK_Nil != pJson), NK_False);
+// 				ret = __s_audio_AudioJsonGet(pJson, pstCfg);
+// 				if (NK_False == ret)
+// 				{
+// 					NK_JSON_Free(&pJson);
+// 					return NK_False;
+// 				}
+// 				NK_METADATA_SaveAndSetJson("$.Audio", pJson, "*");
+// 			}
+// 			break;
+// 		case EN_OPT_CMD_SYS_AUDIO_ENABLE:
+// 			{
+// 				stCFG_AUDIOINFO stConfigAudio;
+// 				NK_CONFIG_GetParam(EN_CFG_CMD_SYS_AUDIOCFG, &stConfigAudio, sizeof(stCFG_AUDIOINFO));
+// 				if(NK_Nil == wParam || wSize != sizeof(NK_Int))
+// 				{
+// 					goto ERROR;
+// 				}
+
+// 				NK_Int bAiStart = *(NK_Int*)wParam;
+// 				if(NK_TRUE == bAiStart)
+// 				{
+// 					stConfigAudio.stAudioAi[nChn].bEnable = NK_TRUE;
+// 					if(NK_FALSE == APIS_AUDIO_SetParam(nChn, EN_APIS_AUDIO_AI_START, &stConfigAudio.stAudioAi[nChn]))
+// 					{
+// 						goto ERROR;
+// 					}
+// 					break;
+// 				}
+// 				stConfigAudio.stAudioAi[nChn].bEnable = NK_FALSE;
+// 				if(NK_FALSE == APIS_AUDIO_SetParam(nChn, EN_APIS_AUDIO_AI_STOP, &stConfigAudio.stAudioAi[nChn]))
+// 				{
+// 					goto ERROR;
+// 				}
+// 			}
+// 			break;
+// 		case EN_OPT_CMD_SYS_AUDIO_NOISE:
+// 			{
+// 				if( NK_Nil == wParam || wSize != sizeof(NK_Int))
+// 				{
+// 					goto ERROR;
+// 				}
+// 				NK_Int nNoise = *(NK_Int*)wParam;
+// 				if(NK_FALSE == APIS_AUDIO_SetParam(nChn, EN_APIS_AUDIO_AI_NOISE, &nNoise))
+// 				{
+// 					goto ERROR;
+// 				}
+// 			}
+// 			break;
+// 		case EN_OPT_CMD_SYS_TALKA_ENABLE:
+// 			{
+// 				NK_Int bAoStart = NK_FALSE;
+// 				stAENCODE stAudioAo;
+// 				memset(&stAudioAo,0,sizeof(stAENCODE));
+// 				if(wSize != sizeof(NK_Int) || !wParam)
+// 				{
+// 					goto ERROR;
+// 				}
+// 				NK_Int nAoDelayCnt =  0;
+
+// 				g_stAoFile.enEncodeType = EN_AUDIO_ENC_TYPE_G711_ALAW;
+// 				bAoStart = *(NK_Int*)wParam;
+// 				if(NK_TRUE == bAoStart && 0 != g_stAoFile.nVolume)
+// 				{
+// 					g_bTalkEnable = NK_TRUE;////
+// 					NK_Int Behavior = EN_APIS_AUDIO_AO_BEHAVIOR_TALK;
+// 					APIS_AUDIO_SetParam(AUDIO_AO_CHN, EN_APIS_AUDIO_AO_BEHAVIOR, &Behavior);
+// 					AO_PLAY_SAFE_LOCK();
+// 					APIS_AUDIO_SetParam(AUDIO_AO_CHN, EN_APIS_AUDIO_AO_CLOSEADEC, &g_stAoFile);
+// 					APIS_AUDIO_SetParam(AUDIO_AO_CHN, EN_APIS_AUDIO_AO_OPENADEC, &g_stAoFile);
+// 					AO_PLAY_SAFE_UNLOCK();
+// 				}
+// 				else
+// 				{
+// 					AO_PLAY_SAFE_LOCK();
+// 					APIS_AUDIO_SetParam(AUDIO_AO_CHN, EN_APIS_AUDIO_AO_CLOSEADEC, &g_stAoFile);
+// 					g_bTalkEnable = NK_FALSE;
+// 					AO_PLAY_SAFE_UNLOCK();
+// 				}
+// 			}
+// 			break;
+// 		case EN_OPT_CMD_SYS_AUDIO_PARAM:
+// 			{
+// 				if(wSize != sizeof(NK_Int) || NK_Nil == wParam)
+// 				{
+// 					goto ERROR;
+// 				}
+// 				NK_Int bTalk = NK_FALSE;
+// 				bTalk = *(NK_Int*)wParam;
+// 				APIS_AUDIO_SetParam(AUDIO_AI_CHN, EN_APIS_AUDIO_AIAO_PARAM, &bTalk);
+// 			}
+// 			break;
+// 		case EN_OPT_CMD_SYS_TALKA_RECVDATA: ///
+// 			{
+
+// 				if (wSize != sizeof(stTALKMEDIABUF))
+// 				{
+// 					goto ERROR;
+// 				}
+				
+// 				pstTALKMEDIABUF pstTalkBuf = (pstTALKMEDIABUF)wParam;
+// 				if (NK_Nil == pstTalkBuf)
+// 				{
+// 					goto ERROR;
+// 				}
+				
+// 				// Acquire lock only after validation
+// 				AO_PLAY_SAFE_LOCK();
+				
+// 				// Process data
+// 				_AudioDecodeAndPlay(g_stAoFile.enEncodeType, pstTalkBuf->pMediaBufAddr, pstTalkBuf->nMediaBufSize);
+				
+// 				// Release lock
+// 				AO_PLAY_SAFE_UNLOCK();
+
+// 			}
+// 			break;
+// 		case EN_OPT_CMD_SYS_AUDIO_PLAYPROMPT:
+// 			{
+// 				AO_PLAY_SAFE_LOCK();
+// 				if( wSize != sizeof(NK_Int) || !wParam)
+// 				{
+// 					AO_PLAY_SAFE_UNLOCK();
+// 					goto ERROR;
+// 				}
+// 				NK_Int nPrompt = *(NK_Int*)wParam;
+// 				if(NK_FALSE == AUDIO_PLAY_SetPrompt(nPrompt, NULL))
+// 				{
+// 					AO_PLAY_SAFE_UNLOCK();
+// 					goto ERROR;
+// 				}
+// 				AO_PLAY_SAFE_UNLOCK();
+// 			}
+// 			break;
+// 		case EN_OPT_CMD_SYS_AUDIO_ALARM:
+// 			{
+// 				pstAlarmSoundCtrl pstAlarmSound = (pstAlarmSoundCtrl)wParam;
+// 				if( wSize != sizeof(stAlarmSoundCtrl) || !pstAlarmSound)
+// 				{
+// 					goto ERROR;
+// 				}
+
+// 				if(pstAlarmSound->stAlarmBase.Enabled)
+// 				{
+// 					AO_PLAY_SAFE_LOCK();
+// 					stAlarmSound.bAlarm = NK_TRUE;
+// 					stAlarmSound.nStartTime = NK_GetClockMS();
+// 					stAlarmSound.nDuration = pstAlarmSound->stAlarmBase.DurSec;
+// 					NK_CONFIG_SetStatus(SYS_STATUS_TYPE_ALARM_SOUND_STATUS,EN_SYS_STATUS_ALARM_SOUND_ON);
+// 					if(NK_FALSE == AUDIO_PLAY_SetPrompt(pstAlarmSound->enAudioPlayFile, &stAlarmSound))
+// 					{
+// 						NK_CONFIG_SetStatus(SYS_STATUS_TYPE_ALARM_SOUND_STATUS,EN_SYS_STATUS_ALARM_SOUND_OFF);
+// 						AO_PLAY_SAFE_UNLOCK();
+// 						goto ERROR;
+// 					}
+// 					NK_CONFIG_SetStatus(SYS_STATUS_TYPE_ALARM_SOUND_STATUS,EN_SYS_STATUS_ALARM_SOUND_OFF);
+// 					AO_PLAY_SAFE_UNLOCK();
+// 				}
+// 				else
+// 				{
+// 					if(stAlarmSound.bAlarm)
+// 					{
+// 						stAlarmSound.bAlarm = NK_FALSE;
+// 						NK_CONFIG_SetStatus(SYS_STATUS_TYPE_ALARM_SOUND_STATUS,EN_SYS_STATUS_ALARM_SOUND_OFF);
+// 					}
+// 				}
+// 			}
+// 			break;
+// 		case EN_OPT_CMD_SYS_AUDIO_ALARM_STOP:
+// 		case EN_OPT_CMD_SYS_AUDIO_ALARM_MANCTL_OFF:
+// 			{
+// 				if(stAlarmSound.bAlarm)
+// 				{
+// 					stAlarmSound.bAlarm = NK_FALSE;
+// 					NK_CONFIG_SetStatus(SYS_STATUS_TYPE_ALARM_SOUND_STATUS,EN_SYS_STATUS_ALARM_SOUND_OFF);
+// 				}
+// 			}
+// 			break;
+// 		case EN_OPT_CMD_SYS_AUDIO_ALARM_MANCTL_ON:
+// 			{
+// 				if(wSize != sizeof(NK_Int))
+// 				{
+// 					goto ERROR;
+// 				}
+
+// 				NK_Int nDuration = *(NK_Int *)wParam;
+// 				if(NK_False == PLAM_ManCtl_AlarmAudio(nDuration))
+// 				{
+// 					goto ERROR;
+// 				}
+// 			}
+// 			break;
+// 		case EN_OPT_CMD_SYS_AUDIO_PLAYSTREAM:
+// 			{
+// 				pstPlayFileInfo pstStreamInfo = wParam;
+// 				if (wSize != sizeof(stPlayFileInfo) || !pstStreamInfo)
+// 				{
+// 					goto ERROR;
+// 				}
+// 				AO_PLAY_SAFE_LOCK();
+// 				if (NK_FALSE == AUDIO_PLAY_Stream(pstStreamInfo->pBuffer,
+// 					pstStreamInfo->ncodeType, pstStreamInfo->nSize))
+// 				{
+// 					AO_PLAY_SAFE_UNLOCK();
+// 					goto ERROR;
+// 				}
+// 				AO_PLAY_SAFE_UNLOCK();
+// 			}
+// 			break;
+// 		case EN_OPT_CMD_SYS_AUDIO_TRACE:
+// 			{
+// 				NK_STREAM_TRACE_S *trace = (NK_STREAM_TRACE_S*)wParam;
+// 				if(!wParam)
+// 				{
+// 					return NK_FALSE;
+// 				}
+// 				if(trace->bEnable)
+// 				{
+// 					PLAM_AO_StreamDumpStart(trace->iChannel, trace->szOutPath);
+// 				}
+// 				else
+// 				{
+// 					PLAM_AO_StreamDumpStop(trace->iChannel);
+// 				}
+// 			}
+// 			break;
+// 		default:
+// 			goto ERROR;
+// 	}
+
+// 	return NK_TRUE;
+// ERROR:
+// 	return NK_FALSE;
+// }
+
+
+NK_Int PLAM_AUDIO_SetParam(NK_Int nChn,
+	enMSGCMDTYPE enMsgType,
+	NK_PVoid wParam,
+	NK_Int wSize)
 {
+switch (enMsgType)
+{
+case EN_OPT_CMD_SYS_AUDIO_METADATE_SET:
+{
+pstCFG_AUDIOINFO pstCfg = (pstCFG_AUDIOINFO)wParam;
+if ((NK_Nil == pstCfg) || (wSize != sizeof(stCFG_AUDIOINFO)))
+return NK_FALSE;
 
-	switch(enMsgType)
-	{
-		case EN_OPT_CMD_SYS_AUDIO_METADATE_SET:
-			{
-				pstCFG_AUDIOINFO pstCfg = (pstCFG_AUDIOINFO)wParam;
-				if ((NK_Nil == pstCfg) || (wSize != sizeof(stCFG_AUDIOINFO)))
-				{
-					return NK_FALSE;
-				}
+NK_JSON *pJson = NK_JSON_CreateObject(NK_DEF_MEMALLOC());
+NK_EXPECT_VERBOSE_RETURN_VAL((NK_Nil != pJson), NK_False);
 
-				NK_Int ret = NK_False;
-				NK_JSON *pJson = NK_Nil;
-				pJson = NK_JSON_CreateObject(NK_DEF_MEMALLOC());
-				NK_EXPECT_VERBOSE_RETURN_VAL((NK_Nil != pJson), NK_False);
-				ret = __s_audio_AudioJsonGet(pJson, pstCfg);
-				if (NK_False == ret)
-				{
-					NK_JSON_Free(&pJson);
-					return NK_False;
-				}
-				NK_METADATA_SaveAndSetJson("$.Audio", pJson, "*");
-			}
-			break;
-		case EN_OPT_CMD_SYS_AUDIO_ENABLE:
-			{
-				stCFG_AUDIOINFO stConfigAudio;
-				NK_CONFIG_GetParam(EN_CFG_CMD_SYS_AUDIOCFG, &stConfigAudio, sizeof(stCFG_AUDIOINFO));
-				if(NK_Nil == wParam || wSize != sizeof(NK_Int))
-				{
-					goto ERROR;
-				}
-
-				NK_Int bAiStart = *(NK_Int*)wParam;
-				if(NK_TRUE == bAiStart)
-				{
-					stConfigAudio.stAudioAi[nChn].bEnable = NK_TRUE;
-					if(NK_FALSE == APIS_AUDIO_SetParam(nChn, EN_APIS_AUDIO_AI_START, &stConfigAudio.stAudioAi[nChn]))
-					{
-						goto ERROR;
-					}
-					break;
-				}
-				stConfigAudio.stAudioAi[nChn].bEnable = NK_FALSE;
-				if(NK_FALSE == APIS_AUDIO_SetParam(nChn, EN_APIS_AUDIO_AI_STOP, &stConfigAudio.stAudioAi[nChn]))
-				{
-					goto ERROR;
-				}
-			}
-			break;
-		case EN_OPT_CMD_SYS_AUDIO_NOISE:
-			{
-				if( NK_Nil == wParam || wSize != sizeof(NK_Int))
-				{
-					goto ERROR;
-				}
-				NK_Int nNoise = *(NK_Int*)wParam;
-				if(NK_FALSE == APIS_AUDIO_SetParam(nChn, EN_APIS_AUDIO_AI_NOISE, &nNoise))
-				{
-					goto ERROR;
-				}
-			}
-			break;
-		case EN_OPT_CMD_SYS_TALKA_ENABLE:
-			{
-				NK_Int bAoStart = NK_FALSE;
-				stAENCODE stAudioAo;
-				memset(&stAudioAo,0,sizeof(stAENCODE));
-				if(wSize != sizeof(NK_Int) || !wParam)
-				{
-					goto ERROR;
-				}
-				NK_Int nAoDelayCnt =  0;
-
-				g_stAoFile.enEncodeType = EN_AUDIO_ENC_TYPE_G711_ALAW;
-				bAoStart = *(NK_Int*)wParam;
-				if(NK_TRUE == bAoStart && 0 != g_stAoFile.nVolume)
-				{
-					g_bTalkEnable = NK_TRUE;////
-					NK_Int Behavior = EN_APIS_AUDIO_AO_BEHAVIOR_TALK;
-					APIS_AUDIO_SetParam(AUDIO_AO_CHN, EN_APIS_AUDIO_AO_BEHAVIOR, &Behavior);
-					AO_PLAY_SAFE_LOCK();
-					APIS_AUDIO_SetParam(AUDIO_AO_CHN, EN_APIS_AUDIO_AO_CLOSEADEC, &g_stAoFile);
-					APIS_AUDIO_SetParam(AUDIO_AO_CHN, EN_APIS_AUDIO_AO_OPENADEC, &g_stAoFile);
-					AO_PLAY_SAFE_UNLOCK();
-				}
-				else
-				{
-					AO_PLAY_SAFE_LOCK();
-					APIS_AUDIO_SetParam(AUDIO_AO_CHN, EN_APIS_AUDIO_AO_CLOSEADEC, &g_stAoFile);
-					g_bTalkEnable = NK_FALSE;
-					AO_PLAY_SAFE_UNLOCK();
-				}
-			}
-			break;
-		case EN_OPT_CMD_SYS_AUDIO_PARAM:
-			{
-				if(wSize != sizeof(NK_Int) || NK_Nil == wParam)
-				{
-					goto ERROR;
-				}
-				NK_Int bTalk = NK_FALSE;
-				bTalk = *(NK_Int*)wParam;
-				APIS_AUDIO_SetParam(AUDIO_AI_CHN, EN_APIS_AUDIO_AIAO_PARAM, &bTalk);
-			}
-			break;
-		case EN_OPT_CMD_SYS_TALKA_RECVDATA: ///
-			{
-
-				AO_PLAY_SAFE_LOCK();
-				if( wSize != sizeof(stTALKMEDIABUF))
-				{
-					AO_PLAY_SAFE_UNLOCK();
-					goto ERROR;
-				}
-				pstTALKMEDIABUF pstTalkBuf = (pstTALKMEDIABUF)wParam;
-				if(NK_Nil == pstTalkBuf)
-				{
-					AO_PLAY_SAFE_UNLOCK();
-					goto ERROR;
-				}
-				_AudioDecodeAndPlay(g_stAoFile.enEncodeType, pstTalkBuf->pMediaBufAddr, pstTalkBuf->nMediaBufSize);
-				AO_PLAY_SAFE_UNLOCK();
-			}
-			break;
-		case EN_OPT_CMD_SYS_AUDIO_PLAYPROMPT:
-			{
-				AO_PLAY_SAFE_LOCK();
-				if( wSize != sizeof(NK_Int) || !wParam)
-				{
-					AO_PLAY_SAFE_UNLOCK();
-					goto ERROR;
-				}
-				NK_Int nPrompt = *(NK_Int*)wParam;
-				if(NK_FALSE == AUDIO_PLAY_SetPrompt(nPrompt, NULL))
-				{
-					AO_PLAY_SAFE_UNLOCK();
-					goto ERROR;
-				}
-				AO_PLAY_SAFE_UNLOCK();
-			}
-			break;
-		case EN_OPT_CMD_SYS_AUDIO_ALARM:
-			{
-				pstAlarmSoundCtrl pstAlarmSound = (pstAlarmSoundCtrl)wParam;
-				if( wSize != sizeof(stAlarmSoundCtrl) || !pstAlarmSound)
-				{
-					goto ERROR;
-				}
-
-				if(pstAlarmSound->stAlarmBase.Enabled)
-				{
-					AO_PLAY_SAFE_LOCK();
-					stAlarmSound.bAlarm = NK_TRUE;
-					stAlarmSound.nStartTime = NK_GetClockMS();
-					stAlarmSound.nDuration = pstAlarmSound->stAlarmBase.DurSec;
-					NK_CONFIG_SetStatus(SYS_STATUS_TYPE_ALARM_SOUND_STATUS,EN_SYS_STATUS_ALARM_SOUND_ON);
-					if(NK_FALSE == AUDIO_PLAY_SetPrompt(pstAlarmSound->enAudioPlayFile, &stAlarmSound))
-					{
-						NK_CONFIG_SetStatus(SYS_STATUS_TYPE_ALARM_SOUND_STATUS,EN_SYS_STATUS_ALARM_SOUND_OFF);
-						AO_PLAY_SAFE_UNLOCK();
-						goto ERROR;
-					}
-					NK_CONFIG_SetStatus(SYS_STATUS_TYPE_ALARM_SOUND_STATUS,EN_SYS_STATUS_ALARM_SOUND_OFF);
-					AO_PLAY_SAFE_UNLOCK();
-				}
-				else
-				{
-					if(stAlarmSound.bAlarm)
-					{
-						stAlarmSound.bAlarm = NK_FALSE;
-						NK_CONFIG_SetStatus(SYS_STATUS_TYPE_ALARM_SOUND_STATUS,EN_SYS_STATUS_ALARM_SOUND_OFF);
-					}
-				}
-			}
-			break;
-		case EN_OPT_CMD_SYS_AUDIO_ALARM_STOP:
-		case EN_OPT_CMD_SYS_AUDIO_ALARM_MANCTL_OFF:
-			{
-				if(stAlarmSound.bAlarm)
-				{
-					stAlarmSound.bAlarm = NK_FALSE;
-					NK_CONFIG_SetStatus(SYS_STATUS_TYPE_ALARM_SOUND_STATUS,EN_SYS_STATUS_ALARM_SOUND_OFF);
-				}
-			}
-			break;
-		case EN_OPT_CMD_SYS_AUDIO_ALARM_MANCTL_ON:
-			{
-				if(wSize != sizeof(NK_Int))
-				{
-					goto ERROR;
-				}
-
-				NK_Int nDuration = *(NK_Int *)wParam;
-				if(NK_False == PLAM_ManCtl_AlarmAudio(nDuration))
-				{
-					goto ERROR;
-				}
-			}
-			break;
-		case EN_OPT_CMD_SYS_AUDIO_PLAYSTREAM:
-			{
-				pstPlayFileInfo pstStreamInfo = wParam;
-				if (wSize != sizeof(stPlayFileInfo) || !pstStreamInfo)
-				{
-					goto ERROR;
-				}
-				AO_PLAY_SAFE_LOCK();
-				if (NK_FALSE == AUDIO_PLAY_Stream(pstStreamInfo->pBuffer,
-					pstStreamInfo->ncodeType, pstStreamInfo->nSize))
-				{
-					AO_PLAY_SAFE_UNLOCK();
-					goto ERROR;
-				}
-				AO_PLAY_SAFE_UNLOCK();
-			}
-			break;
-		case EN_OPT_CMD_SYS_AUDIO_TRACE:
-			{
-				NK_STREAM_TRACE_S *trace = (NK_STREAM_TRACE_S*)wParam;
-				if(!wParam)
-				{
-					return NK_FALSE;
-				}
-				if(trace->bEnable)
-				{
-					PLAM_AO_StreamDumpStart(trace->iChannel, trace->szOutPath);
-				}
-				else
-				{
-					PLAM_AO_StreamDumpStop(trace->iChannel);
-				}
-			}
-			break;
-		default:
-			goto ERROR;
-	}
-
-	return NK_TRUE;
-ERROR:
-	return NK_FALSE;
+if (__s_audio_AudioJsonGet(pJson, pstCfg) == NK_False)
+{
+NK_JSON_Free(&pJson);
+return NK_False;
 }
 
+NK_METADATA_SaveAndSetJson("$.Audio", pJson, "*");
+}
+break;
+
+case EN_OPT_CMD_SYS_AUDIO_ENABLE:
+{
+stCFG_AUDIOINFO stConfigAudio;
+NK_CONFIG_GetParam(EN_CFG_CMD_SYS_AUDIOCFG,
+		&stConfigAudio,
+		sizeof(stCFG_AUDIOINFO));
+
+if (NK_Nil == wParam || wSize != sizeof(NK_Int))
+goto ERROR;
+
+NK_Int bAiStart = *(NK_Int *)wParam;
+if (bAiStart == NK_TRUE)
+{
+stConfigAudio.stAudioAi[nChn].bEnable = NK_TRUE;
+if (APIS_AUDIO_SetParam(nChn,
+				 EN_APIS_AUDIO_AI_START,
+				 &stConfigAudio.stAudioAi[nChn]) == NK_FALSE)
+{
+goto ERROR;
+}
+}
+else
+{
+stConfigAudio.stAudioAi[nChn].bEnable = NK_FALSE;
+if (APIS_AUDIO_SetParam(nChn,
+				 EN_APIS_AUDIO_AI_STOP,
+				 &stConfigAudio.stAudioAi[nChn]) == NK_FALSE)
+{
+goto ERROR;
+}
+}
+}
+break;
+
+case EN_OPT_CMD_SYS_AUDIO_NOISE:
+{
+if (NK_Nil == wParam || wSize != sizeof(NK_Int))
+goto ERROR;
+
+NK_Int nNoise = *(NK_Int *)wParam;
+if (APIS_AUDIO_SetParam(nChn,
+			 EN_APIS_AUDIO_AI_NOISE,
+			 &nNoise) == NK_FALSE)
+{
+goto ERROR;
+}
+}
+break;
+
+case EN_OPT_CMD_SYS_TALKA_ENABLE:
+{
+if (NK_Nil == wParam || wSize != sizeof(NK_Int))
+goto ERROR;
+
+NK_Int bAoStart = *(NK_Int *)wParam;
+memset(&g_stAoFile, 0, sizeof(g_stAoFile));
+g_stAoFile.enEncodeType = EN_AUDIO_ENC_TYPE_G711_ALAW;
+
+AO_PLAY_SAFE_LOCK();
+{
+if (bAoStart == NK_TRUE && g_stAoFile.nVolume != 0)
+{
+g_bTalkEnable = NK_TRUE;
+NK_Int beh = EN_APIS_AUDIO_AO_BEHAVIOR_TALK;
+APIS_AUDIO_SetParam(AUDIO_AO_CHN,
+				 EN_APIS_AUDIO_AO_BEHAVIOR,
+				 &beh);
+
+APIS_AUDIO_SetParam(AUDIO_AO_CHN,
+				 EN_APIS_AUDIO_AO_CLOSEADEC,
+				 &g_stAoFile);
+APIS_AUDIO_SetParam(AUDIO_AO_CHN,
+				 EN_APIS_AUDIO_AO_OPENADEC,
+				 &g_stAoFile);
+}
+else
+{
+APIS_AUDIO_SetParam(AUDIO_AO_CHN,
+				 EN_APIS_AUDIO_AO_CLOSEADEC,
+				 &g_stAoFile);
+g_bTalkEnable = NK_FALSE;
+}
+} 
+AO_PLAY_SAFE_UNLOCK();
+}
+break;
+
+case EN_OPT_CMD_SYS_AUDIO_PARAM:
+{
+if (NK_Nil == wParam || wSize != sizeof(NK_Int))
+goto ERROR;
+
+NK_Int bTalk = *(NK_Int *)wParam;
+APIS_AUDIO_SetParam(AUDIO_AI_CHN,
+		 EN_APIS_AUDIO_AIAO_PARAM,
+		 &bTalk);
+}
+break;
+
+case EN_OPT_CMD_SYS_TALKA_RECVDATA:
+{
+if (wSize != sizeof(stTALKMEDIABUF) ||
+NK_Nil == wParam)
+{
+goto ERROR;
+}
+pstTALKMEDIABUF pstTalkBuf = (pstTALKMEDIABUF)wParam;
+_AudioDecodeAndPlay(g_stAoFile.enEncodeType,
+		 pstTalkBuf->pMediaBufAddr,
+		 pstTalkBuf->nMediaBufSize);
+}
+break;
+
+case EN_OPT_CMD_SYS_AUDIO_PLAYPROMPT:
+{
+if (wSize != sizeof(NK_Int) || NK_Nil == wParam)
+goto ERROR;
+
+NK_Int nPrompt = *(NK_Int *)wParam;
+NK_Boolean ok = NK_TRUE;
+
+//AO_PLAY_SAFE_LOCK();
+do
+{
+if (AUDIO_PLAY_SetPrompt(nPrompt, NULL) == NK_FALSE)
+{
+ok = NK_FALSE;
+break;
+}
+} while (0);
+//AO_PLAY_SAFE_UNLOCK();
+if (ok == NK_FALSE)
+goto ERROR;
+}
+break;
+
+case EN_OPT_CMD_SYS_AUDIO_ALARM:
+{
+pstAlarmSoundCtrl pstAlarmSound = (pstAlarmSoundCtrl)wParam;
+if (NK_Nil == pstAlarmSound ||
+wSize != sizeof(stAlarmSoundCtrl))
+{
+goto ERROR;
+}
+
+if (pstAlarmSound->stAlarmBase.Enabled)
+{
+//AO_PLAY_SAFE_LOCK();
+NK_Boolean ok = NK_TRUE;
+do
+{
+stAlarmSound.bAlarm   = NK_TRUE;
+stAlarmSound.nStartTime = NK_GetClockMS();
+stAlarmSound.nDuration  = pstAlarmSound->stAlarmBase.DurSec;
+NK_CONFIG_SetStatus(SYS_STATUS_TYPE_ALARM_SOUND_STATUS,
+				 EN_SYS_STATUS_ALARM_SOUND_ON);
+
+if (AUDIO_PLAY_SetPrompt(pstAlarmSound->enAudioPlayFile,
+					  &stAlarmSound) == NK_FALSE)
+{
+ NK_CONFIG_SetStatus(SYS_STATUS_TYPE_ALARM_SOUND_STATUS,
+					 EN_SYS_STATUS_ALARM_SOUND_OFF);
+ ok = NK_FALSE;
+ break;
+}
+NK_CONFIG_SetStatus(SYS_STATUS_TYPE_ALARM_SOUND_STATUS,
+				 EN_SYS_STATUS_ALARM_SOUND_OFF);
+} while (0);
+//AO_PLAY_SAFE_UNLOCK();
+
+if (ok == NK_FALSE)
+goto ERROR;
+}
+else if (stAlarmSound.bAlarm)
+{
+stAlarmSound.bAlarm = NK_FALSE;
+NK_CONFIG_SetStatus(SYS_STATUS_TYPE_ALARM_SOUND_STATUS,
+			 EN_SYS_STATUS_ALARM_SOUND_OFF);
+}
+}
+break;
+
+case EN_OPT_CMD_SYS_AUDIO_ALARM_STOP:
+case EN_OPT_CMD_SYS_AUDIO_ALARM_MANCTL_OFF:
+{
+if (stAlarmSound.bAlarm)
+{
+stAlarmSound.bAlarm = NK_FALSE;
+NK_CONFIG_SetStatus(SYS_STATUS_TYPE_ALARM_SOUND_STATUS,
+			 EN_SYS_STATUS_ALARM_SOUND_OFF);
+}
+}
+break;
+
+case EN_OPT_CMD_SYS_AUDIO_ALARM_MANCTL_ON:
+{
+if (wSize != sizeof(NK_Int))
+goto ERROR;
+
+NK_Int nDuration = *(NK_Int *)wParam;
+if (PLAM_ManCtl_AlarmAudio(nDuration) == NK_False)
+goto ERROR;
+}
+break;
+
+case EN_OPT_CMD_SYS_AUDIO_PLAYSTREAM:
+{
+if (NK_Nil == wParam ||
+wSize != sizeof(stPlayFileInfo))
+{
+goto ERROR;
+}
+pstPlayFileInfo pstStreamInfo = (pstPlayFileInfo)wParam;
+NK_Boolean ok = NK_TRUE;
+
+AO_PLAY_SAFE_LOCK();
+do
+{
+if (AUDIO_PLAY_Stream(pstStreamInfo->pBuffer,
+			   pstStreamInfo->ncodeType,
+			   pstStreamInfo->nSize) == NK_FALSE)
+{
+ok = NK_FALSE;
+break;
+}
+} while (0);
+AO_PLAY_SAFE_UNLOCK();
+
+if (ok == NK_FALSE)
+goto ERROR;
+}
+break;
+
+case EN_OPT_CMD_SYS_AUDIO_TRACE:
+{
+NK_STREAM_TRACE_S *trace = (NK_STREAM_TRACE_S *)wParam;
+if (NK_Nil == trace)
+return NK_FALSE;
+
+if (trace->bEnable)
+PLAM_AO_StreamDumpStart(trace->iChannel,
+				 trace->szOutPath);
+else
+PLAM_AO_StreamDumpStop(trace->iChannel);
+}
+break;
+
+default:
+goto ERROR;
+}
+
+return NK_TRUE;
+
+ERROR:
+return NK_FALSE;
+}
 NK_Int PLAM_AUDIO_GetParam(NK_Int nChn, enMSGCMDTYPE enMsgType, NK_PVoid wParam, NK_Int wSize)
 {
 

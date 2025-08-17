@@ -3,6 +3,7 @@
 #include <linux/if.h>
 #include "NK_Export.h"
 
+#define TEMP_MAX_LEN 128
 
 struct rtw_ieee80211_ht_cap {
 	unsigned short 	cap_info;
@@ -67,7 +68,55 @@ struct wifi_seek_attr{
 	int last_end_time;
 	int seek_count;
 };
+static int my_safe_snprintf(char *buf, size_t size, const char *fmt, va_list args);
 static struct wifi_seek_attr _wifi_seek_attr = {0,0,0,0};
+
+
+static int my_safe_snprintf(char *buf, size_t size, const char *fmt, va_list args) {
+    size_t pos = 0;
+
+    while (*fmt && pos < size - 1) {
+        if (*fmt == '%' && *(fmt + 1)) {
+            fmt++;
+            if (*fmt == 's') {
+                const char *str = va_arg(args, const char *);
+                while (*str && pos < size - 1) {
+                    buf[pos++] = *str++;
+                }
+            } else if (*fmt == 'd') {
+                int val = va_arg(args, int);
+                char temp[16];
+                int len = 0;
+
+                // Convert integer to string
+                if (val < 0) {
+                    if (pos < size - 1) buf[pos++] = '-';
+                    val = -val;
+                }
+
+                do {
+                    temp[len++] = '0' + (val % 10);
+                    val /= 10;
+                } while (val && len < 15);
+
+                while (len-- && pos < size - 1) {
+                    buf[pos++] = temp[len];
+                }
+            } else {
+                // Unsupported specifier: treat as literal
+                if (pos < size - 1) buf[pos++] = '%';
+                if (pos < size - 1) buf[pos++] = *fmt;
+            }
+        } else {
+            buf[pos++] = *fmt;
+        }
+        fmt++;
+    }
+
+    buf[pos] = '\0';
+    return pos;
+}
+
 
 void print_log2(const char *fmt,...)
 {
@@ -76,7 +125,7 @@ void print_log2(const char *fmt,...)
 	char logstring[512]={0};
 
 	va_start(arg,fmt);
-	vsnprintf(logString, sizeof(logString), fmt, arg);
+	my_safe_snprintf(logString, sizeof(logString), fmt, arg);
 	va_end(arg);
 	snprintf(logstring, sizeof(logstring), "%s%s","[smartlink_log]:", logString);
 }
@@ -296,6 +345,7 @@ int NK_WIFI_Get_ApSignal(char *szIfName, int *nSignal)
 	}
 	return nRet;
 }
+/*
 int need_to_run_assoc(char *ifname)
 {
 	struct linked_ap_info _linked_ap_info;
@@ -307,6 +357,21 @@ int need_to_run_assoc(char *ifname)
 		return 1;
 	}
 }
+*/
+
+int need_to_run_assoc(char *ifname)
+{
+    struct linked_ap_info _linked_ap_info;
+    memset(&_linked_ap_info, 0, sizeof(_linked_ap_info)); // <-- zero-initialize
+    get_linked_AP_info(&_linked_ap_info, ifname);
+
+    if (_linked_ap_info.linkstatus == 1 && _linked_ap_info.sinal_strength > 10) {
+        return 0; // No need to run association
+    } else {
+        return 1; // Need to re-associate
+    }
+}
+
 
 int NK_WIFI_Get_Linked_Sta_Signal(char *szIfname, unsigned char mac_addr[6], int *signal)
 {
@@ -361,7 +426,7 @@ int NK_WIFI_Get_All_Linked_Sta_Mac(char *szIfName, int nMax, unsigned char u8Mac
 		memset(szBuf, 0, sizeof(szBuf));
 		while(fgets(szBuf, sizeof(szBuf), fp))
 		{
-			if(strlen(szBuf) > 0 && strcmp(szBuf, "00:00:00:00:00:00") != 0)
+			if(strnlen(szBuf, sizeof(szBuf)) > 0 && strcmp(szBuf, "00:00:00:00:00:00") != 0)
 			{
 				if(u8Mac[index])
 				{
@@ -594,7 +659,7 @@ int NK_WIFI_Set_Link_Sta_Essid(char *szIfname, char *szEssid)
 
 	memset(&iwr, 0, sizeof(iwreq));
 	snprintf(iwr.ifr_ifrn.ifrn_name, sizeof(iwr.ifr_ifrn.ifrn_name), "%s", szIfname);
-	iwr.u.data.length = strlen(szEssid);
+	iwr.u.data.length = strnlen(szEssid, TEMP_MAX_LEN);
 	iwr.u.data.pointer = (caddr_t)szEssid;
 	iwr.u.data.flags = 0x0010;
 	err = ioctl(skfd, RTW_IOCTL_GET_LINKED_AP_INFO, &iwr);
@@ -625,7 +690,7 @@ int NK_WIFI_Set_Link_Sta_Password(char *szIfname, char *szPwd)
 
 	memset(&iwr, 0, sizeof(iwreq));
 	snprintf(iwr.ifr_ifrn.ifrn_name, sizeof(iwr.ifr_ifrn.ifrn_name), "%s", szIfname);
-	iwr.u.data.length = strlen(szPwd);
+	iwr.u.data.length = strnlen(szPwd, TEMP_MAX_LEN);
 	iwr.u.data.pointer = (caddr_t)szPwd;
 	iwr.u.data.flags = 0x0020;
 	err = ioctl(skfd, RTW_IOCTL_GET_LINKED_AP_INFO, &iwr);
@@ -664,7 +729,7 @@ int NK_WIFI_Set_Ap_Essid(char *szIfname, char *szEssid)
 
 	memset(&iwr, 0, sizeof(iwreq));
 	snprintf(iwr.ifr_ifrn.ifrn_name, sizeof(iwr.ifr_ifrn.ifrn_name), "%s", szIfname);
-	iwr.u.data.length = strlen(szEssid);
+	iwr.u.data.length = strnlen(szEssid, TEMP_MAX_LEN);
 	iwr.u.data.pointer = (caddr_t)szEssid;
 	iwr.u.data.flags = 0x0040;
 	err = ioctl(skfd, RTW_IOCTL_GET_LINKED_AP_INFO, &iwr);
@@ -695,7 +760,7 @@ int NK_WIFI_Set_Ap_Password(char *szIfname, char *szPwd)
 
 	memset(&iwr, 0, sizeof(iwreq));
 	snprintf(iwr.ifr_ifrn.ifrn_name, sizeof(iwr.ifr_ifrn.ifrn_name), "%s", szIfname);
-	iwr.u.data.length = strlen(szPwd);
+	iwr.u.data.length = strnlen(szPwd, TEMP_MAX_LEN);
 	iwr.u.data.pointer = (caddr_t)szPwd;
 	iwr.u.data.flags = 0x0050;
 	err = ioctl(skfd, RTW_IOCTL_GET_LINKED_AP_INFO, &iwr);
@@ -848,7 +913,7 @@ int NK_WIFI_AR_Get_Ap(char *szIfName, char *szEssid, int nEssidSize, char *szPas
 	stFixed_link_apinfo stInfo;
 	memset(&stInfo, 0, sizeof(stFixed_link_apinfo));
 	NK_WIFI_Get_Fixed_Relay_APInfo(szIfName ? szIfName : "wlan0", &stInfo);
-	if(strlen((char *)stInfo.ssid) <= 0 || strlen((char *)stInfo.pwd) <= 7)
+	if(strnlen((char *)stInfo.ssid, TEMP_MAX_LEN) <= 0 || strnlen((char *)stInfo.pwd, TEMP_MAX_LEN) <= 7)
 	{
 		printf("\033[31m \n [ERROR] [%s:%d]:Get Ap Failed.\n \033[0m",__func__,__LINE__);
 		return -1;

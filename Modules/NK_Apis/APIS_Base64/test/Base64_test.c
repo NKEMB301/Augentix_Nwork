@@ -6,7 +6,7 @@
 
 #include "NK_Export.h"
 
-
+/*
 int main(int argc,char *argv[])
 {
 	NK_Char inbuffer[10] = {1,2,3,4,5,6,7,8,9,0};
@@ -41,3 +41,34 @@ int main(int argc,char *argv[])
 
 	return 0;
 }
+*/
+
+int main(int argc, char *argv[])
+{
+    NK_Char inbuffer[10] = {1, 2, 3, 4, 5, 6, 7, 8, 9, 0};
+    NK_Size nLen = 10;
+    NK_Char outbuffer[20] = {0};
+    NK_Size noutLen = 20;  // Make sure the buffer size is passed
+
+    NK_Int i = 0;
+    noutLen = NK_Base64_EncodeV2(inbuffer, nLen, outbuffer, noutLen);  // pass by value
+
+    printf("1 noutLen = %d\n", noutLen);
+    for (i = 0; i < noutLen; i++)
+        printf("[%d] in 0x%02x out 0x%02x\n", i, inbuffer[i], outbuffer[i]);
+    printf("\n");
+
+    memset(inbuffer, 0, sizeof(inbuffer));
+    noutLen = NK_Base64_DecodeV2(outbuffer, inbuffer, nLen);
+    printf("2 noutLen = %d\n", noutLen);
+    for (i = 0; i < 10; i++)
+        printf("[%d] in 0x%02x out 0x%02x\n", i, inbuffer[i], outbuffer[i]);
+    printf("\n");
+
+    NK_Int hour, min, sec;
+    NK_BUILD_TIME(hour, min, sec);
+    printf("hour = %d, min = %d, sec = %d\n", hour, min, sec);
+
+    return 0;
+}
+

@@ -42,7 +42,7 @@ int APIS_THR_SetPriority(HTHREAD hThread, NK_Int nThrPriority)
 
 	return 0;
 }
-
+/*
 HTHREAD APIS_THR_Create(NK_Int nThrPriority, NK_Int nThrStackSize,APIS_PTHREAD_FUNC pFunc,NK_PVoid arg)
 {
 	NK_Int nRet = 0;
@@ -110,6 +110,64 @@ ERROR:
 	return NK_Nil;
 
 }
+*/
+
+HTHREAD APIS_THR_Create(NK_Int nThrPriority, NK_Int nThrStackSize, APIS_PTHREAD_FUNC pFunc, NK_PVoid arg)
+{
+    size_t stack_size = (nThrStackSize > 1024) ? nThrStackSize : APIS_THREAD_STACK_MIN_SIZE;
+    NK_Int nTimes = 10;
+
+    pstTHREAD pThread = (pstTHREAD)malloc(sizeof(stTHREAD));
+    if (NK_Nil == pThread) {
+        return NK_Nil;
+    }
+
+    pthread_mutex_init(&pThread->lock, NULL);
+    pthread_cond_init(&pThread->cond, NULL);
+    pthread_mutex_lock(&pThread->lock);
+
+    pthread_attr_t attr;
+    pthread_attr_init(&attr);
+    pthread_attr_setscope(&attr, PTHREAD_SCOPE_SYSTEM);
+    pthread_attr_setdetachstate(&attr, PTHREAD_CREATE_DETACHED);
+    pthread_attr_setstacksize(&attr, stack_size);
+
+    pthread_attr_getstacksize(&attr, &stack_size);
+    NK_INFO("thread stack_size = %zu B, %zu k", stack_size, stack_size / 1024);
+
+    pThread->bDestory = NK_FALSE;
+    pThread->bRuning = NK_TRUE;
+    pThread->bTrigger = NK_TRUE;
+    pThread->bUsedCtx = NK_FALSE;
+    pThread->pUserCtx = (NK_Nil == arg) ? NK_Nil : arg;
+
+    if (0 != pthread_create(&pThread->thr, &attr, pFunc, (void *)pThread)) {
+        pthread_attr_destroy(&attr);
+        pthread_mutex_unlock(&pThread->lock);
+        pthread_mutex_destroy(&pThread->lock);
+        pthread_cond_destroy(&pThread->cond);
+        free(pThread);
+        return NK_Nil;
+    }
+
+    pthread_attr_destroy(&attr);
+
+    if (nThrPriority > 0) {
+        APIS_THR_SetPriority(pThread, nThrPriority);
+    }
+
+    pthread_mutex_unlock(&pThread->lock);
+
+    while (nTimes--) {
+        if (NK_TRUE == pThread->bUsedCtx) {
+            break;
+        }
+        usleep(1000);
+    }
+
+    return (HTHREAD)pThread;
+}
+
 
 NK_Int APIS_THR_Destory(HTHREAD hThread)
 {

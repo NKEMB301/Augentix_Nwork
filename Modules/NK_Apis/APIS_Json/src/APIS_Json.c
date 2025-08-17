@@ -4,6 +4,7 @@
 #include "cJSON.h"
 #include "cJSON_Utils.h"
 
+#define TEMP_MAX_LEN 256
 
 typedef struct  tagJSON_PARAM_
 {
@@ -76,7 +77,7 @@ NK_Int JSON_SaveJson(cJSON* pRoot, NK_PChar strJsonFile)
 	//out = cJSON_PrintUnformatted(hRootJson);
 	if(NK_Nil != out)
 	{
-		nLen = strlen(out);
+		nLen = strnlen(out, TEMP_MAX_LEN);
 		//fprintf(pFile, "%s", out);
 		fwrite(out,nLen,1,pFile);
 		free(out);

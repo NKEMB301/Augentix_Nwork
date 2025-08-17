@@ -71,17 +71,23 @@ endif
 ### Rtmp
 SRC_SUB_DIRS += NET_XSDK/
 SRC_SUB_DIRS += NET_XSDK/NET_XSDK/
+
 ### Ftp client
 SRC_SUB_DIRS += NET_FtpClient/
-SRC_SUB_DIRS +=	NET_FtpClient/Ftp_Client_curl
+SRC_SUB_DIRS += NET_FtpClient/Ftp_Client_curl
+
+### NET_isSame: comparison helpers
+SRC_SUB_DIRS += NET_isSame/
+
 ### NK libs be depended on
 NK_LIBS :=
 NK_LIBS += libNK_Apis.a
 
-
 ### External libs be depended on
 MOD_EXT_LIBS :=
 
+### Add local include path for comparison headers
+CFLAGS += -I$(CURDIR)/NET_isSame
 
 ### Include template
 include $(PROJ_ROOT_DIR)/Mf_module_template.mk

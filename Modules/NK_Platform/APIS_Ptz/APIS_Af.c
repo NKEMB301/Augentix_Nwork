@@ -299,7 +299,7 @@ int OnWayAFInfo(void)
 
 	return 0;
 }
-
+/*
 void SmipleFocusTest(void)
 {
 	int ii, jj;
@@ -307,7 +307,6 @@ void SmipleFocusTest(void)
 	int MaxFv2 = 0;
 	int MaxStep, CurZoomPos, InitFocusPos;
 	int tmpFlag = 1;
-	/*  */
 	unsigned long Fv2 = 0;
 	unsigned int nFv2 = 0,nFvSum = 0;
 
@@ -349,7 +348,62 @@ void SmipleFocusTest(void)
 	}
 
 }
+*/
 
+void SmipleFocusTest(void)
+{
+	int ii, MaxFv2 = 0, MaxStep = 0;
+	int CurZoomPos = 0, InitFocusPos = 0;
+	int tmpFlag = 1;
+	unsigned long Fv2 = 0;
+	unsigned int nFv2 = 0, nFvSum = 0;
+	int Direction = AF_FOCUS_FORWARD;
+
+	APIS_AF_FOCUS_SetSpeed(RUNNING_SPEED_MAX);
+
+	if (APIS_AF_ZOOM_GetCurPos(&CurZoomPos) != 0) {
+		fprintf(stderr, "Failed to get zoom position\n");
+		return;
+	}
+
+	if (APIS_AF_FOCUS_GetCurPos(&InitFocusPos) != 0) {
+		fprintf(stderr, "Failed to get initial focus position\n");
+		return;
+	}
+
+	for (ii = 0; ii < pConfigAf->FocusStepsMax; ii++) {
+		int tmpFocusCur = 0;
+		APIS_AF_FOCUS_TurnSteps(Direction, 1);
+
+		if (APIS_AF_FOCUS_GetCurPos(&tmpFocusCur) != 0) {
+			fprintf(stderr, "Failed to get current focus position\n");
+			continue;
+		}
+
+		while (NK_FALSE == APIS_VISP_GetAf(NULL, &nFv2, &nFvSum)) {
+			usleep(20);
+		}
+
+		nFvSum = nFvSum ?: 1;
+		Fv2 = nFv2 / nFvSum;
+
+		if (MaxFv2 < Fv2) {
+			MaxFv2 = Fv2;
+			MaxStep = tmpFocusCur;
+		}
+
+		AF_Curve_Record(Fv2, CurZoomPos, tmpFocusCur);
+	}
+
+	AF_Curve_Statistic(MaxFv2, CurZoomPos, MaxStep);
+
+	if (tmpFlag) {
+		APIS_AF_FOCUS_TurnToPos(InitFocusPos);
+		APIS_AF_FOCUS_TurnToPos(MaxStep);
+	}
+}
+
+/*
 int ForNBackWardRuning(void)
 {
 	int ThisStep;
@@ -369,6 +423,27 @@ int ForNBackWardRuning(void)
 
 	return 0;
 }
+*/
+
+int ForNBackWardRuning(void)
+{
+	int ThisStep = 0;
+	int ii;
+
+	if (APIS_AF_FOCUS_GetCurPos(&ThisStep) != 0) {
+		fprintf(stderr, "Error: Failed to get current focus position\n");
+		return -1; // or handle the error as appropriate
+	}
+
+	for (ii = 0; ii < 30; ii++) {
+		APIS_AF_FOCUS_TurnToPos(ThisStep - 200);
+		APIS_AF_FOCUS_TurnToPos(ThisStep + 200);
+	}
+
+	APIS_AF_FOCUS_TurnToPos(ThisStep);
+	return 0;
+}
+
 
 int GetZoomStepByCurZoomPos()
 {

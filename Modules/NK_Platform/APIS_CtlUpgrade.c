@@ -236,7 +236,7 @@ static NK_Int _upgrade_FileUpgrade(pstSYSUPGRADE pUpgrade)
 			NK_Char phyMirror[64] = {0};
 			if(NK_TRUE == APIS_UPGRADE_GetPhyMirror(phyMirror, sizeof(phyMirror), &phy_addr, &phy_size))
 			{
-				if(strlen(phyMirror) > 0 && phy_addr && phy_size > 0)
+				if(strnlen(phyMirror, sizeof(phyMirror)) > 0 && phy_addr && phy_size > 0)
 				{
 					memset(cmd , 0 , sizeof(cmd));
 					snprintf(cmd, sizeof(cmd), "/tmp/nk_update.sh %s %d %d %d %s %d &", "ram", 80, phy_addr, phy_size, phyMirror, ramfs);
@@ -425,7 +425,7 @@ static NK_Int _upgrade_CheckRom(pstSYSUPGRADE pUpgrade)
 		if(0 == nUpgRet)
 		{
 			NK_System("cat /etc/jffs2/fw_Rst.ini");
-			if(0 < strlen(socMd5))
+			if(0 < strnlen(socMd5, sizeof(socMd5)))
 			{
 				if(0 != strcmp(socMd5, &header->md5_sum[32]))
 				{
@@ -444,12 +444,12 @@ static NK_Int _upgrade_CheckRom(pstSYSUPGRADE pUpgrade)
 				pUpgrade->bSocUpgrade = NK_True;
 			}
 
-			if(strlen(header->ModuleFwMd5Sum) <= 0)
+			if(strnlen(header->ModuleFwMd5Sum, sizeof(header->ModuleFwMd5Sum)) <= 0)
 			{
 				NK_TRACE("Module fw md5 not exist skip upg");
 				pUpgrade->bModuleUpgrade = NK_False;
 			}
-			else if(strlen(moduleMd5) <= 0)
+			else if(strnlen(moduleMd5, sizeof(moduleMd5)) <= 0)
 			{
 				NK_TRACE("Module md5 not exist need upg");
 				pUpgrade->bModuleUpgrade = NK_True;

@@ -5,10 +5,12 @@ static FwHeader_t*  g_pheader;
 
 #define TFCARD_UPGRADE_FILE		"/mnt/tf/upgrade.rom"
 
+#define PATH_STRING_MAX 256
+
 NK_Int HasFile(NK_PChar path)
 {
 	NK_Int hasFile = NK_FALSE;
-	if(NK_Nil == path || strlen(path) <= 0)
+	if(NK_Nil == path || strnlen(path, PATH_STRING_MAX) <= 0)
 	{
 		return NK_FALSE;
 	}

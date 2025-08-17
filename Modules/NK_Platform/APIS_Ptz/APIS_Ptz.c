@@ -1347,7 +1347,7 @@ NK_Int APIS_PTZ_Init()
 		NK_Char *pStation = NULL;
 		NK_Char deviceModel[32] = {0};
 		NK_METADATA_GetString("$.Product.ODM.DeviceInfo.DevModel", deviceModel, sizeof(deviceModel), "");
-		if(0 >= strlen(deviceModel))
+		if(0 >= strnlen(deviceModel, sizeof(deviceModel)))
 		{
 			NK_METADATA_GetString("$.Stat.DeviceInfo.DevModel", deviceModel, sizeof(deviceModel), "");
 			if(NULL != (pStation = strchr(deviceModel,'S')))
@@ -1358,7 +1358,7 @@ NK_Int APIS_PTZ_Init()
 			}
 		}
 		NK_METADATA_GetString("$.Product.ODM.DeviceInfo.DevName", deviceModel, sizeof(deviceModel), "");
-		if(0 >= strlen(deviceModel))
+		if(0 >= strnlen(deviceModel, sizeof(deviceModel)))
 		{
 			NK_METADATA_GetString("$.Stat.DeviceInfo.DevModel", deviceModel, sizeof(deviceModel), "");
 			NK_METADATA_UpdateString("$.Stat.DeviceInfo.DevName", deviceModel);

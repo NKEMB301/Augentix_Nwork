@@ -76,11 +76,11 @@ static NK_Int _fastcfg_replace_json_path(NK_PChar k, NK_PChar kreplace)
             if (1 == sscanf(k + 1, "%123[^/]", temp) && (NK_IsStringNumber(temp))) {
                 kreplace[0] = '[';
                 kreplace++;
-                strncpy(kreplace, temp, strlen(temp));
-                kreplace += strlen(temp);
+                strncpy(kreplace, temp, strnlen(temp, sizeof(temp)));
+                kreplace += strnlen(temp, sizeof(temp));
                 kreplace[0] = ']';
                 kreplace++;
-                k += strlen(temp);
+                k += strnlen(temp, sizeof(temp));
                 k++;
             }
             else {
@@ -122,7 +122,7 @@ static NK_Int _fastcfg_syncDefaultToTemplate(NK_JSON *pOdmObj, NK_JSON *pTemplat
 
         memset(kreplace, 0, sizeof(kreplace));
         _fastcfg_replace_json_path(k, kreplace);
-        if (0 >= strlen(kreplace)) {
+        if (0 >= strnlen(kreplace, sizeof(kreplace))) {
             iter = NK_JSON_NextItem(iter);
             continue;
         }
@@ -257,7 +257,11 @@ int nk_fastcfg_make_bin(char *output_path)
     //NK_EXPECT_VERBOSE_JUMP(NK_Nil != NK_JSON_MergePatch(pTemplateJsonRoot, defaultCfgJsonObj), __exit);
 
     // 4.odm 
-    NK_JSON *pOdmJsonRoot = _fastcfg_load_json_file(thiz->szOdmPath);
+    //NK_JSON *pOdmJsonRoot = _fastcfg_load_json_file(thiz->szOdmPath);
+    
+    NK_JSON *pTemplateJsonRoot = NK_Nil;
+    pTemplateJsonRoot = _fastcfg_load_json_file(thiz->szTemplatePath);
+    
     NK_EXPECT_VERBOSE_JUMP(pOdmJsonRoot, __exit);
 
     // 5. odm obj -> / -> . -> apply patch
@@ -273,7 +277,7 @@ int nk_fastcfg_make_bin(char *output_path)
     NK_Config_Arc_CfgDump(&stArcCfg);
     NK_Char md5[64] = {0};
     NK_MD5_HASH_BUF(pPos, sizeof(NK_ArcCfg_st), NK_True, md5);
-    NK_EXPECT_VERBOSE_JUMP(strlen(md5) > 0, __exit);
+    NK_EXPECT_VERBOSE_JUMP(strnlen(md5, sizeof(md5)) > 0, __exit);
     NK_EXPECT_VERBOSE_JUMP(sizeof(NK_ArcCfg_st) <= NK_ARC_CFG_FAST_SIZE, __exit);
 
     // 7.save2flash

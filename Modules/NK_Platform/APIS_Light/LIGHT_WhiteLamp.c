@@ -1322,10 +1322,10 @@ static NK_Int LIGHT_Status_Init(enLIGHTDEVICE enDevice,pstLAMPEVENT pLampEvent)
             stQuickInfo.stCfgs.D2N_threshold, stQuickInfo.stCfgs.N2D_threshold);
 
 	//Setflash
-	if (0 != memcmp(&stQuickInfoBak, &stQuickInfo, sizeof(st_QuickIspInfo)))
-	{
-		PLAM_VISP_SetParam(0 , EN_CFG_CMD_SYS_VISP_QUICK_INFO , &stQuickInfo , sizeof(st_QuickIspInfo));
-	}
+	//if (0 != memcmp(&stQuickInfoBak, &stQuickInfo, sizeof(st_QuickIspInfo)))
+	//{
+	//	PLAM_VISP_SetParam(0 , EN_CFG_CMD_SYS_VISP_QUICK_INFO , &stQuickInfo , sizeof(st_QuickIspInfo));
+	//}
 #else
 	//**ircutisp**//
 	g_LampEvent.SetIrcutStatus(NK_TRUE);

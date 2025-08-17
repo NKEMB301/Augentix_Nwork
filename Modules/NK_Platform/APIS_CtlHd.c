@@ -15,7 +15,7 @@ static unsigned long long _Alarm_Get_ms()
 	cur_time_ms = cur_time.tv_sec*1000LL + cur_time.tv_nsec/1000000;
 	return cur_time_ms;
 }
-
+/*
 static void* hd_CtrlThread(void * lparam)
 {
     NK_Int ret = 0;
@@ -61,7 +61,7 @@ static void* hd_CtrlThread(void * lparam)
 			}
 		}
 
-		/* */
+
 		stTimeSch stSch[MSG_TO_APP_TIME_QUANTUM_MAX];
 		memset(stSch, 0, sizeof(stSch));
 		NK_METADATA_GetSch("$.SmartDetect.DetectSch"  , stSch , sizeof(stSch));
@@ -105,6 +105,98 @@ ERROR:
     APIS_THR_Cancel(phThread);
     return NK_NULL;
 }
+*/
+
+static void* hd_CtrlThread(void *lparam)
+{
+    NK_Int ret = 0;
+    HTHREAD phThread = (HTHREAD)lparam;
+
+    if (phThread == NK_NULL) {
+        NK_ERROR("Invalid thread handle!\n");
+        return NK_NULL;
+    }
+
+    NK_PVoid pUserCtx = APIS_THR_GetUserCtx(phThread);
+    stCFG_VIDEOINFO stCfgVideo;
+    NK_Int nLevel;
+    NK_Int nBoxClear = 0;
+    NK_UInt32 nBeginSec = NK_GetClockSec();
+
+    memset(&stCfgVideo, 0, sizeof(stCfgVideo));
+    NK_CONFIG_GetParam(EN_CFG_CMD_SYS_VIDEOCFG, &stCfgVideo, sizeof(stCfgVideo));
+
+    nLevel = NK_METADATA_DetInheritLevelGet("$.SmartDetect.Human.DetectLevel");
+    APIS_VHD_Threshold(nLevel);
+
+    APIS_THR_SetName("hd_Ctrl");
+    sleep(5); // Allow system to stabilize before entering main loop
+
+    while (APIS_THR_Triger(phThread)) {
+        // Skip processing during invalid system states
+        if (EN_SYS_STATUS_VENC_STOP == NK_CONFIG_GetStatus(SYS_STATUS_TYPE_VENC) ||
+            EN_SYS_STATUS_UPGRADE_ON == NK_CONFIG_GetStatus(SYS_STATUS_TYPE_UPGRADE_STATUS) ||
+            EN_SYS_STATUS_SYSTEM_STOP == NK_CONFIG_GetStatus(SYS_STATUS_TYPE_SYSTEM) ||
+            NK_TRUE == NK_CONFIG_GetStatus(SYS_STATUS_TYPE_COOLDOWN_STATUS)) {
+            sleep(1);
+            continue;
+        }
+
+        // Check PTZ movement if lens linkage is disabled
+        if (!NK_METADATA_GetBoolean("$.Product.Capability.LensLinkage", NK_False)) {
+            NK_Int ptzStatus = NK_CONFIG_GetStatus(SYS_STATUS_TYPE_PTZ_STATUS);
+            if (ptzStatus == EN_SYS_STATUS_TURN_PTZ_START || ptzStatus == EN_SYS_STATUS_TURN_PTZ_START_TMP) {
+                APIS_VHD_SetParam(NULL, EN_APIS_HD_BOX_CLEAR, &nBoxClear, 0);
+                usleep(60 * 1000);
+                continue;
+            }
+        }
+
+        // Check if detection schedule allows operation
+        stTimeSch stSch[MSG_TO_APP_TIME_QUANTUM_MAX];
+        memset(stSch, 0, sizeof(stSch));
+        NK_METADATA_GetSch("$.SmartDetect.DetectSch", stSch, sizeof(stSch));
+        if (NK_False == NK_METADATA_CheckSch(stSch, 
+            NK_METADATA_GetMaxSize("$.SmartDetect.DetectSch", MSG_TO_APP_TIME_QUANTUM_MAX))) {
+            APIS_THR_Sleep(phThread, 1000);
+            continue;
+        }
+
+        // Read detection enable and draw box flags
+        NK_Int bCurHdEn = NK_METADATA_GetBoolean("$.SmartDetect.Human.Enabled", NK_True);
+        NK_Int bCurHdDraw = NK_METADATA_GetBoolean("$.SmartDetect.Human.DrwBox", NK_False);
+
+#ifdef SUPPORT_BATIPC
+        bCurHdDraw = bCurHdEn && bCurHdDraw;
+        static NK_Int blastHdEn = -1, blastHdDraw = -1;
+        if (bCurHdEn == NK_FALSE) {
+            if (blastHdDraw == bCurHdDraw && blastHdEn == bCurHdEn) {
+                sleep(1);
+                continue;
+            }
+        }
+        blastHdDraw = bCurHdDraw;
+        blastHdEn = bCurHdEn;
+#endif
+
+#ifdef AUGENTIX
+        if ((NK_METADATA_GetBoolean("$.System.Bound", NK_False) == NK_FALSE) &&
+            (NK_GetClockSec() - nBeginSec < 5 * 60)) {
+            APIS_THR_Sleep(phThread, 1000);
+            continue;
+        }
+#endif
+
+        // Main detection action
+        APIS_VHD_Det(bCurHdDraw, bCurHdEn);
+        usleep(10 * 1000); // sleep 10ms
+    }
+
+    NK_ERROR("HD ctrl thread ------------Exit!\n");
+    APIS_THR_Cancel(phThread);
+    return NK_NULL;
+}
+
 
 static void* md_CtrlThread(void * lparam)
 {
@@ -189,7 +281,7 @@ static void* md_CtrlThread(void * lparam)
 			continue;
 		}
 
-		do
+//		do
 		{
 			///
 			///,
@@ -319,7 +411,7 @@ static void* md_CtrlThread(void * lparam)
 				///
 				APIS_VENC_GetParam(&stChnVideo,EN_APIS_VIDEO_ENC_MOTION_ALARM,(NK_PVoid)&bMotdetTarger, &nLen);
 			}
-		}while (0);
+		}
 		usleep(60*1000);
 		continue;
 JUMP:

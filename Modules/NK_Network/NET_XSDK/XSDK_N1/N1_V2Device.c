@@ -222,13 +222,13 @@ int N1_InitV2(pstXSDKN1 pXsdkN1)
         NK_ERROR("Failed to set Web Resource Dir");
     }
 
-	do {
+	
 		NK_N1DeviceEventCordon  EvtCordon;
 		NK_BZERO(&EvtCordon, sizeof(EvtCordon));
 		EvtCordon.onSetCordon	= SetCordon;
 		EvtCordon.onGetCordon	= GetCordon;
 		NK_N1Device_Cordon(&EvtCordon);
-	} while (0);
+
 
 	NK_N1Device_AddSimpleCgi(CGI_VCODE);
 
@@ -274,26 +274,24 @@ int N1_InitV2(pstXSDKN1 pXsdkN1)
 
 	NK_N1Device_AddCgiPrefix(CGI_NETAPI);
 
-	do {
+	 
 		NK_N1DeviceEventOnvif EvtOnvif;
 		NK_BZERO(&EvtOnvif, sizeof(EvtOnvif));
 		EvtOnvif.onGetAutoIPAdapt     = OnvifOnGetAutoIPAdapt;
 		EvtOnvif.onSetAutoIPAdapt     = OnvifOnSetAutoIPAdapt;
 		EvtOnvif.onActiveAutoIPAdapt  = OnvifOnActiveAutoIPAdapt;
 		NK_N1Device_Onvif(&EvtOnvif);
-	} while (0);
+	
 
 	UserSync_LockInit();
-	do {
+
 		NK_N1DeviceEventUserManage EvtUsrManage;
 		NK_BZERO(&EvtUsrManage, sizeof(EvtUsrManage));
 		EvtUsrManage.onAdd        = UserMngOnAdd;
 		EvtUsrManage.onRemove     = UserMngOnRemove;
 		EvtUsrManage.onEdit       = UserMngOnEdit;
 		NK_N1Device_UserManage(&EvtUsrManage);
-	} while (0);
 
-	do{
 		NK_N1DeviceEventTFCard EvtTF;
 		NK_BZERO(&EvtTF, sizeof(EvtTF));
 		EvtTF.onStatus = TFcard_OnStatus;
@@ -305,9 +303,6 @@ int N1_InitV2(pstXSDKN1 pXsdkN1)
 		EvtTF.onFormat = TFcard_OnFormat;
 		EvtTF.onDelRecordFiles = TFcard_OnDelRecordFiles;
 		NK_N1Device_TFCard(&EvtTF);
-	} while(0);
-
-	do {
 		NK_N1DeviceEventUpgrade EvtUpgrade;
 		NK_BZERO(&EvtUpgrade, sizeof(EvtUpgrade));
 		EvtUpgrade.onGetUserMem   = UpgradeOnGetUserMem;
@@ -317,21 +312,19 @@ int N1_InitV2(pstXSDKN1 pXsdkN1)
 		EvtUpgrade.onUpgradeROM   = NK_Nil;
 		EvtUpgrade.onUpgradeEnd   = UpgradeOnUpgradeEnd;
 		NK_N1Device_Upgrade(&EvtUpgrade);
-	} while (0);
+
 
 #if 1
 	TwoWayTalk_LockInit();
-	do {
 		NK_N1DeviceEventTwoWayTalk EvtTwoWayTalk;
 		NK_BZERO(&EvtTwoWayTalk, sizeof(EvtTwoWayTalk));
 		EvtTwoWayTalk.onCalled	   = TwoWayTalkOnCalled;
 		EvtTwoWayTalk.onRecv	   = TwoWayTalkOnRecv;
 		EvtTwoWayTalk.onHungUp	   = TwoWayTalkOnHungUp;
 		NK_N1Device_TwoWayTalk(&EvtTwoWayTalk);
-	} while (0);
+
 #endif
 
-	do {
 		NK_N1DeviceEventVRCam EvtVRCam;
 		NK_BZERO(&EvtVRCam, sizeof(EvtVRCam));
 		EvtVRCam.onGetCameraInstalling = GetCameraInstalling;
@@ -339,11 +332,11 @@ int N1_InitV2(pstXSDKN1 pXsdkN1)
 		EvtVRCam.onGetFishEyeCalibration = GetFishEyeCalibration;
 		EvtVRCam.onSetFishEyeCalibration = SetFishEyeCalibration;
 		NK_N1Device_VRCam(&EvtVRCam);
-	}while(0);
+
 
 	NK_Int nAuthStatus;
 	nAuthStatus = NK_CONFIG_GetStatus(SYS_STATUS_TYPE_CONFIGING_AUTH_TYPE);
-	do {
+
 		NK_N1DeviceEventProduction EvtProduction;
 		NK_BZERO(&EvtProduction, sizeof(EvtProduction));
 
@@ -409,23 +402,18 @@ int N1_InitV2(pstXSDKN1 pXsdkN1)
 		EvtProduction.onOemPhotoSensitive 	= OemPhotoSensitive;
 		EvtProduction.onOemScreenInfo 	= OnOemScreenInfo;
 		NK_N1Device_Production(&EvtProduction);
-	 }while(0);
 #ifndef SUPPORT_WIRED
-	do {
 		NK_N1DeviceEventAirPair EvtAirPair;
 		NK_BZERO(&EvtAirPair, sizeof(EvtAirPair));
 		EvtAirPair.onConnectWiFiHotSpot = ConnectWiFiHotSpot;
 		EvtAirPair.onScanWiFiHotSpot = ScanWiFiHotSpot;
 		NK_N1Device_AirPair(&EvtAirPair);
-	} while (0);
-	do {
 		NK_N1DeviceEventIPCR EvtIPCR;
 		NK_BZERO(&EvtIPCR, sizeof(EvtIPCR));
 		EvtIPCR.onSetRID = SetRID;
 		EvtIPCR.onGetRID = GetRID;
 		EvtIPCR.onKeepAlive = KeepAlive;
 		NK_N1Device_IPCR(&EvtIPCR);
-	}while(0);
 #endif
 
 	NK_Int userNum = 0;
@@ -443,7 +431,7 @@ int N1_InitV2(pstXSDKN1 pXsdkN1)
 	for(userNum = 0; userNum < User.nUserCount; userNum ++)
 	{
 		if(NK_Nil != User.stUser[userNum].strUserName
-			&& strlen(User.stUser[userNum].strUserName) > 0
+			&& strnlen(User.stUser[userNum].strUserName, sizeof(User.stUser[userNum].strUserName)) > 0
 			&& User.stUser[userNum].bEnable)
 		{
 			//remove
@@ -523,14 +511,14 @@ GetUpgradeRate(NK_PVoid ctx, NK_Int *Rate)
 	         "Host: %s\r\n"
 	         "Connection: close\r\n\r\n", path, host);
 
-	if (send(sockfd, request, strlen(request), 0) < 0) {
+	if (send(sockfd, request, strnlen(request, sizeof(request)), 0) < 0) {
 	    perror("Error sending request");
 	    close(sockfd);
 	    return 0;
 	}
 
 	memset(response, 0, sizeof(response));
-
+/*
 	while ((bytes_received = recv(sockfd, buffer, sizeof(buffer) - 1, 0)) > 0) {
 	    buffer[bytes_received] = '\0';
 	    if (total_bytes_received + bytes_received < sizeof(response)) {
@@ -538,14 +526,36 @@ GetUpgradeRate(NK_PVoid ctx, NK_Int *Rate)
 	        total_bytes_received += bytes_received;
 	    }
 	}
+*/
+	while ((bytes_received = recv(sockfd, buffer, sizeof(buffer) - 1, 0)) > 0) {
+    	if (bytes_received >= sizeof(buffer)) {
+        fprintf(stderr, "Received oversized packet\n");
+        break;
+    	}
+    	buffer[bytes_received] = '\0';
+    	if (total_bytes_received + bytes_received >= sizeof(response)) {
+        fprintf(stderr, "Response buffer full, truncating\n");
+        break;
+    	}
+    	memcpy(response + total_bytes_received, buffer, bytes_received);
+	    total_bytes_received += bytes_received;
+	}
 
 	NK_Char *body = strstr(response, "\r\n\r\n");
 	if (body != NULL) {
-	    body += 4;
-	    *Rate = atoi(body);
+		body += 4;
+		char *endptr;
+		long val = strtol(body, &endptr, 10);
+	
+		if (*endptr == '\0') {
+			*Rate = (int)val;
+		} else {
+			printf("Error: Invalid numeric format in body: %s\n", body);
+		}
 	} else {
-	    printf("Error: No body found in the response\n");
+		printf("Error: No body found in the response\n");
 	}
+	
 
 	close(sockfd);
 

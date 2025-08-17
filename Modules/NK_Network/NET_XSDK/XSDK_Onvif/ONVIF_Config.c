@@ -138,7 +138,7 @@ Net_Adapt_Enable(NK_PVoid ctx)
 			NK_DEBUG("GetRID Xapi NK_N1_LAN_SETUP_NET_WIFI Error!");
 			return 0;
 		}
-		if(strlen(stWifi.strRepeaterId) > 0 && strcmp(stWifi.strRepeaterId, "none"))
+		if(strnlen(stWifi.strRepeaterId, sizeof(stWifi.strRepeaterId)) > 0 && strcmp(stWifi.strRepeaterId, "none"))
 		{
 			benAjust = 1;
 		}else
@@ -204,7 +204,7 @@ ONVIFOnCapabilities(NK_PVoid ctx, stNVP_DEV_INFO *Capabilities)
 	NK_METADATA_GetString("$.Product.ODM.DeviceInfo.Manufacturer", strManufacturer, sizeof(strManufacturer), "Default");
 
 	//
-	if(0 < strlen(strManufacturer))
+	if(0 < strnlen(strManufacturer, sizeof(strManufacturer)))
 	{
 		snprintf(Capabilities->manufacturer, sizeof(Capabilities->manufacturer), "%s", strManufacturer);
 	}
@@ -223,7 +223,7 @@ ONVIFOnCapabilities(NK_PVoid ctx, stNVP_DEV_INFO *Capabilities)
 	snprintf(Capabilities->hostname, sizeof(Capabilities->hostname), "%s", "GZ");
 
 	//
-	if((strlen(strManufacturer) > 0 )
+	if((strnlen(strManufacturer, sizeof(strManufacturer)) > 0 )
 	 && (0 == strcmp("Provision-ISR", strManufacturer)))
 	{
 		Capabilities->without_ptz = NK_TRUE;
@@ -1581,6 +1581,7 @@ GridMapSet(NK_Boolean Grid[ONVIF_MD_MAX_ROW][ONVIF_MD_MAX_COLUM], stNVP_MD_GRANU
 /**
  * 
  */
+/*
 NK_Boolean
 OnGetMotionDetection(NK_PVoid ctx, stNVP_MD_CONFIG *Md, NK_Int Chn)
 {
@@ -1703,10 +1704,11 @@ OnGetMotionDetection(NK_PVoid ctx, stNVP_MD_CONFIG *Md, NK_Int Chn)
 	free(grid_map);
 	return NK_True;
 }
-
+*/
 /**
  * 
  */
+
 NK_Boolean
 OnSetMotionDetection(NK_PVoid ctx, stNVP_MD_CONFIG *Md, NK_Int Chn)
 {
@@ -1798,9 +1800,100 @@ OnSetMotionDetection(NK_PVoid ctx, stNVP_MD_CONFIG *Md, NK_Int Chn)
 }
 
 
-/**
- * 
- */
+
+
+
+
+NK_Boolean
+OnGetMotionDetection(NK_PVoid ctx, stNVP_MD_CONFIG *Md, NK_Int Chn)
+{
+    pstXSDKONVIF pXsdkONVIF = (pstXSDKONVIF)ctx;
+    if (NK_Nil == pXsdkONVIF || NK_Nil == Md)
+    {
+        NK_DEBUG("ONVIF_OnGetMotionDetection Error!");
+        return NK_False;
+    }
+
+    stCFG_VIDEOINFO VideoInfo;
+    memset(&VideoInfo, 0, sizeof(stCFG_VIDEOINFO));
+
+    // XAPI call
+    if (XAPI_SUCCESS != NK_XAPI_GetIoctrl(pXsdkONVIF->pXapiHandle,
+                                          EN_XAPI_CMD_SYS_VIDEOCFG,
+                                          0,
+                                          &VideoInfo,
+                                          sizeof(stCFG_VIDEOINFO)))
+    {
+        NK_DEBUG("EN_XAPI_CMD_SYS_VIDEOCFG Error!");
+        return NK_False;
+    }
+
+    Md->enable = VideoInfo.stMotdet.bEnableMotDet;
+    Md->grid.sensitivity = VideoInfo.stMotdet.nMotDetSensitivity;
+
+    Md->grid.rowGranularity = ONVIF_MD_ROW;
+    Md->grid.columnGranularity = ONVIF_MD_COLUM;
+
+    NK_Int i = 0, j = 0, m = 0, n = 0;
+
+    // Allocate Grid
+    NK_Boolean (*Grid)[ONVIF_MD_MAX_COLUM] = malloc(sizeof(NK_Boolean[ONVIF_MD_MAX_ROW][ONVIF_MD_MAX_COLUM]));
+    if (NK_Nil == Grid)
+    {
+        NK_ERROR("Grid row malloc failed\n");
+        return NK_False;
+    }
+    memset(Grid, 0, sizeof(NK_Boolean[ONVIF_MD_MAX_ROW][ONVIF_MD_MAX_COLUM]));
+
+    // Copy motion detection area
+    for (i = 0; i < VideoInfo.stMotdet.nHeight; ++i)
+    {
+        for (j = 0; j < VideoInfo.stMotdet.nWidth; ++j)
+        {
+            Grid[i][j] = VideoInfo.stMotdet.stArea[i][j];
+        }
+    }
+
+    // Allocate grid_map
+    NK_Int (*grid_map)[ONVIF_MD_MAX_COLUM] = malloc(sizeof(NK_Int[ONVIF_MD_MAX_ROW][ONVIF_MD_MAX_COLUM]));
+    if (NK_Nil == grid_map)
+    {
+        NK_ERROR("Grid map malloc failed\n");
+        free(Grid);
+        return NK_False;
+    }
+    memset(grid_map, 0, sizeof(NK_Int[ONVIF_MD_MAX_ROW][ONVIF_MD_MAX_COLUM]));
+
+    // Avoid division by zero
+    int height_denom = (VideoInfo.stMotdet.nHeight > 1) ? (VideoInfo.stMotdet.nHeight - 1) : 1;
+    int width_denom = (VideoInfo.stMotdet.nWidth > 1) ? (VideoInfo.stMotdet.nWidth - 1) : 1;
+
+    // Scale grid into grid_map
+    for (i = 0; i < VideoInfo.stMotdet.nHeight; i++)
+    {
+        for (j = 0; j < VideoInfo.stMotdet.nWidth; j++)
+        {
+            m = (int)i * (ONVIF_MD_ROW - 1) / height_denom;
+            n = (int)j * (ONVIF_MD_COLUM - 1) / width_denom;
+            grid_map[m][n] = Grid[i][j];
+        }
+    }
+
+    GridMapGet(grid_map, &(Md->grid), ONVIF_MD_ROW, ONVIF_MD_COLUM);
+
+    // Final settings
+    Md->grid.threshold = 5;
+    Md->delay_off_alarm = 300;
+    Md->delay_on_alarm = 200;
+
+    // Free memory
+    free(Grid);
+    free(grid_map);
+
+    return NK_True;
+}
+
+
 NK_Boolean
 OnGetColor(NK_PVoid ctx, stNVP_COLOR_CONFIG *Color, NK_Int Chn)
 {

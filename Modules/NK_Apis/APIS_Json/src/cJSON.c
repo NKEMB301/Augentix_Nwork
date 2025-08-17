@@ -47,6 +47,8 @@
 #define true ((cJSON_bool)1)
 #define false ((cJSON_bool)0)
 
+#define TEMP_MAX_LEN 256
+
 typedef struct {
     const unsigned char *json;
     size_t position;
@@ -114,7 +116,7 @@ static unsigned char* cJSON_strdup(const unsigned char* string, const internal_h
         return NULL;
     }
 
-    length = strlen((const char*)string) + sizeof("");
+    length = strnlen((const char*)string, TEMP_MAX_LEN) + sizeof("");
     if (!(copy = (unsigned char*)hooks->allocate(length)))
     {
         return NULL;
@@ -417,7 +419,7 @@ static void update_offset(printbuffer * const buffer)
     }
     buffer_pointer = buffer->buffer + buffer->offset;
 
-    buffer->offset += strlen((const char*)buffer_pointer);
+    buffer->offset += strnlen((const char*)buffer_pointer, TEMP_MAX_LEN);
 }
 
 /* Render the number nicely from the given item into a string. */
@@ -446,8 +448,10 @@ static cJSON_bool print_number(const cJSON * const item, printbuffer * const out
         /* Try 15 decimal places of precision to avoid nonsignificant nonzero digits */
         length = snprintf((char*)number_buffer, sizeof(number_buffer), "%1.15g", d);
 
-        /* Check whether the original double can be recovered */
-        if ((sscanf((char*)number_buffer, "%lg", &test) != 1) || ((double)test != d))
+        /* Check whether the original double can be recovered using strtod */
+        char *endptr = NULL;
+        test = strtod((char*)number_buffer, &endptr);
+        if ((endptr == (char*)number_buffer) || (test != d))
         {
             /* If not, print with 17 decimal places of precision */
             length = snprintf((char*)number_buffer, sizeof(number_buffer), "%1.17g", d);
@@ -957,7 +961,7 @@ CJSON_PUBLIC(cJSON *) cJSON_ParseWithOpts(const char *value, const char **return
     }
 
     buffer.content = (const unsigned char*)value;
-    buffer.length = strlen((const char*)value) + sizeof("");
+    buffer.length = strnlen((const char*)value, TEMP_MAX_LEN) + sizeof("");
     buffer.offset = 0;
     buffer.hooks = global_hooks;
 
@@ -1261,7 +1265,7 @@ static cJSON_bool print_value(const cJSON * const item, printbuffer * const outp
                 return false;
             }
 
-            raw_length = strlen(item->valuestring) + sizeof("");
+            raw_length = strnlen(item->valuestring, sizeof(item->valuestring)) + sizeof("");
             output = ensure(output_buffer, raw_length);
             if (output == NULL)
             {

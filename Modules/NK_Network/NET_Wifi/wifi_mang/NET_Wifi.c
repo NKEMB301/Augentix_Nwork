@@ -11,6 +11,11 @@
 #define msleep(x) usleep(x*1000)
 #define WIFI_N1RESTART_TIME (2)
 
+#define PASSPHRASE_MAX_LEN 256
+#define PARG_MAX_LEN 256
+#define BUF_MAX_LEN 300
+
+
 typedef enum
 {
 	EN_NET_TYPE_NOLINK,//killAP
@@ -118,7 +123,7 @@ int NETWORK_WIFI_AP_Start(pstAPPARAM pApParam, fAP_SYSTEM pfSystem, fAP_GetVende
 		NK_Char szJosnPath[64] = { 0 }, szTmp[128] = { 0 };
 		nOutputLen = sizeof(szTmp);
 		if(NK_TRUE == NK_AESAPI_EncryptData_Aes256Base64((NK_Byte *)pApParam->strPassphrase,
-										strlen(pApParam->strPassphrase), (NK_Byte *)szTmp, &nOutputLen))
+		strnlen(pApParam->strPassphrase, PASSPHRASE_MAX_LEN), (NK_Byte *)szTmp, &nOutputLen))
 		{
 			snprintf(szJosnPath, sizeof(szJosnPath), "$.Network.Wifi[%d].AP.Passphrase", 0);
 			NK_METADATA_SaveString(szJosnPath, szTmp);
@@ -258,7 +263,7 @@ static NK_Int WIFI_SetApMode(NK_Boolean bBridge, NK_Boolean bSp5G, stWIFI_ARG *p
 	if((EN_WIRELESS_MODE_REP == pArg->iWiFiMode) || (EN_WIRELESS_MODE_AL == pArg->iWiFiMode)
 	|| (EN_WIRELESS_MODE_STA == pArg->iWiFiMode && EN_WIFI_VENDER_TYPE_ATBM6032 == NETWORK_WIFI_Get_Vender()))
 	{
-		if(strlen(pArg->szApEssid) > 0 && strstr(pArg->szApEssid, "IPC_"))
+		if(strnlen(pArg->szApEssid, PARG_MAX_LEN) > 0 && strstr(pArg->szApEssid, "IPC_"))
 		{
 			snprintf(stApParam.strEssid,sizeof(stApParam.strEssid), "%s", pArg->szApEssid);
 		}
@@ -268,8 +273,22 @@ static NK_Int WIFI_SetApMode(NK_Boolean bBridge, NK_Boolean bSp5G, stWIFI_ARG *p
 			{
 				fNetTool->gethwaddr("wlan0", szMac);
 			}
-			NK_Int nMac[6] = {0};
-			sscanf(szMac, "%02X:%02X:%02X:%02X:%02X:%02X", &nMac[0], &nMac[1], &nMac[2], &nMac[3], &nMac[4], &nMac[5]);
+			NK_Int nMac[6] = {0}; // Replace sscanf with manual parsing of MAC address
+			{
+				NK_UInt8 tmp[6] = {0};
+				const char *p = szMac;
+				for (int i = 0; i < 6; ++i)
+				{
+					tmp[i] = strtoul(p, NULL, 16);
+					p = strchr(p, ':');
+					if (p == NULL && i < 5) break;
+					++p;
+				}
+				for (int i = 0; i < 6; ++i)
+				{
+					nMac[i] = (NK_Int)tmp[i];
+				}
+			}
 			snprintf(stApParam.strEssid, sizeof(stApParam.strEssid), "IPC_%02X%02X%02X%02X%02X%02X",
 													nMac[0], nMac[1], nMac[2], nMac[3], nMac[4], nMac[5]);
 			snprintf(stApParam.strPassphrase, sizeof(stApParam.strPassphrase), "%d%d%d%d%d%d%d%d",
@@ -281,7 +300,7 @@ static NK_Int WIFI_SetApMode(NK_Boolean bBridge, NK_Boolean bSp5G, stWIFI_ARG *p
 	}
 	if(EN_WIRELESS_MODE_AL_V2 == pArg->iWiFiMode)
 	{
-		if(strlen(pArg->szApEssid) > 0 && strstr(pArg->szApEssid, "-R"))
+		if(strnlen(pArg->szApEssid, PARG_MAX_LEN) > 0 && strstr(pArg->szApEssid, "-R"))
 		{
 			snprintf(stApParam.strEssid,sizeof(stApParam.strEssid), "%s", pArg->szApEssid);
 		}
@@ -333,7 +352,7 @@ static NK_Int WIFI_SetApMode(NK_Boolean bBridge, NK_Boolean bSp5G, stWIFI_ARG *p
 		snprintf(stCfgNet.stWifi[0].stEthernet.macAddr, sizeof(stCfgNet.stWifi[0].stEthernet.macAddr), "%s", szMac);
 		pId = stDevInfo.strDevSerialId;
 		pId += 4;
-		NETWORK_WIFI_Set_DevId("wlan0", pId, strlen(pId));
+		NETWORK_WIFI_Set_DevId("wlan0", pId, strnlen(pId, PARG_MAX_LEN));
 		NK_CONFIG_SetParam(EN_CFG_CMD_SYS_NETWORKCFG, &stCfgNet, sizeof(stCFG_NETINFO));
 	}
 	else if((EN_WIRELESS_MODE_REP == pArg->iWiFiMode)
@@ -385,7 +404,7 @@ static NK_Int WIFI_SetStaApMode(stWIFI_ARG *pArg)
 	NK_METADATA_GetString("$.Stat.DeviceInfo.DevSerialId", strDevSerialId, sizeof(strDevSerialId), "");
 	pId = strDevSerialId;
 	pId += 4;
-	NETWORK_WIFI_Set_DevId("wlan0", pId, strlen(pId));
+	NETWORK_WIFI_Set_DevId("wlan0", pId, strnlen(pId, PARG_MAX_LEN));
 
 	stCFG_NETINFO stCfgNet = {0};
 	NK_CONFIG_GetParam(EN_CFG_CMD_SYS_NETWORKCFG, &stCfgNet, sizeof(stCFG_NETINFO));
@@ -414,7 +433,7 @@ static NK_Int WIFI_SetStaMode(NK_Boolean bBridge, stWIFI_ARG *pArg)
 	memset(&stSta, 0, sizeof(stSTAPARAM));
 
 	snprintf(stSta.strEssid,sizeof(stSta.strEssid), "%s", pArg->szStaEssid);
-	NK_Int nPskLen = strlen(pArg->szStaPsk);
+	NK_Int nPskLen = strnlen(pArg->szStaPsk, PARG_MAX_LEN);
 	if(nPskLen > 0 && nPskLen <= 7)//1~7
 	{
 		snprintf(stSta.strPassphrase,sizeof(stSta.strPassphrase), "%s", "");
@@ -448,7 +467,7 @@ static NK_Int WIFI_SetStaMode(NK_Boolean bBridge, stWIFI_ARG *pArg)
 	NK_CONFIG_GetParam(EN_CFG_CMD_SYS_DEVICECFG, &stDevInfo, sizeof(stCFG_DEVINFO));
 	pId = stDevInfo.strDevSerialId;
 	pId += 4;
-	NETWORK_WIFI_Set_DevId("wlan0", pId, strlen(pId));
+	NETWORK_WIFI_Set_DevId("wlan0", pId, strnlen(pId, PARG_MAX_LEN));
 
 	stETHERNET stNetParam;
 	memset(&stNetParam, 0, sizeof(stNetParam));
@@ -469,7 +488,7 @@ static NK_Int WIFI_SetStaMode(NK_Boolean bBridge, stWIFI_ARG *pArg)
 	{
 		fNetTool->gethwaddr("wlan0", szMac);
 	}
-	if(0 != strncmp(szTmpMac, szMac, sizeof(szTmpMac)) && strlen(szMac) > 0)
+	if(0 != strncmp(szTmpMac, szMac, sizeof(szTmpMac)) && strnlen(szMac, sizeof(szMac)) > 0)
 	{
 		NK_METADATA_SaveString("$.Network.Wifi[0].MAC", szMac);
 	}
@@ -670,7 +689,7 @@ static NK_Boolean _WIFI_check_essee_id_valid(NK_Char *pId)
 {
 	NK_EXPECT_VERBOSE_RETURN_VAL(pId, NK_FALSE);
 	//14ID B1C2xxx, xxx10ID
-	NK_EXPECT_VERBOSE_RETURN_VAL(strlen(pId) >= 14, NK_FALSE);
+	NK_EXPECT_VERBOSE_RETURN_VAL(strnlen(pId, PARG_MAX_LEN) >= 14, NK_FALSE);
 	NK_EXPECT_VERBOSE_RETURN_VAL('H' != pId[0], NK_FALSE);
 	return NK_TRUE;
 }
@@ -738,23 +757,23 @@ NK_Int _WIFI_BlueTooth_GetExInfo(NK_Char *szExInfo, NK_Int nSize)
 	NK_Char szHexStr[10] = {0};
 	_WIFI_uint32_to_hexstr_le(nCapacity, szHexStr, sizeof(szHexStr));
 	NK_INFO("cap %#X, hexStr:%s", nCapacity, szHexStr);
-	snprintf(szBuf + strlen(szBuf), sizeof(szBuf) - strlen(szBuf), "%s", &szHexStr[2]);
+	snprintf(szBuf + strnlen(szBuf, sizeof(szBuf)), sizeof(szBuf) - strnlen(szBuf, sizeof(szBuf)), "%s", &szHexStr[2]);
 
 	if(EN_APIS_BOARD_QJ_DL_STITCH == boardVer || EN_APIS_BOARD_YTJ_DL_STITCH == boardVer)
 	{
-		snprintf(szBuf + strlen(szBuf), sizeof(szBuf) - strlen(szBuf), "C_"); //
+		snprintf(szBuf + strnlen(szBuf, sizeof(szBuf)), sizeof(szBuf) - strnlen(szBuf, sizeof(szBuf)), "C_"); //
 	}
 	else if(EN_APIS_BOARD_GUN_DL_STITCH == boardVer)
 	{
-		snprintf(szBuf + strlen(szBuf), sizeof(szBuf) - strlen(szBuf), "E_"); //
+		snprintf(szBuf + strnlen(szBuf, sizeof(szBuf)), sizeof(szBuf) - strnlen(szBuf, sizeof(szBuf)), "E_"); //
 	}
 	else if(EN_APIS_BOARD_DB == boardVer)
 	{
-		snprintf(szBuf + strlen(szBuf), sizeof(szBuf) - strlen(szBuf), "F_"); //
+		snprintf(szBuf + strnlen(szBuf, sizeof(szBuf)), sizeof(szBuf) - strnlen(szBuf, sizeof(szBuf)), "F_"); //
 	}
 	else
 	{
-		snprintf(szBuf + strlen(szBuf), sizeof(szBuf) - strlen(szBuf), "1_");//IPCAM
+		snprintf(szBuf + strnlen(szBuf, sizeof(szBuf)), sizeof(szBuf) - strnlen(szBuf, sizeof(szBuf)), "1_");//IPCAM
 	}
 
 	//ID,ID,ID,
@@ -765,14 +784,14 @@ NK_Int _WIFI_BlueTooth_GetExInfo(NK_Char *szExInfo, NK_Int nSize)
 		return NK_FALSE;
 	}
 
-	snprintf(szExInfo, nSize, "%s%s", szBuf, stDevInfo.strDevSerialId + strlen(stDevInfo.strDevSerialId) - 10);
+	snprintf(szExInfo, nSize, "%s%s", szBuf, stDevInfo.strDevSerialId + strnlen(stDevInfo.strDevSerialId, sizeof(stDevInfo.strDevSerialId))	- 10);
 	return NK_TRUE;
 }
 
 NK_Char _WIFI_BlueTooth_Encrypt(NK_Char *buf)
 {
 	NK_Char *ch_data = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";
-	NK_Int len = strlen(buf);
+	NK_Int len = strnlen(buf, BUF_MAX_LEN);
 	NK_Int sum = 0, value = 0, i=0;
 
 	for(i=0;i<len;i++)
@@ -792,14 +811,14 @@ NK_Int _WIFI_BlueTooth_GetIpcInfo(NK_Char *szInfo, NK_Int nSize)
 		return NK_FALSE;
 	}
 	NK_Char szBuf[32] = {0}, szbuf_Ex[32] = {0};
-	snprintf(szBuf + strlen(szBuf), sizeof(szBuf) - strlen(szBuf), "IPC""E");//E
+	snprintf(szBuf + strnlen(szBuf, sizeof(szBuf)), sizeof(szBuf) - strnlen(szBuf, sizeof(szBuf)), "IPC""E");//E
 	if(NK_TRUE != _WIFI_BlueTooth_GetExInfo(szbuf_Ex, sizeof(szbuf_Ex)))
 	{
 		return NK_FALSE;
 	}
 	NK_Char szCode[2] = {0};
 	snprintf(szCode, sizeof(szCode), "%c", _WIFI_BlueTooth_Encrypt(szbuf_Ex));
-	snprintf(szBuf + strlen(szBuf), sizeof(szBuf) - strlen(szBuf), "%s%s", szCode, szbuf_Ex);
+	snprintf(szBuf + strnlen(szBuf, sizeof(szBuf)), sizeof(szBuf) - strnlen(szBuf, sizeof(szBuf)), "%s%s", szCode, szbuf_Ex);
 	snprintf(szInfo, nSize, "%s", szBuf);
 	return NK_TRUE;
 }
@@ -1507,7 +1526,7 @@ NK_Int WIFI_MODE_Check_CtlStart(NK_PVoid lParam)
 			snprintf(thiz->stArg.szRootStaEssid, sizeof(thiz->stArg.szRootStaEssid), "%s", pstWifi->_Station.essid);
 			snprintf(thiz->stArg.szRootStaPsk, sizeof(thiz->stArg.szRootStaPsk), "%s", pstWifi->_Station.passphrase);
 			//nvr
-			if(strlen(pstWifi->_StationAlternative.essid) > 0)
+			if(strnlen(pstWifi->_StationAlternative.essid, sizeof(pstWifi->_StationAlternative.essid)) > 0)
 			{
 				snprintf(thiz->stArg.szRootStaEssid, sizeof(thiz->stArg.szRootStaEssid), "%s", pstWifi->_StationAlternative.essid);
 				snprintf(thiz->stArg.szRootStaPsk, sizeof(thiz->stArg.szRootStaPsk), "%s", pstWifi->_StationAlternative.passphrase);
@@ -1644,7 +1663,7 @@ NK_Int NET_WIFI_GetHotspotList(pstWIFI_HOTSPOTLIST lpAPs, NK_Boolean bUnlimit)
 			}
 			for(i = 0; i < essid_num; i++)
 			{
-				if(essid_list[i].essid[0] == '\0' || strlen(essid_list[i].essid) > sizeof(ret_ap->essid) - 1 || essid_list[i].essid[0] == ' ')
+				if(essid_list[i].essid[0] == '\0' || strnlen(essid_list[i].essid, sizeof(essid_list[i].essid)) > sizeof(ret_ap->essid) - 1 || essid_list[i].essid[0] == ' ')
 				{
 					essid_list[i].essid[0] = '\0';
 					dBmList[i] = -100;
@@ -1716,10 +1735,10 @@ NK_Int NET_WIFI_GetHotspotList(pstWIFI_HOTSPOTLIST lpAPs, NK_Boolean bUnlimit)
 			/*  */
 			char szTmpSsid[128] = {0};
 			int nCESType;
-			nCESType = NK_TextEnc_is_str_(essid_list[dBm[i]].essid,strlen(essid_list[dBm[i]].essid));
+			nCESType = NK_TextEnc_is_str_(essid_list[dBm[i]].essid,strnlen(essid_list[dBm[i]].essid, sizeof(essid_list[dBm[i]].essid)));
 			if(EN_CES_TYPE_GBK == nCESType)
 			{
-				NK_TextEnc_GbkToUtf8(essid_list[dBm[i]].essid,strlen(essid_list[dBm[i]].essid),szTmpSsid,sizeof(szTmpSsid));
+				NK_TextEnc_GbkToUtf8(essid_list[dBm[i]].essid,strnlen(essid_list[dBm[i]].essid, sizeof(essid_list[dBm[i]].essid)),szTmpSsid,sizeof(szTmpSsid));
 			}
 			else
 			{
@@ -2158,7 +2177,7 @@ static NK_Int Func_e5d9eef8fec1f940(NK_Int nMode, pstAPPMatch pstAPPMatchInfo)
 	else if(nMode == 1)
 	{
 		Func_3dc5a9eded604536();
-		if(strlen(pstAPPMatchInfo->szBssid) > 0)
+		if(strnlen(pstAPPMatchInfo->szBssid, sizeof(pstAPPMatchInfo->szBssid)) > 0)
 		{
 			stWIFI_HOTSPOTLIST stList;
 			memset(&stList, 0, sizeof(stList));
@@ -2166,11 +2185,11 @@ static NK_Int Func_e5d9eef8fec1f940(NK_Int nMode, pstAPPMatch pstAPPMatchInfo)
 			for(i = 0; i < stList.nCount; i++)
 			{
 				//NK_INFO("[%d]:bssid:%s essid:%s",i,stList.stHotspotInfo[i].strBssID,stList.stHotspotInfo[i].strEssID);
-				if(strlen(stList.stHotspotInfo[i].strBssID) <= 0 || strlen(stList.stHotspotInfo[i].strEssID) <= 0 || stList.stHotspotInfo[i].nDBm <= -100)
+				if(strnlen(stList.stHotspotInfo[i].strBssID, BUF_MAX_LEN) <= 0 || strnlen(stList.stHotspotInfo[i].strEssID, BUF_MAX_LEN) <= 0 || stList.stHotspotInfo[i].nDBm <= -100)
 				{
 					continue;
 				}
-				if(0 == strncasecmp(stList.stHotspotInfo[i].strBssID, pstAPPMatchInfo->szBssid, strlen(pstAPPMatchInfo->szBssid)))
+				if(0 == strncasecmp(stList.stHotspotInfo[i].strBssID, pstAPPMatchInfo->szBssid, strnlen(pstAPPMatchInfo->szBssid, BUF_MAX_LEN)))
 				{
 					snprintf(szEssid, sizeof(szEssid), "%s", stList.stHotspotInfo[i].strEssID);
 					bMatch = NK_TRUE;
@@ -2179,7 +2198,7 @@ static NK_Int Func_e5d9eef8fec1f940(NK_Int nMode, pstAPPMatch pstAPPMatchInfo)
 				}
 			}
 		}
-		else if(strlen(pstAPPMatchInfo->szEssid) > 0)
+		else if(strnlen(pstAPPMatchInfo->szEssid, sizeof(pstAPPMatchInfo->szEssid)) > 0)
 		{
 			bMatch = NK_TRUE;
 			snprintf(szEssid, sizeof(szEssid), "%s", pstAPPMatchInfo->szEssid);
@@ -2190,7 +2209,7 @@ static NK_Int Func_e5d9eef8fec1f940(NK_Int nMode, pstAPPMatch pstAPPMatchInfo)
 			pthread_mutex_lock(&thiz->lock);
 			if(EN_SYS_STATUS_WIRELESS_MODE_AP == NK_CONFIG_GetStatus(SYS_STATUS_TYPE_WIRELESS_MODE))
 			{
-				if(strlen(pstAPPMatchInfo->szToken) > 0)
+				if(strnlen(pstAPPMatchInfo->szToken, BUF_MAX_LEN) > 0)
 				{
 					NK_CONFIG_SetStatus(SYS_STATUS_TYPE_PAIR_DEVICE_TYPE, EN_SYS_STATUS_PAIR_DEVICE_TYPE_BIND);
 				}
@@ -2320,9 +2339,9 @@ static NK_Int NETWORK_WIFI_Update_VendorIE()
 
 	//
 	stIEInfo.nIPCNodeInfoType = 0x2;
-	if(strlen(stCfgNet.stWifi[0]._AccessPoint.essid) > 5)
+	if(strnlen(stCfgNet.stWifi[0]._AccessPoint.essid, sizeof(stCfgNet.stWifi[0]._AccessPoint.essid)) > 5)
 	{
-		snprintf(szTmp, sizeof(szTmp), "%s", stCfgNet.stWifi[0]._AccessPoint.essid + (strlen(stCfgNet.stWifi[0]._AccessPoint.essid) - 5));
+		snprintf(szTmp, sizeof(szTmp), "%s", stCfgNet.stWifi[0]._AccessPoint.essid + (strnlen(stCfgNet.stWifi[0]._AccessPoint.essid, sizeof(stCfgNet.stWifi[0]._AccessPoint.essid)) - 5));
 		for(i = 0; i < 5; i++)
 		{
 			NK_Char szTmpSsid[3] = {0};
@@ -2358,7 +2377,7 @@ static NK_Int NETWORK_WIFI_Update_VendorIE()
 	//IE
 	stIEInfo.nTotalLen = 2 + 1 + 5 + 2 + 2 + 1 + 1 + 1 + 1 + stListInfo.sta_num * STA_INFO_LENGTH;
 
-	snprintf(szBuf + strlen(szBuf), sizeof(szBuf) - strlen(szBuf),
+	snprintf(szBuf + strnlen(szBuf, sizeof(szBuf)), sizeof(szBuf) - strnlen(szBuf, sizeof(szBuf)),
 		"DD""%02hhX""11"        "%02hhX"               "%02hhX"                    "%s"                  "%04X"              "%04X"            "%02hhX"            "%02hhX"            "%02hhX"          "%02hhX"           "%s",
 		stIEInfo.nTotalLen, stIEInfo.nCheckSum, stIEInfo.nIPCNodeInfoType, stIEInfo.szSsidLastFive, stIEInfo.nCapInfo, stIEInfo.nExtendInfo, stIEInfo.nStaInfoLen, stIEInfo.nApType, stIEInfo.nApRssi, stIEInfo.nStaNum, stIEInfo.szStaInfo);
 
@@ -2375,7 +2394,7 @@ NK_Int NETWORK_WIFI_Get_ReportTopologyInfo(NK_Char *szReportInfo, NK_Int nSize)
 	memset(&stCfgNet, 0, sizeof(stCFG_NETINFO));
 	NK_CONFIG_GetParam(EN_CFG_CMD_SYS_NETWORKCFG, &stCfgNet, sizeof(stCFG_NETINFO));
 	pthread_mutex_lock(&thiz->lock);
-	if(!((strlen(stCfgNet.stWifi[0].strRepeaterId) > 0
+	if(!((strnlen(stCfgNet.stWifi[0].strRepeaterId, sizeof(stCfgNet.stWifi[0].strRepeaterId))	> 0
 	&& strcmp(stCfgNet.stWifi[0].strRepeaterId, "none"))
 	|| (thiz->stArg.stAl.bStartAlSta
 		&& thiz->stArg.stAl.bStartAlAp
@@ -2389,7 +2408,7 @@ NK_Int NETWORK_WIFI_Get_ReportTopologyInfo(NK_Char *szReportInfo, NK_Int nSize)
 	NK_Int nIpcType;
 	stNK_stalist_info stListInfo;
 	memset(&stListInfo, 0, sizeof(stNK_stalist_info));
-	if(strlen(stCfgNet.stWifi[0].strRepeaterId) > 0
+	if(strnlen(stCfgNet.stWifi[0].strRepeaterId, sizeof(stCfgNet.stWifi[0].strRepeaterId)) > 0
 	&& strcmp(stCfgNet.stWifi[0].strRepeaterId, "none"))
 	{
 		stListInfo.sta_num = 0;
@@ -2452,7 +2471,7 @@ NK_Int NETWORK_WIFI_Get_ReportTopologyInfo(NK_Char *szReportInfo, NK_Int nSize)
 	stTopologyInfo.nChecknum = (stTopologyInfo.nChecknum >= 256) ? (stTopologyInfo.nChecknum % 256) : stTopologyInfo.nChecknum;
 
 	stTOPOLOGYINFO *t = &stTopologyInfo;
-	snprintf(szBuf + strlen(szBuf), sizeof(szBuf) - strlen(szBuf),
+	snprintf(szBuf + strnlen(szBuf, sizeof(szBuf)), sizeof(szBuf) - strnlen(szBuf, sizeof(szBuf)),
 		"%02hhX"         "%02hhX"    "%02hhX"       "%s"          "%02hhX"   "%02hhX"         "%s"            "%02hhX"        "%s"             "%s",
 		t->nChecknum, t->nTypeFrame, t->nLen, t->szDeviceSelfMac, t->nRssi, t->nTypeIPC, t->szConnectedAPMac, t->nStaNum, t->szApStaMac, t->szApStaSignal);
 

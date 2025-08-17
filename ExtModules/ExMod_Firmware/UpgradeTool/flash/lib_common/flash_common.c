@@ -184,7 +184,7 @@ ERR:
 	}
 	return nLen;
 }
-
+/*
 static NK_Int mtd_flash_write(NK_PChar pstrDevice,NK_UInt32 flash_offset,NK_PChar pRawBuf, NK_UInt32 nBufSize, NK_Int* nError)
 {
 	int fd = 0;
@@ -203,14 +203,14 @@ static NK_Int mtd_flash_write(NK_PChar pstrDevice,NK_UInt32 flash_offset,NK_PCha
 		*nError = EN_FLASH_ERROR_MTD_OPEN;
 		goto ERR;
 	}
-	/* get mtd info */
+	// get mtd info 
 	if (ioctl(fd, MEMGETINFO, &info))
 	{
 		NK_ERROR("get mtd[%s] infos failed\n",pstrDevice);
 		*nError = EN_FLASH_ERROR_MTD_GETINFO;
 		goto ERR;
 	}
-	/* check if it is nandflash */
+	//check if it is nandflash 
 	if (info.type == MTD_NANDFLASH)
 	{
 		NK_ERROR("get mtd[%s] did not support NAND yet\n",pstrDevice);
@@ -218,7 +218,7 @@ static NK_Int mtd_flash_write(NK_PChar pstrDevice,NK_UInt32 flash_offset,NK_PCha
 		goto ERR;
 	}
 
-	/* check if it is large mtd partition */
+	// check if it is large mtd partition 
 	if (nBufSize > info.size)
 	{
 		NK_ERROR("git mtd[%s] image file large than mtd partition\n",pstrDevice);
@@ -248,7 +248,7 @@ static NK_Int mtd_flash_write(NK_PChar pstrDevice,NK_UInt32 flash_offset,NK_PCha
 
 	for (i = 0; i < blocks; ++i)
 	{
-		nRet = write(fd, pRawBuf + nWrite, info.erasesize/*FLASH_BLOCK_SIZE*/);
+		nRet = write(fd, pRawBuf + nWrite, info.erasesize);
 		if (0 > nRet)
 		{
 			NK_ERROR("git mtd[%s] write failed\n", pstrDevice);
@@ -265,7 +265,7 @@ static NK_Int mtd_flash_write(NK_PChar pstrDevice,NK_UInt32 flash_offset,NK_PCha
 		fsync(fd);
 	}
 	//// block
-	char* pblock = (char*)malloc(info.erasesize/*info.writesize*/);
+	char* pblock = (char*)malloc(info.erasesize);
 	if(NULL == pblock)
 	{
 		NK_ERROR("malloc error!\n");
@@ -275,7 +275,7 @@ static NK_Int mtd_flash_write(NK_PChar pstrDevice,NK_UInt32 flash_offset,NK_PCha
 	{
 		memset(pblock, 0xff, info.erasesize);
 		memcpy(pblock, pRawBuf + nWrite, last_len);
-		nRet = write(fd, pblock, info.erasesize/*FLASH_BLOCK_SIZE*/);
+		nRet = write(fd, pblock, info.erasesize);
 		if (0 > nRet)
 		{
 			NK_ERROR("git mtd[%s] write failed\n", pstrDevice);
@@ -306,6 +306,118 @@ ERR:
 	}
 	return NK_FALSE;
 }
+*/
+
+static NK_Int mtd_flash_write(NK_PChar pstrDevice, NK_UInt32 flash_offset, NK_PChar pRawBuf, NK_UInt32 nBufSize, NK_Int* nError) {
+    int fd = -1;
+    NK_Int nWRate = 0;
+    unsigned long len = nBufSize;
+    struct mtd_info_user info;
+    struct erase_info_user einfo;
+    char* pblock = NULL;
+    int i = 0, nRet = 0, nWrite = 0, blocks = 0;
+    unsigned long last_len;
+
+    if (NULL == pRawBuf || NULL == pstrDevice) {
+        return NK_FALSE;
+    }
+
+    if ((fd = open(pstrDevice, O_RDWR)) < 0) {
+        NK_ERROR("open %s failed\n", pstrDevice);
+        *nError = EN_FLASH_ERROR_MTD_OPEN;
+        goto ERR;
+    }
+
+    if (ioctl(fd, MEMGETINFO, &info)) {
+        NK_ERROR("get mtd[%s] infos failed\n", pstrDevice);
+        *nError = EN_FLASH_ERROR_MTD_GETINFO;
+        goto ERR;
+    }
+
+    if (info.type == MTD_NANDFLASH) {
+        NK_ERROR("get mtd[%s] did not support NAND yet\n", pstrDevice);
+        *nError = EN_FLASH_ERROR_MTD_NANDFLASH;
+        goto ERR;
+    }
+
+    if (nBufSize > info.size) {
+        NK_ERROR("git mtd[%s] image file larger than mtd partition\n", pstrDevice);
+        *nError = EN_FLASH_ERROR_MTD_TOOBIG;
+        goto ERR;
+    }
+
+    if (NK_FALSE == flash_eraseEx(fd, info.size, &info)) {
+        NK_ERROR("git mtd[%s] flash erase error!\n", pstrDevice);
+        *nError = EN_FLASH_ERROR_MTD_ERASE;
+        goto ERR;
+    }
+
+    blocks = len / info.erasesize;
+    last_len = len % info.erasesize;
+
+    NK_INFO("blocks=%d, last_len=%lu, erasesize=%u, writesize=%u, info.size=%u\n",
+            blocks, last_len, info.erasesize, info.writesize, info.size);
+
+    for (i = 0; i < blocks; ++i) {
+        nRet = write(fd, pRawBuf + nWrite, info.erasesize);
+        if (nRet < 0) {
+            NK_ERROR("git mtd[%s] write failed\n", pstrDevice);
+            *nError = EN_FLASH_ERROR_MTD_WRITE;
+            goto ERR;
+        }
+        nWrite += nRet;
+
+        if (g_fFlash_Rate) {
+            g_fFlash_Rate(g_nFlash_total, nRet);
+        }
+        fsync(fd);
+    }
+
+    if (last_len > 0) {
+        pblock = (char*)malloc(info.erasesize);
+        if (NULL == pblock) {
+            NK_ERROR("malloc error!\n");
+            goto ERR;
+        }
+        memset(pblock, 0xff, info.erasesize);
+        memcpy(pblock, pRawBuf + nWrite, last_len);
+        nRet = write(fd, pblock, info.erasesize);
+        if (nRet < 0) {
+            NK_ERROR("git mtd[%s] write failed\n", pstrDevice);
+            *nError = EN_FLASH_ERROR_MTD_WRITE;
+            goto ERR;
+        }
+        nWrite += info.erasesize;
+        if (g_fFlash_Rate) {
+            g_fFlash_Rate(g_nFlash_total, last_len);
+        }
+        fsync(fd);
+    }
+
+    NK_INFO("flash mtd[%s] bufsize[%lu] and writesize[%d] ok!\n", pstrDevice, nBufSize, nWrite);
+    *nError = EN_FLASH_ERROR_SUCCESS;
+
+    if (pblock != NULL) {
+        free(pblock);
+        pblock = NULL;
+    }
+    if (fd >= 0) {
+        close(fd);
+    }
+    return NK_TRUE;
+
+ERR:
+    if (pblock != NULL) {
+        free(pblock);
+        pblock = NULL;
+    }
+    if (fd >= 0) {
+        close(fd);
+    }
+    return NK_FALSE;
+}
+
+
 
 static NK_Int mtd_flash_write_ex(NK_PChar pstrDevice,NK_UInt32 flash_offset,NK_PChar pRawBuf, NK_UInt32 nBufSize, NK_Int* nError)
 {
@@ -476,7 +588,7 @@ ERR:
 	}
 	return NK_FALSE;
 }
-
+/*
 static NK_Int mtd_flash_read(NK_PChar pstrDevice,NK_UInt32 flash_offset, NK_PVoid* pReadBuf,  NK_UInt32* pReadLen, NK_Int* nError)
 {
 	int fd = 0;
@@ -490,14 +602,14 @@ static NK_Int mtd_flash_read(NK_PChar pstrDevice,NK_UInt32 flash_offset, NK_PVoi
 		*nError = EN_FLASH_ERROR_MTD_OPEN;
 		goto ERR;
 	}
-	/* get mtd info */
+//	 get mtd info 
 	if (ioctl(fd, MEMGETINFO, &info))
 	{
 		NK_ERROR("get mtd[%s] infos failed\n", pstrDevice);
 		*nError = EN_FLASH_ERROR_MTD_GETINFO;
 		goto ERR;
 	}
-	/* check if it is nandflash */
+	// check if it is nandflash 
 	if (info.type == MTD_NANDFLASH)
 	{
 		NK_ERROR("get mtd[%s] did not support NAND yet\n",pstrDevice);
@@ -557,6 +669,86 @@ ERR:
 
 	return NK_FALSE;
 }
+*/
+
+static NK_Int mtd_flash_read(NK_PChar pstrDevice, NK_UInt32 flash_offset, NK_PVoid* pReadBuf, NK_UInt32* pReadLen, NK_Int* nError) {
+    int fd = -1;
+    struct mtd_info_user info;
+    struct erase_info_user einfo;
+    char* pBuffer = NULL;
+    int i = 0, nRet = 0;
+    unsigned int nRead = 0;
+    int blocks, last_len;
+
+    if ((fd = open(pstrDevice, O_RDONLY)) < 0) {
+        NK_ERROR("open %s failed\n", pstrDevice);
+        *nError = EN_FLASH_ERROR_MTD_OPEN;
+        goto ERR;
+    }
+
+    if (ioctl(fd, MEMGETINFO, &info)) {
+        NK_ERROR("get mtd[%s] infos failed\n", pstrDevice);
+        *nError = EN_FLASH_ERROR_MTD_GETINFO;
+        goto ERR;
+    }
+
+    if (info.type == MTD_NANDFLASH) {
+        NK_ERROR("get mtd[%s] did not support NAND yet\n", pstrDevice);
+        *nError = EN_FLASH_ERROR_MTD_NANDFLASH;
+        goto ERR;
+    }
+
+    pBuffer = (char*)malloc(info.size);
+    if (NULL == pBuffer) {
+        NK_ERROR("malloc failed!\n");
+        *nError = EN_FLASH_ERROR_FAILED;
+        goto ERR;
+    }
+    memset(pBuffer, 0, info.size);
+
+    blocks = info.size / info.erasesize;
+    last_len = info.size % info.erasesize;
+
+    for (i = 0; i < blocks; i++) {
+        nRet = read(fd, pBuffer + nRead, info.erasesize);
+        if (nRet < 0) {
+            NK_ERROR("flash mtd[%s] read failed\n", pstrDevice);
+            *nError = EN_FLASH_ERROR_MTD_READ;
+            goto ERR;
+        }
+        nRead += info.erasesize;
+    }
+
+    if (last_len > 0) {
+        nRet = read(fd, pBuffer + nRead, last_len);
+        if (nRet < 0) {
+            NK_ERROR("flash mtd[%s] read failed\n", pstrDevice);
+            *nError = EN_FLASH_ERROR_MTD_READ;
+            goto ERR;
+        }
+        nRead += nRet;
+    }
+
+    *pReadBuf = pBuffer;   // hand off ownership to caller
+    *pReadLen = nRead;
+    *nError = EN_FLASH_ERROR_SUCCESS;
+
+    if (fd >= 0) {
+        close(fd);
+    }
+    return NK_TRUE;
+
+ERR:
+    if (pBuffer != NULL) {
+        free(pBuffer);
+        pBuffer = NULL;
+    }
+    if (fd >= 0) {
+        close(fd);
+    }
+    return NK_FALSE;
+}
+
 
 static NK_Int mtd_flash_read_ex(NK_PChar pstrDevice,NK_UInt32 flash_offset, NK_PVoid pReadBuf,  NK_UInt32 nReadLen, NK_Int* nError)
 {

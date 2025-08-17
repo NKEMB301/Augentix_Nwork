@@ -13,6 +13,7 @@
 
 #define NK_STA_AP_MAX_NUM (4)
 #define PASS_BUFFER_SIZE (128)
+#define TEMP_MAX_LEN 128 
 
 typedef struct sta_ap_struct
 {
@@ -98,7 +99,7 @@ int Wifi_PskWpaPassphrase(const char *ssid, const char *password, char *szOut, i
 		if (psk_line != NULL )
 		{
 			//  psk 
-			char *psk_start = psk_line + strlen("\tpsk=");			//  "\tpsk="
+			char *psk_start = psk_line + strnlen("\tpsk=", sizeof("\tpsk="));			//  "\tpsk="
 			char *psk_end = strchr(psk_start, '\n'); // 
 
 			if (psk_end != NULL)
@@ -107,7 +108,7 @@ int Wifi_PskWpaPassphrase(const char *ssid, const char *password, char *szOut, i
 			}
 
 			// 
-			if (strlen(psk_start) <= nSize)
+			if (strnlen(psk_start, TEMP_MAX_LEN) <= nSize)
 			{
 				strncpy(szOut, psk_start, nSize);
 				szOut[nSize - 1] = '\0'; //  null 
@@ -162,14 +163,14 @@ int STA_setConfig(pstSTAINFO tssta, char ConfigueFile[200])
 	for(i = 0; i < tssta->ap_info_num; i++)
 	{
 		/* utf-8  gbk */
-		if(strlen(tssta->ap_info[i].essid) > 0)
+		if(strnlen(tssta->ap_info[i].essid, TEMP_MAX_LEN) > 0)
 		{
 			memset(szTmpGbk, 0, sizeof(szTmpGbk));
-			NK_TextEnc_Utf8ToGbk(tssta->ap_info[i].essid,strlen(tssta->ap_info[i].essid),szTmpGbk,sizeof(szTmpGbk));
+			NK_TextEnc_Utf8ToGbk(tssta->ap_info[i].essid,strnlen(tssta->ap_info[i].essid, TEMP_MAX_LEN),szTmpGbk,sizeof(szTmpGbk));
 		}
 		//output data
 		memset(str, 0, sizeof(str));
-		if(strlen(tssta->ap_info[i].key) == 0){
+		if(strnlen(tssta->ap_info[i].key, TEMP_MAX_LEN) == 0){
 			snprintf(str, sizeof(str),
 							"network={\n"
 							"	ssid=\"%s\"\n"
@@ -180,7 +181,7 @@ int STA_setConfig(pstSTAINFO tssta, char ConfigueFile[200])
 							tssta->ap_info[i].priority);
 			fputs(str, fp);
 			/* gbk */
-			if((strlen(szTmpGbk) > 0) && (0 != strcmp(szTmpGbk, tssta->ap_info[i].essid)))
+			if((strnlen(szTmpGbk, sizeof(szTmpGbk)) > 0) && (0 != strcmp(szTmpGbk, tssta->ap_info[i].essid)))
 			{//ignore when string not changed
 				memset(str, 0, sizeof(str));
 				snprintf(str, sizeof(str)-1,
@@ -211,7 +212,7 @@ int STA_setConfig(pstSTAINFO tssta, char ConfigueFile[200])
 								szPwdUsed,
 								tssta->ap_info[i].priority);
 				fputs(str, fp);
-				if((strlen(szTmpGbk) > 0) && (0 != strcmp(szTmpGbk, tssta->ap_info[i].essid)))
+				if((strnlen(szTmpGbk, sizeof(szTmpGbk)) > 0) && (0 != strcmp(szTmpGbk, tssta->ap_info[i].essid)))
 				{//ignore when string not changed
 					memset(str, 0, sizeof(str));
 					snprintf(str, sizeof(str)-1,
@@ -243,7 +244,7 @@ int STA_setConfig(pstSTAINFO tssta, char ConfigueFile[200])
 								szPwdUsed,
 								tssta->ap_info[i].priority);
 				fputs(str, fp);
-				if((strlen(szTmpGbk) > 0) && (0 != strcmp(szTmpGbk, tssta->ap_info[i].essid)))
+				if((strnlen(szTmpGbk, sizeof(szTmpGbk)) > 0) && (0 != strcmp(szTmpGbk, tssta->ap_info[i].essid)))
 				{//ignore when string not changed
 					memset(str, 0, sizeof(str));
 					snprintf(str, sizeof(str)-1,
@@ -278,7 +279,7 @@ void MessageCheck(char driverName[], char interfaceName[],char CtrlInterface[],c
 	if(bridge)
 	{
 		snprintf(str, sizeof(str), "wpa_supplicant -D%s -i%s -C%s -c%s -b%s -B &", driverName, interfaceName, CtrlInterface, ConfigueFile, bridge);
-		if(strlen(szDualSsid) > 0)
+		if(strnlen(szDualSsid, TEMP_MAX_LEN) > 0)
 		{
 			snprintf(str, sizeof(str), "wpa_supplicant -D%s -i%s -C%s -c%s -S%s -b%s -R%d -B &", driverName, interfaceName, CtrlInterface, ConfigueFile, szDualSsid, bridge, bStartNewAl);
 		}
@@ -286,7 +287,7 @@ void MessageCheck(char driverName[], char interfaceName[],char CtrlInterface[],c
 	else
 	{
 		snprintf(str, sizeof(str), "wpa_supplicant -D%s -i%s -C%s -c%s -B &", driverName, interfaceName, CtrlInterface, ConfigueFile);
-		if(strlen(szDualSsid) > 0)
+		if(strnlen(szDualSsid, TEMP_MAX_LEN) > 0)
 		{
 			snprintf(str, sizeof(str), "wpa_supplicant -D%s -i%s -C%s -c%s -S%s -B &", driverName, interfaceName, CtrlInterface, ConfigueFile, szDualSsid);
 		}
@@ -296,6 +297,7 @@ void MessageCheck(char driverName[], char interfaceName[],char CtrlInterface[],c
 }
 
 //open udhcpc
+/*
 int STA_openUdhcpc(char *interfaceName, char *staticIp, char *script)
 {
 	char str[256];
@@ -311,6 +313,25 @@ int STA_openUdhcpc(char *interfaceName, char *staticIp, char *script)
 	STA_System(str);
 	return 0;
 }
+*/
+
+int STA_openUdhcpc(char *interfaceName, char *staticIp, char *script)
+{
+    char str[256];
+
+    if (!interfaceName || !staticIp || !script) {
+        return -1;
+    }
+
+    memset(str, 0, sizeof(str));
+    STA_System("kill -9 `pidof udhcpc`");
+
+    snprintf(str, sizeof(str), "udhcpc -q -i %s -r %s -A 3 -s %s &", interfaceName, staticIp, script);
+    STA_System(str);
+
+    return 0;
+}
+
 
 int STA_GetDualSsid(pstSTAPARAM pstStaParam, char* szOut, int nSize)
 {

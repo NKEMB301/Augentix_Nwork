@@ -508,6 +508,7 @@ static u8 rcon[11] = {
 };
 
 /* produce AES_STATECOLS bytes for each round */
+/*
 static void sd_aes_expand_key(u8 *key, u8 *expkey)
 {
 	u8 tmp0, tmp1, tmp2, tmp3, tmp4;
@@ -539,6 +540,38 @@ static void sd_aes_expand_key(u8 *key, u8 *expkey)
 		expkey[4*idx+3] = expkey[4*idx - 4*AES_KEYCOLS + 3] ^ tmp3;
 	}
 }
+*/
+
+
+// AES-128 only version
+static void sd_aes_expand_key(u8 *key, u8 *expkey)
+{
+    u8 tmp0, tmp1, tmp2, tmp3, tmp4;
+    u32 idx;
+
+    memcpy(expkey, key, AES_KEYCOLS * 4);
+
+    for (idx = AES_KEYCOLS; idx < AES_STATECOLS * (AES_ROUNDS + 1); idx++) {
+        tmp0 = expkey[4 * idx - 4];
+        tmp1 = expkey[4 * idx - 3];
+        tmp2 = expkey[4 * idx - 2];
+        tmp3 = expkey[4 * idx - 1];
+
+        if ((idx % AES_KEYCOLS) == 0) {
+            tmp4 = tmp3;
+            tmp3 = sbox[tmp0];
+            tmp0 = sbox[tmp1] ^ rcon[idx / AES_KEYCOLS];
+            tmp1 = sbox[tmp2];
+            tmp2 = sbox[tmp4];
+        }
+
+        expkey[4 * idx + 0] = expkey[4 * idx - 4 * AES_KEYCOLS + 0] ^ tmp0;
+        expkey[4 * idx + 1] = expkey[4 * idx - 4 * AES_KEYCOLS + 1] ^ tmp1;
+        expkey[4 * idx + 2] = expkey[4 * idx - 4 * AES_KEYCOLS + 2] ^ tmp2;
+        expkey[4 * idx + 3] = expkey[4 * idx - 4 * AES_KEYCOLS + 3] ^ tmp3;
+    }
+}
+
 
 /* encrypt one 128 bit block */
 static void sd_aes_encrypt(u8 *in, u8 *expkey, u8 *out)

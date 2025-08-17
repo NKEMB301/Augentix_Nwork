@@ -30,6 +30,8 @@
 #  define F_OK (0)
 #endif
 
+#define TEMP_MAX_LEN 256
+
 #define MIX_STR "CLOUD@CAMERA"
 static NK_Char KeyEncWord[8] = {
 	0x09,0x19,0x0e,0x1b
@@ -231,41 +233,90 @@ typedef struct cpu_occupy_
 }cpu_occupy_t;
 
 
+//int cal_cpuInfo(cpu_occupy_t *o, cpu_occupy_t *n, NK_CPU_INFO_S *cpuInfo)
+//{
+//	double totalJiffes, totalJiffesNext, totalJiffesDiff;
+//	double cpu_idle = 100.00;
+//
+//	totalJiffes = (double) (o->user + o->nice + o->system +o->idle+o->softirq+o->iowait+o->irq);     //jiffies
+//	totalJiffesNext = (double) (n->user + n->nice + n->system +n->idle+n->softirq+n->iowait+n->irq); //jiffies
+//
+//	totalJiffesDiff = totalJiffesNext - totalJiffes;                                                 //jiffies
+//
+//	if(totalJiffesDiff <= 0)
+//	{
+//		return -1;
+//	}
+
 int cal_cpuInfo(cpu_occupy_t *o, cpu_occupy_t *n, NK_CPU_INFO_S *cpuInfo)
 {
-	double totalJiffes, totalJiffesNext, totalJiffesDiff;
-	double cpu_idle = 100.00;
 
-	totalJiffes = (double) (o->user + o->nice + o->system +o->idle+o->softirq+o->iowait+o->irq);     //jiffies
-	totalJiffesNext = (double) (n->user + n->nice + n->system +n->idle+n->softirq+n->iowait+n->irq); //jiffies
+    if (o) memset(o, 0, sizeof(cpu_occupy_t));
+    if (n) memset(n, 0, sizeof(cpu_occupy_t));
 
-	totalJiffesDiff = totalJiffesNext - totalJiffes;                                                 //jiffies
+    if (!o || !n || !cpuInfo) {
+        return -1; // avoid null pointer dereference
+    }
 
-	if(totalJiffesDiff <= 0)
-	{
-		return -1;
-	}
+    double totalJiffes = 0.0, totalJiffesNext = 0.0, totalJiffesDiff = 1.0; // avoid uninit warning
+
+    totalJiffes = (double)(o->user + o->nice + o->system + o->idle +
+                           o->softirq + o->iowait + o->irq);
+
+    totalJiffesNext = (double)(n->user + n->nice + n->system + n->idle +
+                               n->softirq + n->iowait + n->irq);
+
+    totalJiffesDiff = totalJiffesNext - totalJiffes;
+
+    if (totalJiffesDiff <= 0.0) {
+        return -1;
+    }
 
 #if 0
-	printf("-------->cal_cpuInfo %lf", (((double) (n->idle) - (double) (o->idle)) / totalJiffesDiff) * 100);
-	printf("-------->cal_cpuInfo user %lf", (((double) (n->user) - (double) (o->user)) / totalJiffesDiff) * 100);
-	printf("-------->cal_cpuInfo nice %lf", (((double) (n->nice) - (double) (o->nice)) / totalJiffesDiff) * 100);
-	printf("-------->cal_cpuInfo system %lf", (((double) (n->system) - (double) (o->system)) / totalJiffesDiff) * 100);
-	printf("-------->cal_cpuInfo iowait %lf", (((double) (n->iowait) - (double) (o->iowait)) / totalJiffesDiff) * 100);
-	printf("-------->cal_cpuInfo softirq %lf", (((double) (n->softirq) - (double) (o->softirq)) / totalJiffesDiff) * 100);
-	printf("-------->cal_cpuInfo irq %lf\n", (((double) (n->irq) - (double) (o->irq)) / totalJiffesDiff) * 100);
+         printf("-------->cal_cpuInfo %lf", (((double) (n->idle) - (double) (o->idle)) / totalJiffesDiff) * 100);
+         printf("-------->cal_cpuInfo user %lf", (((double) (n->user) - (double) (o->user)) / totalJiffesDiff) * 100);
+         printf("-------->cal_cpuInfo nice %lf", (((double) (n->nice) - (double) (o->nice)) / totalJiffesDiff) * 100);
+         printf("-------->cal_cpuInfo system %lf", (((double) (n->system) - (double) (o->system)) / totalJiffesDiff) * 100);
+         printf("-------->cal_cpuInfo iowait %lf", (((double) (n->iowait) - (double) (o->iowait)) / totalJiffesDiff) * 100);
+         printf("-------->cal_cpuInfo softirq %lf", (((double) (n->softirq) - (double) (o->softirq)) / totalJiffesDiff) * 100);
+         printf("-------->cal_cpuInfo irq %lf\n", (((double) (n->irq) - (double) (o->irq)) / totalJiffesDiff) * 100);
 #endif
+    
 
-	cpuInfo->idle = (unsigned int)(((double) (n->idle) - (double) (o->idle)) / totalJiffesDiff * 100);
-	cpuInfo->usr = (unsigned int)(((double) (n->user) - (double) (o->user)) / totalJiffesDiff * 100);
-	cpuInfo->nic = (unsigned int)(((double) (n->nice) - (double) (o->nice)) / totalJiffesDiff * 100);
-	cpuInfo->sys = (unsigned int)(((double) (n->system) - (double) (o->system)) / totalJiffesDiff * 100);
-	cpuInfo->io = (unsigned int)(((double) (n->iowait) - (double) (o->iowait)) / totalJiffesDiff * 100);
-	cpuInfo->sirq = (unsigned int)(((double) (n->softirq) - (double) (o->softirq)) / totalJiffesDiff * 100);
-	cpuInfo->irq = (unsigned int)(((double) (n->irq) - (double) (o->irq)) / totalJiffesDiff * 100);
+    cpuInfo->idle = (unsigned int)(((double)(n->idle - o->idle)) / totalJiffesDiff * 100.0);
+    cpuInfo->usr  = (unsigned int)(((double)(n->user - o->user)) / totalJiffesDiff * 100.0);
+    cpuInfo->nic  = (unsigned int)(((double)(n->nice - o->nice)) / totalJiffesDiff * 100.0);
+    cpuInfo->sys  = (unsigned int)(((double)(n->system - o->system)) / totalJiffesDiff * 100.0);
+    cpuInfo->io   = (unsigned int)(((double)(n->iowait - o->iowait)) / totalJiffesDiff * 100.0);
+    cpuInfo->sirq = (unsigned int)(((double)(n->softirq - o->softirq)) / totalJiffesDiff * 100.0);
+    cpuInfo->irq  = (unsigned int)(((double)(n->irq - o->irq)) / totalJiffesDiff * 100.0);
 
     return 0;
 }
+
+
+//#if 0
+//	printf("-------->cal_cpuInfo %lf", (((double) (n->idle) - (double) (o->idle)) / totalJiffesDiff) * 100);
+//	printf("-------->cal_cpuInfo user %lf", (((double) (n->user) - (double) (o->user)) / totalJiffesDiff) * 100);
+//	printf("-------->cal_cpuInfo nice %lf", (((double) (n->nice) - (double) (o->nice)) / totalJiffesDiff) * 100);
+//	printf("-------->cal_cpuInfo system %lf", (((double) (n->system) - (double) (o->system)) / totalJiffesDiff) * 100);
+//	printf("-------->cal_cpuInfo iowait %lf", (((double) (n->iowait) - (double) (o->iowait)) / totalJiffesDiff) * 100);
+//	printf("-------->cal_cpuInfo softirq %lf", (((double) (n->softirq) - (double) (o->softirq)) / totalJiffesDiff) * 100);
+//	printf("-------->cal_cpuInfo irq %lf\n", (((double) (n->irq) - (double) (o->irq)) / totalJiffesDiff) * 100);
+//#endif
+
+//	cpuInfo->idle = (unsigned int)(((double) (n->idle) - (double) (o->idle)) / totalJiffesDiff * 100);
+//	cpuInfo->usr = (unsigned int)(((double) (n->user) - (double) (o->user)) / totalJiffesDiff * 100);
+//	cpuInfo->nic = (unsigned int)(((double) (n->nice) - (double) (o->nice)) / totalJiffesDiff * 100);
+//	cpuInfo->sys = (unsigned int)(((double) (n->system) - (double) (o->system)) / totalJiffesDiff * 100);
+//	cpuInfo->io = (unsigned int)(((double) (n->iowait) - (double) (o->iowait)) / totalJiffesDiff * 100);
+//	cpuInfo->sirq = (unsigned int)(((double) (n->softirq) - (double) (o->softirq)) / totalJiffesDiff * 100);
+//	cpuInfo->irq = (unsigned int)(((double) (n->irq) - (double) (o->irq)) / totalJiffesDiff * 100);
+//
+//   return 0;
+//}
+
+
 
 int get_cpuoccupy (cpu_occupy_t *cpust)
 {
@@ -329,24 +380,24 @@ NK_Int NK_GetMemInfo(NK_MEM_INFO_S *memInfo)
 
 	while(fgets (buff, sizeof(buff), fd) && (max-- > 0))
 	{
-		if (strncmp(szMemTotal, buff, strlen(szMemTotal)) == 0)
+		if (strncmp(szMemTotal, buff, strnlen(szMemTotal, sizeof(szMemTotal))) == 0)
 	    {
 	    	sscanf(buff, "%127s %u %127s", name, &(memInfo->total), tmp);
 	    }
-		else if (strncmp(szMemFree, buff, strlen(szMemFree)) == 0)
+		else if (strncmp(szMemFree, buff, strnlen(szMemFree, sizeof(szMemFree))) == 0)
 	    {
 	        sscanf(buff, "%127s %u %127s", name, &(memInfo->free), tmp);
 	    }
-	    else if (strncmp(szBuffers, buff, strlen(szBuffers)) == 0)
+	    else if (strncmp(szBuffers, buff, strnlen(szBuffers, sizeof(szBuffers))) == 0)
 	    {
 	    	sscanf(buff, "%127s %u %127s", name, &(memInfo->buffers), tmp);
 	    }
-	    else if (strncmp(szMemAvailable, buff, strlen(szMemAvailable)) == 0)
+	    else if (strncmp(szMemAvailable, buff, strnlen(szMemAvailable, sizeof(szMemAvailable))) == 0)
 	    {
 			bExistMemAvailable = 1;
 	    	sscanf(buff, "%127s %u %127s", name, &(memInfo->available), tmp);
 	    }
-		else if (strncmp(szCached, buff, strlen(szCached)) == 0)
+		else if (strncmp(szCached, buff, strnlen(szCached, sizeof(szCached)) == 0))
 	    {
 	    	sscanf(buff, "%127s %u %127s", name, &(memInfo->cached), tmp);
 	    }
@@ -406,15 +457,15 @@ NK_Int NK_GetPidInfo(NK_UInt32 pid, NK_PID_INFO_S *pidInfo)
 	max = 50;
 	while(fgets (buff, sizeof(buff), fd) && (max-- > 0))
 	{
-		if (strncmp(szVmSize, buff, strlen(szVmSize)) == 0)
+		if (strncmp(szVmSize, buff, strnlen(szVmSize, sizeof(szVmSize))) == 0)
 		{
 			sscanf(buff, "%127s %u %127s", name, &(pidInfo->vmSize), tmp);
 		}
-		else if (strncmp(szVmRSS, buff, strlen(szVmRSS)) == 0)
+		else if (strncmp(szVmRSS, buff, strnlen(szVmRSS, sizeof(szVmRSS))) == 0)
 		{
 			sscanf(buff, "%127s %u %127s", name, &(pidInfo->vmRss), tmp);
 		}
-		else if (strncmp(szThreads, buff, strlen(szThreads)) == 0)
+		else if (strncmp(szThreads, buff, strnlen(szThreads, sizeof(szThreads))) == 0)
 		{
 			sscanf(buff, "%127s %u", name, &(pidInfo->thCnt));
 		}
@@ -610,7 +661,9 @@ int schedule_str2weekday(const char *text, unsigned int *weekday)
 	chr = strtok_r(tmp, ",", &token);
 	while(NULL != chr)
 	{
-		int day = atoi(chr);
+		char *endptr;
+		int day = (int)strtol(chr, &endptr, 10);
+
 		if(day >= 0 && day < 7)
 		{
 			*weekday |= (1 << day);
@@ -629,13 +682,13 @@ void schedule_weekday2str(unsigned int weekday, char *stack, int stackLen)
   {
 	  if(weekday & (1 << i))
 	  {
-		  if(!strlen(stack))
+		  if(!strnlen(stack, TEMP_MAX_LEN))
 		  {
-			  snprintf(stack + strlen(stack), stackLen - strlen(stack), "%d", i);
+			  snprintf(stack + strnlen(stack, TEMP_MAX_LEN), stackLen - strnlen(stack, TEMP_MAX_LEN), "%d", i);
 		  }
 		  else
 		  {
-			  snprintf(stack + strlen(stack), stackLen - strlen(stack), ",%d", i);
+			  snprintf(stack + strnlen(stack, TEMP_MAX_LEN), stackLen - strnlen(stack, TEMP_MAX_LEN), ",%d", i);
 		  }
 	  }
   }
@@ -652,41 +705,55 @@ int time_second2str(int second, char *out_buf, int out_buf_sz)
 
 int time_str2second(char *time_str, unsigned int *second)
 {
-    int hour = 0;
-    int min = 0;
-    int sec = 0;
-    int ret;
-    if (NULL == time_str) {
-        NK_ERROR("time_str can't be NULL!");
+    int hour = 0, min = 0, sec = 0;
+    char *ptr1, *ptr2;
+    char *endptr;
+
+    if (time_str == NULL) {
+        fprintf(stderr, "time_str can't be NULL!\n");
         return -1;
     }
-    if (NULL == second) {
-        NK_ERROR("second can't be NULL!");
+    if (second == NULL) {
+        fprintf(stderr, "second can't be NULL!\n");
         return -1;
     }
 
-    ret = sscanf(time_str, "%d:%d:%d", &hour, &min, &sec);
-    if (3 != ret)
-    {
-        NK_ERROR("Failed to get hour, min, and sec. time string: %s", time_str);
+    ptr1 = strchr(time_str, ':');
+    if (!ptr1) {
+        fprintf(stderr, "Invalid time format: %s\n", time_str);
         return -1;
     }
 
-	if(24  <= hour)
-	{
-		*second = 23*60*60 + 59*60 + 59;
-		return 0;
-	}
-	if(59 < min)
-	{
-		min = 59;
-	}
-	if(59 < sec)
-	{
-		sec = 59;
-	}
-	*second = (60 * 60 * hour) + (60 * min) + sec;
-	return 0;
+    ptr2 = strchr(ptr1 + 1, ':');
+    if (!ptr2) {
+        fprintf(stderr, "Invalid time format: %s\n", time_str);
+        return -1;
+    }
+
+    *ptr1 = '\0';
+    *ptr2 = '\0';
+
+    hour = (int)strtol(time_str, &endptr, 10);
+    if (*endptr != '\0') return -1;
+
+    min = (int)strtol(ptr1 + 1, &endptr, 10);
+    if (*endptr != '\0') return -1;
+
+    sec = (int)strtol(ptr2 + 1, &endptr, 10);
+    if (*endptr != '\0' && *endptr != '\n') return -1;
+
+    *ptr1 = ':';
+    *ptr2 = ':';
+
+    if (hour >= 24) {
+        *second = 23*3600 + 59*60 + 59;
+        return 0;
+    }
+    if (min > 59) min = 59;
+    if (sec > 59) sec = 59;
+
+    *second = (hour * 3600) + (min * 60) + sec;
+    return 0;
 }
 
 int _BitSchedule_Result(NK_UInt32 *stBit,NK_Int nSize)
@@ -776,17 +843,21 @@ NK_Int _upg_SaveRst(char * Type , char *Md5, char *Version , enSYSUPGRADEPROGRES
 	}
 
 	memset(strRstFile, 0, sizeof(strRstFile));
-	snprintf(strRstFile, sizeof(strRstFile), "%s", UPGRADE_FW_RST_FILE);
-	if (0 != access(strRstFile, F_OK))
-	{
-		fd = open(strRstFile, O_CREAT);
-		if (0 > fd)
-		{
-			NK_ERROR("create file %s failed", strRstFile);
-			return -1;
-		}
-		close(fd);
-	}
+    snprintf(strRstFile, sizeof(strRstFile), "%s", UPGRADE_FW_RST_FILE);
+
+    // Try to create the file atomically if it does not exist
+    fd = open(strRstFile, O_WRONLY | O_CREAT | O_EXCL, 0600);
+    if (fd >= 0) {
+        // File was created — just close it
+        close(fd);
+    } else if (errno == EEXIST) {
+        // File already exists — ignore
+    } else {
+        NK_ERROR("create file %s failed: %s", strRstFile, strerror(errno));
+        return -1;
+    }
+
+
 
     NK_EXPECT_VERBOSE_RETURN_VAL(NK_Nil != pIniFun, -1);
 
@@ -886,7 +957,7 @@ NK_Boolean _AesEncrypt(char *InPassed, NK_Char *OutPasswd, NK_Int *OutLen, NK_Ch
 		return NK_FALSE;
 	}
 
-	if(strlen(Key) <= 8)
+	if(strnlen(Key, TEMP_MAX_LEN) <= 8)
 	{
 		return NK_FALSE;
 	}
@@ -909,7 +980,7 @@ NK_Boolean _AesEncrypt(char *InPassed, NK_Char *OutPasswd, NK_Int *OutLen, NK_Ch
 		return NK_FALSE;
 	}
 
-	memcpy(strID, Key+strlen(Key)-8, 8);
+	memcpy(strID, Key+strnlen(Key, TEMP_MAX_LEN)-8, 8);
 	snprintf(strKey, sizeof(strKey), "%s%s", strHalfKey, strID);
 
 	if(0 == AES_encrypt_cbc128Base64(InPassed, OutPasswd, OutLen, strKey, strIV))
@@ -931,7 +1002,7 @@ NK_Boolean _AesDecrypt(char *InPassed,NK_Char *OutPasswd, NK_Int *OutLen, NK_Cha
 		return NK_FALSE;
 	}
 
-	if(strlen(Key) <= 8)
+	if(strnlen(Key, TEMP_MAX_LEN) <= 8)
 	{
 		return NK_FALSE;
 	}
@@ -954,7 +1025,7 @@ NK_Boolean _AesDecrypt(char *InPassed,NK_Char *OutPasswd, NK_Int *OutLen, NK_Cha
 		return NK_FALSE;
 	}
 
-	memcpy(strID, Key+strlen(Key)-8, 8);
+	memcpy(strID, Key+strnlen(Key, TEMP_MAX_LEN)-8, 8);
 	snprintf(strKey, sizeof(strKey), "%s%s", strHalfKey, strID);
 
 	if(0 == AES_decrypt_Base64cbc128(InPassed, OutPasswd, OutLen, strKey, strIV))
@@ -968,36 +1039,40 @@ NK_Boolean _AesDecrypt(char *InPassed,NK_Char *OutPasswd, NK_Int *OutLen, NK_Cha
 #define NK_PARSE_ARRAY_REGISTER(name, type)\
 NK_Int NK_Parse##name##Array(NK_Char *pStrArr, type *pNumArr, NK_Int size)\
 {\
-	NK_Int ii = 0;\
-	NK_Char *pTmp = NK_Nil, *pSavePtr = NK_Nil;\
-	NK_DFloat tmpNum = 0;\
-	if ((NK_Nil == pStrArr) || (NK_Nil == pNumArr) || (0 >= size))\
-	{\
-		return NK_False;\
-	}\
+    NK_Int ii = 0;\
+    NK_Char *pTmp = NK_Nil, *pSavePtr = NK_Nil;\
+    char *endPtr = NK_Nil;\
+    NK_DFloat tmpNum = 0;\
+    if ((NK_Nil == pStrArr) || (NK_Nil == pNumArr) || (0 >= size))\
+    {\
+        return NK_False;\
+    }\
 \
-	/*  */\
-	if (('[' != pStrArr[0]) || (']' == pStrArr[1]))\
-	{\
-		return NK_False;\
-	}\
+    if (('[' != pStrArr[0]) || (']' == pStrArr[1]))\
+    {\
+        return NK_False;\
+    }\
 \
     pStrArr++;\
-    pStrArr[strlen(pStrArr)-1] = '\0';\
+    pStrArr[strnlen(pStrArr, TEMP_MAX_LEN)-1] = '\0';\
     pTmp = strtok_r(pStrArr, ",", &pSavePtr);\
     while (NK_Nil != pTmp)\
     {\
-		if (ii > size)\
-		{\
-			break;\
-		}\
-        sscanf(pTmp, "%lf", &tmpNum);\
+        if (ii >= size)\
+        {\
+            break;\
+        }\
+        tmpNum = strtod(pTmp, &endPtr);\
+        if (endPtr == pTmp) /* No conversion happened */\
+        {\
+            break;\
+        }\
         pNumArr[ii] = (type)tmpNum;\
         ii++;\
         pTmp = strtok_r(NK_Nil, ",", &pSavePtr);\
     }\
 \
-	return NK_True;\
+    return NK_True;\
 }
 
 NK_PARSE_ARRAY_REGISTER(Number, NK_Int);
@@ -1031,10 +1106,10 @@ NK_Int NK_Print##name##Array(type *pNumArr, NK_Int size, NK_Char *pStrArr, NK_In
             else if (fabs(d)<1.0e-6 || fabs(d)>1.0e9)           snprintf(szBuf,sizeof(szBuf), "%e,", d);\
             else                                                snprintf(szBuf,sizeof(szBuf), "%f,", d);\
         }\
-        snprintf(pStrArr + strlen(pStrArr), nStrSize - strlen(pStrArr), "%s", szBuf);\
+        snprintf(pStrArr + strnlen(pStrArr, sizeof(pStrArr)), nStrSize - strnlen(pStrArr, sizeof(pStrArr)), "%s", szBuf);\
     }\
 \
-    pStrArr[strlen(pStrArr)-1] = ']';\
+    pStrArr[strnlen(pStrArr, sizeof(pStrArr))-1] = ']';\
 \
     return NK_True;\
 }

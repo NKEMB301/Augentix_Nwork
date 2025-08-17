@@ -41,6 +41,8 @@
 #include "script.h"
 #include "ifconf.h"
 
+//#include "../NK_Network/NET_isSame/isSame.h"
+
 //except		"/etc/jffs2/config/device.json"
 #define SYSCAPS_CONFIG_FILE	"/etc/jffs2/config/syscaps.json"
 #define XSDK_CONFIG_FILE	"/etc/jffs2/config/xsdk.json"
@@ -69,6 +71,8 @@
 #define N1_SUB_BPS_MAX		1024
 #define N1_SUB_BPS_DEF		512
 
+#define TEMP_MAX_SIZE 256
+
 #define SDCARD_CHECK_TEXT_LENGTH (32)
 
 static NK_Int 	g_n1_bExit = NK_FALSE;
@@ -86,6 +90,456 @@ static void* g_event_mutex_locktalk = NULL;
 static int g_on_twowaytalk_num = 0;
 static stNET_TALK stN1Talk = {.enType = EN_PROTOCOL_N1};
 #define N1_SEND_AUDIO_SIZE (160)
+
+// NK_Boolean isSameCoordinate(const stCOORDINATE *a, const stCOORDINATE *b)
+// {
+//     if (a->x != b->x) return NK_False;
+//     if (a->y != b->y) return NK_False;
+//     return NK_True;
+// }
+
+// NK_Boolean isSameLenLinkage(const stLenLinkage *a, const stLenLinkage *b)
+// {
+//     if (a->LinkageEnabled != b->LinkageEnabled) return NK_False;
+//     if (!isSameCoordinate(&a->Centre, &b->Centre)) return NK_False;
+//     if (!isSameCoordinate(&a->CurCoordinates, &b->CurCoordinates)) return NK_False;
+//     return NK_True;
+// }
+
+// NK_Boolean isSameLensCurPosition(const stLensCurPosition *a, const stLensCurPosition *b)
+// {
+//     if (a->nMagnification != b->nMagnification) return NK_False;
+//     return NK_True;
+// }
+
+// // Compare stLensMagnification
+// NK_Boolean isSameLensMagnification(const stLensMagnification *a, const stLensMagnification *b)
+// {
+//     if (a->Max != b->Max) return NK_False;
+//     return NK_True;
+// }
+
+// NK_Boolean isSameCFG_LenCtrl(const stCFG_LenCtrl *a, const stCFG_LenCtrl *b)
+// {
+//     if (!isSameLensMagnification(&a->stMagnification, &b->stMagnification)) return NK_False;
+//     if (!isSameLensCurPosition(&a->stCurPosition, &b->stCurPosition)) return NK_False;
+//     if (!isSameLenLinkage(&a->stLinkage, &b->stLinkage)) return NK_False;
+//     return NK_True;
+// }
+
+
+
+// NK_Boolean isSameProductDefaut(const stProductDefaut *a, const stProductDefaut *b)
+// {
+//     if (!isSameCFG_LenCtrl(&a->stDefaultLenCtrl, &b->stDefaultLenCtrl)) return NK_False;
+//     return NK_True;
+// }
+
+// //----------------------------------------------------------------------------------------------------------------
+
+// NK_Boolean isSameAdcKeyInfo(const stCFG_AdcKeyInfo *a, const stCFG_AdcKeyInfo *b)
+// {
+//     if (a->Behavior != b->Behavior) return NK_False;
+//     if (a->HighLevel != b->HighLevel) return NK_False;
+//     if (a->LowLevel != b->LowLevel) return NK_False;
+//     return NK_True;
+// }
+
+// NK_Boolean isSameFishEyeFixParam(const stFISHEYE_FIXPARAM_ *a, const stFISHEYE_FIXPARAM_ *b)
+// {
+//     if (a->nCenterCoordinateX != b->nCenterCoordinateX) return NK_False;
+//     if (a->nCenterCoordinateY != b->nCenterCoordinateY) return NK_False;
+//     if (a->nRadius != b->nRadius) return NK_False;
+//     if (a->nAngleX != b->nAngleX) return NK_False;
+//     if (a->nAngleY != b->nAngleY) return NK_False;
+//     if (a->nAngleZ != b->nAngleZ) return NK_False;
+//     return NK_True;
+// }
+
+// NK_Boolean isSameExternInfo(const stCFG_ExternInfo *a, const stCFG_ExternInfo *b)
+// {
+//     if (!isSameFishEyeFixParam(&a->stFishEye, &b->stFishEye)) return NK_False;
+//     for (int i = 0; i < 2; ++i) {
+//         if (!isSameAdcKeyInfo(&a->stAdcKey[i], &b->stAdcKey[i])) return NK_False;
+//     }
+//     return NK_True;
+// }
+
+// NK_Boolean isSameDSCALE(const stDSCALE *a, const stDSCALE *b)
+// {
+//     if (a->W != b->W) return NK_False;
+//     if (a->H != b->H) return NK_False;
+//     return NK_True;
+// }
+
+// NK_Boolean isSameVSCHANNEL(const stVSCHANNEL *a, const stVSCHANNEL *b)
+// {
+//     if (a->X != b->X) return NK_False;
+//     if (a->Y != b->Y) return NK_False;
+//     if (a->W != b->W) return NK_False;
+//     if (a->H != b->H) return NK_False;
+//     if (!isSameDSCALE(&a->DisplayScale, &b->DisplayScale)) return NK_False;
+//     return NK_True;
+// }
+
+// NK_Boolean isSameSFSCREEN(const stSFSCREEN *a, const stSFSCREEN *b)
+// {
+//     for (int i = 0; i < 2; ++i) {
+//         if (!isSameVSCHANNEL(&a->Channel[i], &b->Channel[i])) return NK_False;
+//     }
+//     return NK_True;
+// }
+
+// NK_Boolean isSameCFG_VirtualSplicing(const stCFG_VirtualSplicing *a, const stCFG_VirtualSplicing *b)
+// {
+//     if (a->SplicingChannel != b->SplicingChannel) return NK_False;
+//     if (!isSameSFSCREEN(&a->SplitScreen, &b->SplitScreen)) return NK_False;
+//     if (!isSameSFSCREEN(&a->FullScreen, &b->FullScreen)) return NK_False;
+//     return NK_True;
+// }
+
+// NK_Boolean isSameScreenParam(const stScreenParam *a, const stScreenParam *b)
+// {
+//     if (a->enModule != b->enModule) return NK_False;
+//     if (a->enManufacturer != b->enManufacturer) return NK_False;
+//     return NK_True;
+// }
+
+// NK_Boolean isSameScreenInfo(const stCFG_ScreenInfo *a, const stCFG_ScreenInfo *b)
+// {
+//     if (a->W != b->W) return NK_False;
+//     if (a->H != b->H) return NK_False;
+//     if (a->Fps != b->Fps) return NK_False;
+//     if (a->Bps != b->Bps) return NK_False;
+//     if (a->Gop != b->Gop) return NK_False;
+//     if (a->PlayMode != b->PlayMode) return NK_False;
+//     if (strncmp(a->StreamType, b->StreamType, sizeof(a->StreamType)) != 0) return NK_False;
+//     if (!isSameScreenParam(&a->stScreen, &b->stScreen)) return NK_False;
+//     if (a->bVertical != b->bVertical) return NK_False;
+//     if (a->bHorizontal != b->bHorizontal) return NK_False;
+//     return NK_True;
+// }
+
+// NK_Boolean isSamePOSINFO(const stPOSINFO *a, const stPOSINFO *b)
+// {
+//     if (a->Left != b->Left) return NK_False;
+//     if (a->Top  != b->Top)  return NK_False;
+//     if (a->W    != b->W)    return NK_False;
+//     if (a->H    != b->H)    return NK_False;
+//     return NK_True;
+// }
+
+// NK_Boolean isSameINPUT(const stINPUT *a, const stINPUT *b)
+// {
+//     if (a->W        != b->W)        return NK_False;
+//     if (a->H        != b->H)        return NK_False;
+//     if (a->Rotate   != b->Rotate)   return NK_False;
+//     if (a->TransX   != b->TransX)   return NK_False;
+//     if (a->TransY   != b->TransY)   return NK_False;
+//     if (a->CenterX  != b->CenterX)  return NK_False;
+//     if (a->CenterY  != b->CenterY)  return NK_False;
+//     if (!isSamePOSINFO(&a->PosInfo, &b->PosInfo)) return NK_False;
+//     return NK_True;
+// }
+
+// NK_Boolean isSameOUTPUT(const stOUTPUT *a, const stOUTPUT *b)
+// {
+//     if (a->W != b->W) return NK_False;
+//     if (a->H != b->H) return NK_False;
+//     return NK_True;
+// }
+
+// NK_Boolean isSameIMG(const stIMG *a, const stIMG *b)
+// {
+//     if (!isSameOUTPUT(&a->Output, &b->Output)) return NK_False;
+//     for (int i = 0; i < 2; ++i) {
+//         if (!isSameINPUT(&a->Input[i], &b->Input[i])) return NK_False;
+//     }
+//     return NK_True;
+// }
+
+// NK_Boolean isSameCORRPARAM(const stCORRPARAM *a, const stCORRPARAM *b)
+// {
+//     if (a->BlendWidth   != b->BlendWidth)   return NK_False;
+//     if (a->BlendWeight  != b->BlendWeight)  return NK_False;
+//     if (a->Bent         != b->Bent)         return NK_False;
+//     if (a->CorrectW     != b->CorrectW)     return NK_False;
+//     if (a->CorrectH     != b->CorrectH)     return NK_False;
+//     return NK_True;
+// }
+
+// NK_Boolean isSameSTREAMFORBLEND(const stSTREAMFORBLEND *a, const stSTREAMFORBLEND *b)
+// {
+//     if (!isSameCORRPARAM(&a->CorrParam, &b->CorrParam)) return NK_False;
+//     if (!isSameIMG(&a->Img, &b->Img)) return NK_False;
+//     return NK_True;
+// }
+
+// NK_Boolean isSameINNERPARAMFH(const stINNERPARAMFH *a, const stINNERPARAMFH *b)
+// {
+//     if (a->Lut2dLTabNum  != b->Lut2dLTabNum)  return NK_False;
+//     if (a->Lut2dRTabNum  != b->Lut2dRTabNum)  return NK_False;
+//     if (a->MergeWidth    != b->MergeWidth)    return NK_False;
+//     if (a->ShadowLWidth  != b->ShadowLWidth)  return NK_False;
+//     if (a->ShadowRWidth  != b->ShadowRWidth)  return NK_False;
+//     return NK_True;
+// }
+
+// NK_Boolean isSameINNERPARAM(const stINNERPARAM *a, const stINNERPARAM *b)
+// {
+//     if (a->TransNum != b->TransNum) return NK_False;
+//     for (int i = 0; i < MAXTRANSNUM; ++i) {
+//         if (a->TransX[i]  != b->TransX[i])  return NK_False;
+//         if (a->TransY[i]  != b->TransY[i])  return NK_False;
+//         if (a->TransXd[i] != b->TransXd[i]) return NK_False;
+//         if (a->TransYd[i] != b->TransYd[i]) return NK_False;
+//     }
+//     if (a->TransCoor1 != b->TransCoor1) return NK_False;
+//     if (a->TransCoor2 != b->TransCoor2) return NK_False;
+//     if (a->TransMrkW  != b->TransMrkW)  return NK_False;
+//     if (a->TransMrkH  != b->TransMrkH)  return NK_False;
+//     return NK_True;
+// }
+
+// NK_Boolean isSameCFG_BLENDINFO(const stCFG_BLENDINFO *a, const stCFG_BLENDINFO *b)
+// {
+//     if (!isSameINNERPARAM(&a->InnerParam, &b->InnerParam)) return NK_False;
+//     for (int i = 0; i < 2; ++i) {
+//         if (!isSameSTREAMFORBLEND(&a->Stream[i], &b->Stream[i])) return NK_False;
+//     }
+//     if (!isSameINNERPARAMFH(&a->InnerParamFH, &b->InnerParamFH)) return NK_False;
+//     return NK_True;
+// }
+
+// NK_Boolean isSameCHANNEL(const stCHANNEL *a, const stCHANNEL *b)
+// {
+//     if (a->X != b->X) return NK_False;
+//     if (a->Y != b->Y) return NK_False;
+//     if (a->W != b->W) return NK_False;
+//     if (a->H != b->H) return NK_False;
+//     if (strncmp(a->Type, b->Type, sizeof(a->Type)) != 0) return NK_False;
+//     return NK_True;
+// }
+
+// NK_Boolean isSameSTREAM(const stSTREAM *a, const stSTREAM *b)
+// {
+//     if (a->W != b->W) return NK_False;
+//     if (a->H != b->H) return NK_False;
+
+//     for (int i = 0; i < 2; ++i) {
+//         if (!isSameCHANNEL(&a->Channel[i], &b->Channel[i])) return NK_False;
+//     }
+
+//     return NK_True;
+// }
+
+// NK_Boolean isSameCFG_SPLINFO(const stCFG_SPLINFO *a, const stCFG_SPLINFO *b)
+// {
+//     if (strncmp(a->SplicingDir, b->SplicingDir, sizeof(a->SplicingDir)) != 0) return NK_False;
+
+//     for (int i = 0; i < 2; ++i) {
+//         if (!isSameSTREAM(&a->Stream[i], &b->Stream[i])) return NK_False;
+//     }
+
+//     return NK_True;
+// }
+
+
+// NK_Boolean isSameCFG_PWMINFO(const stCFG_PWMINFO *a, const stCFG_PWMINFO *b)
+// {
+//     if (a->bEnabled           != b->bEnabled)           return NK_False;
+//     if (a->nMaxTemperature    != b->nMaxTemperature)    return NK_False;
+//     if (a->IrDefBrightness    != b->IrDefBrightness)    return NK_False;
+//     if (a->IrMaxBrightness    != b->IrMaxBrightness)    return NK_False;
+//     if (a->LightDefBrightness != b->LightDefBrightness) return NK_False;
+//     if (a->LightMaxBrightness != b->LightMaxBrightness) return NK_False;
+
+//     return NK_True;
+// }
+
+// NK_Boolean isSameAngle(const stAngle *a, const stAngle *b)
+// {
+//     if (a->AngleVertical   != b->AngleVertical)   return NK_False;
+//     if (a->AngleHorizontal != b->AngleHorizontal) return NK_False;
+//     return NK_True;
+// }
+
+// NK_Boolean isSameLenLinkageCtrl(const stLenLinkageCtrl *a, const stLenLinkageCtrl *b)
+// {
+//     if (!isSameAngle(&a->MaxAngle, &b->MaxAngle)) return NK_False;
+//     return NK_True;
+// }
+
+// NK_Boolean isSameLensSwitch(const stLensSwitch *a, const stLensSwitch *b)
+// {
+//     if (a->nMagnification     != b->nMagnification)     return NK_False;
+//     if (a->nMaxMagnification  != b->nMaxMagnification)  return NK_False;
+//     if (a->X                  != b->X)                  return NK_False;
+//     if (a->Y                  != b->Y)                  return NK_False;
+//     return NK_True;
+// }
+
+
+// NK_Boolean isSameLensCentre(const stLensCentre *a, const stLensCentre *b)
+// {
+//     if (a->X != b->X) return NK_False;
+//     if (a->Y != b->Y) return NK_False;
+//     return NK_True;
+// }
+
+
+// NK_Boolean isSameLensOdm(const stLensOdm *a, const stLensOdm *b)
+// {
+//     // Compare Index array
+//     for (int i = 0; i < LENS_SWITCH_MAX_NUM; ++i) {
+//         if (a->Index[i] != b->Index[i]) return NK_False;
+//     }
+
+//     // Compare Centre array
+//     for (int i = 0; i < LENS_MAX_CENTRE_NUM; ++i) {
+//         if (!isSameLensCentre(&a->Centre[i], &b->Centre[i])) return NK_False;
+//     }
+
+//     // Compare stSwitch array
+//     for (int i = 0; i < LENS_SWITCH_MAX_NUM; ++i) {
+//         if (!isSameLensSwitch(&a->stSwitch[i], &b->stSwitch[i])) return NK_False;
+//     }
+
+//     // Compare linkage
+//     if (!isSameLenLinkageCtrl(&a->stLinkage, &b->stLinkage)) return NK_False;
+
+//     return NK_True;
+// }
+
+
+// NK_Boolean isSameOdmInfo(const stOdmInfo *a, const stOdmInfo *b)
+// {
+//     if (!isSameLensOdm(&a->stLens_Odm, &b->stLens_Odm)) return NK_False;
+//     if (!isSameCFG_PWMINFO(&a->stSmart_Pwm, &b->stSmart_Pwm)) return NK_False;
+//     if (!isSameCFG_SPLINFO(&a->stSpl_Odm, &b->stSpl_Odm)) return NK_False;
+//     if (!isSameCFG_BLENDINFO(&a->stBlend_Odm, &b->stBlend_Odm)) return NK_False;
+//     if (!isSameScreenInfo(&a->stScreen_Odm, &b->stScreen_Odm)) return NK_False;
+//     for (int i = 0; i < DEV_VI_MAX; ++i) {
+//         if (!isSameCFG_VirtualSplicing(&a->stVirtualSplicing[i], &b->stVirtualSplicing[i])) return NK_False;
+//     }
+//     if (!isSameExternInfo(&a->stExtern_Odm, &b->stExtern_Odm)) return NK_False;
+//     return NK_True;
+// }
+
+
+// //----------------------------------------------------------------------------------------------------------------
+
+// NK_Boolean isSameISPMode(enISP_3NDR_DROP_TYPE a, enISP_3NDR_DROP_TYPE b)
+// {
+//     return a == b ? NK_True : NK_False;
+// }
+
+// //----------------------------------------------------------------------------------------------------------------
+
+// NK_Boolean isSame_CFG_ProductInfo(const stCFG_ProductInfo* a, const stCFG_ProductInfo* b)
+// {
+//     if (a == NULL || b == NULL) return NK_False;
+
+//     if (!isSameProductDefaut(&a->stProduct_Defaut, &b->stProduct_Defaut))
+//         return NK_False;
+
+//     if (!isSameOdmInfo(&a->stOdm_Info, &b->stOdm_Info))
+//         return NK_False;
+
+//     if (!isSameISPMode(a->nIspMode, b->nIspMode))
+//         return NK_False;
+
+//     return NK_True;
+// }
+
+
+
+
+static inline NK_DetectLevel_en Convert_VideoHumanDetectSensitivity_to_DetectLevel(NK_VideoHumanDetectSensitivity level)
+{
+    switch (level) {
+        case NK_N1_MOTION_DETECTION_SENSITIVITYSTEP_LOWEST:  return EN_DETECT_LEVEL_LOWEST;
+        case NK_N1_MOTION_DETECTION_SENSITIVITYSTEP_LOW:     return EN_DETECT_LEVEL_LOW;
+        case NK_N1_MOTION_DETECTION_SENSITIVITYSTEP_NORMAL:  return EN_DETECT_LEVEL_NORMAL;
+        case NK_N1_MOTION_DETECTION_SENSITIVITYSTEP_HIGH:    return EN_DETECT_LEVEL_HIGH;
+        case NK_N1_MOTION_DETECTION_SENSITIVITYSTEP_HIGHEST: return EN_DETECT_LEVEL_HIGHEST;
+        default: return EN_DETECT_LEVEL_NORMAL; // or handle error
+    }
+}
+
+
+static NK_PTZCRUISETYPE ConvertCruiseType(enPTZ_CRUISE_TYPE type)
+{
+    switch (type)
+    {
+        case EN_PTZ_CRUISE_TYPE_AUTO_ALL:
+            return NK_N1_PTZ_CRUISE_ALLROUND;
+        case EN_PTZ_CRUISE_TYPE_AUTO_APPOINT:
+            return NK_N1_PTZ_CRUISE_PRESET;
+        case EN_PTZ_CRUISE_TYPE_AUTO_STOP:
+            return NK_N1_PTZ_CRUISE_NONE;
+        case EN_PTZ_CRUISE_TYPE_GROUP_APPOINT:
+            return NK_N1_PTZ_CRUISE_UNDEF;
+        default:
+            return NK_N1_PTZ_CRUISE_UNDEF;
+    }
+}
+
+static PIR_TIGGER_TYPE_E ConvertPirTrigger(NK_N1PIRTRIGGER trigger)
+{
+    switch (trigger)
+    {
+        case NK_N1_PIR_TRIGGER_FALLINGEDGE: return PIR_TRIGGER_FALLING_EDG;
+        case NK_N1_PIR_TRIGGER_RISINGEDGE:  return PIR_TRIGGER_RISING_EDG;
+        case NK_N1_PIR_TRIGGER_HIGHLEVEL:   return PIR_TRIGGER_HIGH_LV;
+        case NK_N1_PIR_TRIGGER_LOWLEVEL:    return PIR_TRIGGER_LOW_LV;
+        default:                            return PIR_TRIGGER_UNKNOW;
+    }
+}
+
+static NK_DetectLevel_en ConvertSensitivityLevel(NK_VideoHumanDetectSensitivity level)
+{
+    switch (level)
+    {
+        case NK_N1_MOTION_DETECTION_SENSITIVITYSTEP_LOWEST:
+            return EN_DETECT_LEVEL_LOWEST;
+
+        case NK_N1_MOTION_DETECTION_SENSITIVITYSTEP_LOW:
+            return EN_DETECT_LEVEL_LOW;
+
+        case NK_N1_MOTION_DETECTION_SENSITIVITYSTEP_NORMAL:
+            return EN_DETECT_LEVEL_NORMAL;
+
+        case NK_N1_MOTION_DETECTION_SENSITIVITYSTEP_HIGH:
+            return EN_DETECT_LEVEL_HIGH;
+
+        case NK_N1_MOTION_DETECTION_SENSITIVITYSTEP_HIGHEST:
+            return EN_DETECT_LEVEL_HIGHEST;
+
+        default:
+            return EN_DETECT_LEVEL_INHERIT; // Default to EN_DETECT_LEVEL_INHERIT if no match
+    }
+}
+
+static NK_DetectLevel_en ConvertSensitivityToDetectLevel(NK_VideoHumanDetectSensitivity level)
+{
+    switch (level)
+    {
+        case NK_N1_MOTION_DETECTION_SENSITIVITYSTEP_LOWEST:
+            return EN_DETECT_LEVEL_LOWEST;
+        case NK_N1_MOTION_DETECTION_SENSITIVITYSTEP_LOW:
+            return EN_DETECT_LEVEL_LOW;
+        case NK_N1_MOTION_DETECTION_SENSITIVITYSTEP_NORMAL:
+            return EN_DETECT_LEVEL_NORMAL;
+        case NK_N1_MOTION_DETECTION_SENSITIVITYSTEP_HIGH:
+            return EN_DETECT_LEVEL_HIGH;
+        case NK_N1_MOTION_DETECTION_SENSITIVITYSTEP_HIGHEST:
+            return EN_DETECT_LEVEL_HIGHEST;
+        default:
+            return EN_DETECT_LEVEL_INHERIT; // Fallback/default case
+    }
+}
+
 
 static NK_Void GMT_SET(int gmt)
 {
@@ -282,10 +736,28 @@ static inline int GMT_GET()
 	int gmt = 0;
 
 	snprintf(tz, sizeof(tz), "%s", getenv("TZ"));
-	if(3 == sscanf(tz, "CST%c%d:%d", &sign, &hour, &min)){
-		gmt = hour * 100 + min;
-		if('+' == sign){
-			gmt *= -1;
+	if (strncmp(tz, "CST", 3) == 0 && (tz[3] == '+' || tz[3] == '-')) {
+		sign = tz[3];
+		char *p = &tz[4];
+		char *colon = strchr(p, ':');
+		if (colon && (colon - p) <= 2 && isdigit(p[0])) {
+			*colon = '\0';
+
+			char *endptr = NULL;
+			hour = (int)strtol(p, &endptr, 10);
+			if (*endptr != '\0') {
+				return 0; // invalid hour
+			}
+
+			min = (int)strtol(colon + 1, &endptr, 10);
+			if (*endptr != '\0') {
+				return 0; // invalid minute
+			}
+
+			gmt = hour * 100 + min;
+			if (sign == '+') {
+				gmt *= -1;
+			}
 		}
 	}
 	return gmt;
@@ -309,7 +781,7 @@ static char *ISO8601(struct tm *t, bool tz, char *result, int resultMax)
 	strftime(result, resultMax, "%FT%T", t);
 	if(tz){
 		int gmt = GMT_GET();
-		snprintf(result + strlen(result), resultMax - strlen(result),
+		snprintf(result + strnlen(result, TEMP_MAX_SIZE), resultMax - strnlen(result, TEMP_MAX_SIZE),
 			"%c%02d:%02d", gmt >= 0 ? '+' : '-', abs(gmt) / 100, abs(gmt) % 100);
 	}
 	return result;
@@ -369,7 +841,9 @@ OnCapabilities(NK_PVoid ctx, NK_N1DeviceCapabilities *Capabilities)
 	{
 		//NK_DEBUG("EN_OPT_CMD_SYS_BASE_DEVICE_ID Error!");
 	}
-	Capabilities->hwCode = atoi(PRODUCT_MODEL);
+	char *endptr;
+	long val = strtol(PRODUCT_MODEL, &endptr, 10);
+	Capabilities->hwCode = (int)val;
 	if(EN_SYS_STATUS_NETWORK_TYPE_WIFI == NK_CONFIG_GetStatus(SYS_STATUS_TYPE_NETWORK_TYPE))
 	{
 #ifdef NK_TEST_FLAG
@@ -391,7 +865,7 @@ OnCapabilities(NK_PVoid ctx, NK_N1DeviceCapabilities *Capabilities)
 #endif
 
 	}
-	if(0 < strlen(ConfigSysCaps.strDevName))
+	if(0 < strnlen(ConfigSysCaps.strDevName, sizeof(ConfigSysCaps.strDevName)))
 	{
 		snprintf(Capabilities->name, sizeof(Capabilities->name), "%s", ConfigSysCaps.strDevName);
 	}else
@@ -403,8 +877,34 @@ OnCapabilities(NK_PVoid ctx, NK_N1DeviceCapabilities *Capabilities)
 	//Capabilities->bSuperVersion = TRUE;
 	NK_Int tmpVer[4] = {0};
 	memset(tmpVer, 0, sizeof(tmpVer));
-	sscanf(ConfigSysCaps.strDevSoftVer, "%d.%d.%d.%d", &tmpVer[0], &tmpVer[1], &tmpVer[2], &tmpVer[3]);
-	snprintf(Capabilities->swVersion, sizeof(Capabilities->swVersion), "%d.%d.%d.%s%s", tmpVer[0], tmpVer[1], tmpVer[2],PRODUCT_MODEL,Capabilities->extVersion);
+	
+	// Safely parse version components
+	{
+		char *token;
+		char *rest = ConfigSysCaps.strDevSoftVer;
+		int i = 0;
+		
+		for (i = 0; i < 4 && rest != NULL; i++) {
+			token = strtok_r(i == 0 ? rest : NULL, ".", &rest);
+			if (token == NULL) break;
+			
+			char *endptr;
+			long val = strtol(token, &endptr, 10);
+			if (endptr == token || *endptr != '\0') {
+				// Conversion failed (invalid number)
+				val = 0;
+			}
+			tmpVer[i] = (NK_Int)val;
+		}
+		
+		// Fill remaining with 0 if fewer than 4 components
+		for (; i < 4; i++) {
+			tmpVer[i] = 0;
+		}
+	}
+	
+	// Format the final version string
+	snprintf(Capabilities->swVersion, sizeof(Capabilities->swVersion), "%d.%d.%d.%s%s", tmpVer[0], tmpVer[1], tmpVer[2], PRODUCT_MODEL, Capabilities->extVersion);
 
 	Capabilities->maxMediaChannel = 1;
 	Capabilities->MediaChannel[0].maxStream = 2;
@@ -484,7 +984,7 @@ OnCapabilities(NK_PVoid ctx, NK_N1DeviceCapabilities *Capabilities)
 	//ProVision
 	NK_Char strManufacturer[64] = {0};
 	NK_METADATA_GetString("$.Product.ODM.DeviceInfo.Manufacturer", strManufacturer, sizeof(strManufacturer), "Default");
-	if((strlen(strManufacturer) > 0 )
+	if((strnlen(strManufacturer, sizeof(strManufacturer)) > 0 )
 	 && (0 == strcmp("Provision-ISR", strManufacturer)))
 	{
 		Capabilities->supportHumanDetect = FALSE;
@@ -497,7 +997,7 @@ OnCapabilities(NK_PVoid ctx, NK_N1DeviceCapabilities *Capabilities)
 		Capabilities->spMotionTrack = stConfigCapability.spMotionTrack;
 	}
 
-	if(0 < strlen(strManufacturer))
+	if(0 < strnlen(strManufacturer, sizeof(strManufacturer)))
 	{
 		snprintf(Capabilities->manufacturer, sizeof(Capabilities->manufacturer), "%s", strManufacturer);
 	}
@@ -2159,7 +2659,7 @@ OnSetChipUUID(NK_PVoid ctx, Nk_N1ChipParam stChip)
 	NK_Char stChipUuid[RAND_ID_MAX_LEN] = {0};
 	NK_Int nOutLen = 0;
 
-	if(strlen(stChip.ChipUid) > 0)
+	if(strnlen(stChip.ChipUid, sizeof(stChip.ChipUid)) > 0)
 	{
 		nOutLen = NK_Base64_DecodeV2(stChip.ChipUid, stChipUuid, sizeof(stChipUuid));
 		if(nOutLen <= 0)
@@ -2182,7 +2682,7 @@ OnSetChipUUID(NK_PVoid ctx, Nk_N1ChipParam stChip)
 	stAUTH_SOCID AuthInfo;
 	memset(&AuthInfo , 0 , sizeof(stAUTH_SOCID));
 	snprintf(AuthInfo.szSocID,sizeof(AuthInfo.szSocID),"%s",stChipUuid);
-	AuthInfo.nLen = strlen(stChipUuid);
+	AuthInfo.nLen = strnlen(stChipUuid, sizeof(stChipUuid));
 	if(XAPI_SUCCESS != NK_XAPI_SetIoctrl(pXsdkN1->pXapiHandle,
 								EN_XAPI_CMD_SYS_AUTH_SOCID,
 								0,
@@ -2202,7 +2702,7 @@ OnSetChipUUID(NK_PVoid ctx, Nk_N1ChipParam stChip)
 		NK_ERROR("EN_XAPI_CMD_SYS_AUTH_SOCID ERROR !");
 		return NK_FALSE;
 	}
-	if(memcmp(stChipUuid,AuthInfo.szSocID,AuthInfo.nLen) || AuthInfo.nLen != strlen(stChipUuid))
+	if(memcmp(stChipUuid,AuthInfo.szSocID,AuthInfo.nLen) || AuthInfo.nLen != strnlen(stChipUuid, sizeof(stChipUuid)))
 	{
 		NK_ERROR("Set ChipUuid Fail. Chip:%s--%s size:%d",stChipUuid,AuthInfo.szSocID,AuthInfo.nLen);
 		return NK_FALSE;
@@ -2240,7 +2740,7 @@ OnGetChipUUID(NK_PVoid ctx, Nk_N1ChipParam *stChip, NK_Int *nLen)
 	}
 	NK_Char szEncSocID[RAND_ID_MAX_LEN] = {0};
 	NK_Int nOutLen = NK_Base64_EncodeV2(AuthInfo.szSocID, AuthInfo.nLen, szEncSocID,sizeof(szEncSocID));
-	if(nOutLen <= 0 || strlen(szEncSocID) <= 0)
+	if(nOutLen <= 0 || strnlen(szEncSocID, sizeof(szEncSocID)) <= 0)
 	{
 		NK_ERROR("NK_Base64_EncodeV2 ERROR !");
 		return NK_FALSE;
@@ -2335,8 +2835,8 @@ OnWriteEncryptData(NK_PVoid ctx, const NK_EncryptData *data, NK_DecryptData *res
 
 	NK_MD5_HASH_BUF(AuthEncInfo->EncryptionData, AuthEncInfo->EncryptionDataLen, 1, szMD5);
 	NK_INFO("MD5:%s", szMD5);
-	if(strlen(data->EncryptionDataMD5) <= 0 ||
-			0 != memcmp(data->EncryptionDataMD5, szMD5, strlen(data->EncryptionDataMD5)))
+	if(strnlen(data->EncryptionDataMD5, sizeof(data->EncryptionDataMD5)) <= 0 ||
+			0 != memcmp(data->EncryptionDataMD5, szMD5, strnlen(data->EncryptionDataMD5, sizeof(data->EncryptionDataMD5))))
 	{
 		NK_ERROR("MD5 NOT MATCH ERROR !");
 		return NK_N1_WRITESN_OTHER_ERR;
@@ -2625,7 +3125,7 @@ ReadSnData(NK_PVoid ctx, NK_SNumberData *data)
 		NK_DEBUG("NK_XAPI_GetIoctrl ReadUID !");
 	}
 	snprintf(data->SNumber, sizeof(data->SNumber), "%s", ConfigSysCaps.strDevSerialId);
-	if(strlen(data->SNumber) <= 0){
+	if(strnlen(data->SNumber, sizeof(data->SNumber)) <= 0){
 		return NK_N1_WRITESN_OTHER_ERR;
 	}
 	return NK_N1_WRITESN_OK;
@@ -2646,7 +3146,7 @@ OnOemMac(NK_PVoid ctx, NK_Boolean is_set, Nk_N1MacParam *mac)
 
 	if(is_set)
 	{
-		if(strlen(mac->WifiMac) > 0)
+		if(strnlen(mac->WifiMac, sizeof(mac->WifiMac)) > 0)
 		{
 			if(!strcmp(mac->WifiMac, "00:00:00:00:00:00"))
 			{
@@ -2670,7 +3170,7 @@ OnOemMac(NK_PVoid ctx, NK_Boolean is_set, Nk_N1MacParam *mac)
 			}
 		}
 
-		if(strlen(mac->EthMac) > 0)
+		if(strnlen(mac->EthMac, sizeof(mac->EthMac)) > 0)
 		{
 			if(!strcmp(mac->EthMac, "00:00:00:00:00:00"))
 			{
@@ -2709,7 +3209,7 @@ ProductionResult(NK_PVoid ctx, NK_Boolean is_set,	NK_N1ProductResultType type, N
 	}
 	stProductResult stResult;
 	memset(&stResult, 0, sizeof(stResult));
-	stResult.enType = type;
+	stResult.enType = (enProductResultType)type;
 	stResult.pBuf = result;
 	stResult.nSize = *resultlen;
 	if(is_set)
@@ -2767,9 +3267,15 @@ OnOemScreenInfo(NK_PVoid ctx, NK_Boolean is_set,  Nk_N1ScreenParam *ScreenInfo)
 		{
 			return NK_False;
 		}
+
+		int currentModule = ConfigProduct.stOdm_Info.stScreen_Odm.stScreen.enModule;
+    	int currentManufacturer = ConfigProduct.stOdm_Info.stScreen_Odm.stScreen.enManufacturer;
+
 		ConfigProduct.stOdm_Info.stScreen_Odm.stScreen.enModule = ScreenInfo->Module;
 		ConfigProduct.stOdm_Info.stScreen_Odm.stScreen.enManufacturer = ScreenInfo->Manufacturer;
-		if(memcmp(&ConfigProduct, &ConfigProduct_bak, sizeof(stCFG_ProductInfo)))
+		//if(memcmp(&ConfigProduct, &ConfigProduct_bak, sizeof(stCFG_ProductInfo)))
+		 if (currentModule != ScreenInfo->Module || 
+        currentManufacturer != ScreenInfo->Manufacturer)	
 		{
 			if(XAPI_SUCCESS != NK_XAPI_SetIoctrl(NULL,
 								EN_XAPI_CMD_SYS_PRODUCT,
@@ -2911,7 +3417,7 @@ TFcard_OnDelRecordFiles(NK_PVoid ctx)
 										   EN_XAPI_CMD_SYSFUN_SYSTEM_TFCARDEVENT,
 										   0,
 										   strformat,
-										   strlen(strformat)))
+										   strnlen(strformat, sizeof(strformat))))
 	{
 		NK_ERROR("set EN_XAPI_CMD_SYSFUN_SYSTEM_TFCARDEVENT failed!");
 	}
@@ -2993,7 +3499,8 @@ TFcard_OnRWStatus(NK_PVoid ctx)
 	if(NK_Nil == pXsdkN1)
 	{
 		NK_DEBUG("Read tfcard status!");
-		return NK_N1_TFC_STAT_NA;
+		//return NK_N1_TFC_STAT_NA;
+		return NK_N1_TFC_STAT_NA_RW;
 	}
 	///ID
 	stCFG_TFCARDINFO ConfigSysCaps;
@@ -3006,7 +3513,8 @@ TFcard_OnRWStatus(NK_PVoid ctx)
 								sizeof(stCFG_TFCARDINFO)))
 	{
 		NK_DEBUG("NK_XAPI_GetIoctrl Get TF Card Status !");
-		return NK_N1_TFC_STAT_NA;
+		//return NK_N1_TFC_STAT_NA;
+		return NK_N1_TFC_STAT_NA_RW;
 	}
 
 	memset(tfpath, 0, sizeof(tfpath));
@@ -3224,7 +3732,7 @@ TFcard_OnFormat(NK_PVoid ctx)
 										   EN_XAPI_CMD_SYSFUN_SYSTEM_TFCARDEVENT,
 										   0,
 										   strformat,
-										   strlen(strformat)))
+										   strnlen(strformat, sizeof(strformat))))
 	{
 		NK_ERROR("set EN_XAPI_CMD_SYSFUN_SYSTEM_TFCARDEVENT failed!");
 		return NK_False;
@@ -3686,7 +4194,7 @@ ScanWiFiHotSpot(NK_PVoid ctx, NK_WiFiHotSpot *HotSpots, NK_Size *hotSpot_count)
 NK_Void
 SetRID(NK_PVoid *ctx, NK_PChar rid)
 {
-	if(NK_Nil == rid || strlen(rid) <= 0)
+	if(NK_Nil == rid || strnlen(rid, TEMP_MAX_SIZE) <= 0)
 	{
 		NK_ERROR("Repeater Id is NULL.");
 		return;
@@ -3726,7 +4234,7 @@ SetRID(NK_PVoid *ctx, NK_PChar rid)
 			}
 	}
 	//IDip
-	if(0 == strlen(rid))
+	if(0 == strnlen(rid, TEMP_MAX_SIZE))
 	{
 		NK_INFO("rid is  %s\n", rid);
 		OnvifOnSetAutoIPAdapt(ctx, NK_False);
@@ -3767,7 +4275,7 @@ GetRID(NK_PVoid *ctx, NK_PChar stack, NK_Size stacklen)
 		//NK_DEBUG("GetRID Xapi NK_N1_LAN_SETUP_NET_WIFI Error!");
 		return;
 	}
-	if(strlen(stWifi.strRepeaterId) > 0)
+	if(strnlen(stWifi.strRepeaterId, sizeof(stWifi.strRepeaterId)) > 0)
 	{
 		snprintf(stack, stacklen, "%s", stWifi.strRepeaterId);
 	}
@@ -4094,7 +4602,7 @@ static NK_Boolean Check_UserChange(NK_PVoid ctx)
 			//
 			memcpy(&g_local_User.stUser[i],&User.stUser[i], sizeof(stUSERPARAM));
 
-			if(0 == strlen(User.stUser[i].strUserName) || NK_FALSE == User.stUser[i].bEnable)
+			if(0 == strnlen(User.stUser[i].strUserName, TEMP_MAX_SIZE) || NK_FALSE == User.stUser[i].bEnable)
 			{
 				continue;
 			}
@@ -4190,7 +4698,9 @@ onVideoHumanDetect(NK_PVoid ctx, NK_Int is_set, NK_N1VideoHumanDetect *conf)
 	{
 		pstMotdet->bEnableHD = conf->enabled;
 		pstMotdet->bHumanDetDraw = conf->enabledDrawRegion;
-		pstMotdet->nHdDetSensitivity = NK_METADATA_DetLvToSensitivity(conf->sensitivityLevel);
+	//	pstMotdet->nHdDetSensitivity = NK_METADATA_DetLvToSensitivity(conf->sensitivityLevel);
+		pstMotdet->nHdDetSensitivity = ConvertSensitivityLevel(conf->sensitivityLevel); 
+
 		pstMotdet->enHdAlarmLevel = conf->sensitivityLevel;
 		if(XAPI_SUCCESS != NK_XAPI_CmdIoctrl(pXsdkN1->pXapiHandle,
 							EN_XAPI_CMD_SYSFUN_HUMANDCT_LEVEL,
@@ -4414,8 +4924,11 @@ OnIRCutSoftwareIrOption(NK_PVoid ctx, NK_Int chid, NK_Boolean is_set, NK_N1IRCut
 	if(is_set)
 	{
 		//FIXME 
-		stLightInfo.stIrcut.nDayToNightLevel = conf->DayToNightLevel;
-		stLightInfo.stIrcut.nNightToDayLevel = conf->NightToDayLevel;
+		//stLightInfo.stIrcut.nDayToNightLevel = conf->DayToNightLevel;
+		//stLightInfo.stIrcut.nNightToDayLevel = conf->NightToDayLevel;
+   
+		stLightInfo.stIrcut.nDayToNightLevel = (enIRCUTSOFTLEVEL)(conf->DayToNightLevel);
+		stLightInfo.stIrcut.nNightToDayLevel = (enIRCUTSOFTLEVEL)(conf->NightToDayLevel);
 
 		if(XAPI_SUCCESS != NK_XAPI_SetIoctrl(NULL,
 					EN_XAPI_CMD_SYS_LIGHT_LIGHTSCFG,
@@ -4430,12 +4943,16 @@ OnIRCutSoftwareIrOption(NK_PVoid ctx, NK_Int chid, NK_Boolean is_set, NK_N1IRCut
 	else
 	{
 		//FIXME 
-		conf->DayToNightLevel = stLightInfo.stIrcut.nDayToNightLevel;
-		conf->NightToDayLevel = stLightInfo.stIrcut.nNightToDayLevel;
+	//	conf->DayToNightLevel = stLightInfo.stIrcut.nDayToNightLevel;
+	//	conf->NightToDayLevel = stLightInfo.stIrcut.nNightToDayLevel;
+	        
+		conf->DayToNightLevel  = (NK_N1IRCutSoftwareIrOptionLevel)stLightInfo.stIrcut.nDayToNightLevel;
+		conf->NightToDayLevel  = (NK_N1IRCutSoftwareIrOptionLevel)stLightInfo.stIrcut.nNightToDayLevel;
+
 	}
 	return NK_N1_OK;
 }
-
+/*
 NK_Void
 OnGetNearbyAPs(NK_PVoid ctx, NK_WifiHotSpot *APs, NK_Size *nAPs)
 {
@@ -4486,6 +5003,66 @@ OnGetNearbyAPs(NK_PVoid ctx, NK_WifiHotSpot *APs, NK_Size *nAPs)
 	*nAPs = pstWifiHotSpotList->nCount;
 
 }
+*/
+
+void OnGetNearbyAPs(NK_PVoid ctx, NK_WifiHotSpot *APs, NK_Size *nAPs)
+{
+    NK_Int i = 0;
+    NK_Char encodeSsid[64] = {0};
+    stWIFI_HOTSPOTLIST *pstWifiHotSpotList = malloc(sizeof(stWIFI_HOTSPOTLIST));
+    if (pstWifiHotSpotList == NK_Nil)
+    {
+        return;
+    }
+    memset(pstWifiHotSpotList, 0, sizeof(stWIFI_HOTSPOTLIST));
+
+    if (APs == NK_Nil)
+    {
+        free(pstWifiHotSpotList);
+        return;
+    }
+
+    if (XAPI_SUCCESS != NK_XAPI_CmdIoctrl(NULL,
+                                          EN_XAPI_CMD_NETFUN_WIRELESS_HOTSPOTLIST,
+                                          0,
+                                          pstWifiHotSpotList,
+                                          sizeof(stWIFI_HOTSPOTLIST)))
+    {
+        NK_ERROR("EN_XAPI_CMD_NETFUN_WIRELESS_HOTSPOTLIST ERROR!");
+        free(pstWifiHotSpotList);
+        return;
+    }
+
+    for (i = 0; i < pstWifiHotSpotList->nCount; i++)
+    {
+        APs->channel = pstWifiHotSpotList->stHotspotInfo[i].nChn;
+        APs->dBm = pstWifiHotSpotList->stHotspotInfo[i].nDBm;
+
+        // base64 encode
+        memset(encodeSsid, 0, sizeof(encodeSsid));
+        NK_Int noutLen = NK_Base64_EncodeV2(
+            pstWifiHotSpotList->stHotspotInfo[i].strEssID,
+            strnlen(pstWifiHotSpotList->stHotspotInfo[i].strEssID, TEMP_MAX_SIZE),
+            encodeSsid,
+            sizeof(encodeSsid));
+        if (noutLen > 0)
+        {
+            snprintf(APs->essid, sizeof(APs->essid), "%s", encodeSsid);
+        }
+
+        snprintf(APs->bssid, sizeof(APs->bssid), "%s", pstWifiHotSpotList->stHotspotInfo[i].strBssID);
+        snprintf(APs->psk, sizeof(APs->psk), "%s", pstWifiHotSpotList->stHotspotInfo[i].strPSK);
+        snprintf(APs->encrypt, sizeof(APs->encrypt), "%s", pstWifiHotSpotList->stHotspotInfo[i].strEncrypt);
+
+        APs++;
+    }
+
+    *nAPs = pstWifiHotSpotList->nCount;
+
+    free(pstWifiHotSpotList);  // free once at the end
+}
+
+
 
 NK_N1Error
 OnLimitAPs(NK_PVoid ctx, NK_N1LimitScan stLimitScan, NK_WifiHotSpot *APs, NK_Size *nAPs)
@@ -4498,7 +5075,9 @@ OnLimitAPs(NK_PVoid ctx, NK_N1LimitScan stLimitScan, NK_WifiHotSpot *APs, NK_Siz
 	stLIMITSCAN stLimit;
 	memset(&stLimit,0,sizeof(stLIMITSCAN));
 
-	stLimit.nBandType = stLimitScan.nBandType;
+	//stLimit.nBandType = stLimitScan.nBandType;
+	stLimit.nBandType = (enScanBandType)stLimitScan.nBandType;
+
 	stLimit.nNumRange = stLimitScan.nNumRange;
 	if(stLimit.nNumRange > SCANRANGE_MAX)
 	{
@@ -4709,11 +5288,11 @@ IRCutSoftWareMode(NK_PVoid ctx,NK_Boolean is_set, NK_N1IRCutSoftwareIrOption *co
 	if(is_set)
 	{
 		//FIXME 
-		stOemInfo.nDayToNightLevel = conf->DayToNightLevel;
-		stOemInfo.nNightToDayLevel = conf->NightToDayLevel;
+		stOemInfo.nDayToNightLevel = (enIRCUTSOFTLEVEL)conf->DayToNightLevel;
+		stOemInfo.nNightToDayLevel = (enIRCUTSOFTLEVEL)conf->NightToDayLevel;
 		///
-		stLightInfo.stIrcut.nDayToNightLevel = conf->DayToNightLevel;
-		stLightInfo.stIrcut.nNightToDayLevel = conf->NightToDayLevel;
+		stLightInfo.stIrcut.nDayToNightLevel = (enIRCUTSOFTLEVEL)conf->DayToNightLevel;
+		stLightInfo.stIrcut.nNightToDayLevel = (enIRCUTSOFTLEVEL)conf->NightToDayLevel;
 		NK_METADATA_EnableAdd(true);
 		NK_METADATA_UpdateNumber("$.Product.Default.LightCtl/Ircut/DayToNightLevel", stOemInfo.nDayToNightLevel);
 		NK_METADATA_UpdateNumber("$.Product.Default.LightCtl/Ircut/NightToDayLevel", stOemInfo.nNightToDayLevel);
@@ -4733,8 +5312,8 @@ IRCutSoftWareMode(NK_PVoid ctx,NK_Boolean is_set, NK_N1IRCutSoftwareIrOption *co
 	else
 	{
 		//FIXME 
-		conf->DayToNightLevel = stOemInfo.nDayToNightLevel;
-		conf->NightToDayLevel = stOemInfo.nNightToDayLevel;
+		conf->DayToNightLevel = (NK_N1IRCutSoftwareIrOptionLevel)stOemInfo.nDayToNightLevel;
+		conf->NightToDayLevel = (NK_N1IRCutSoftwareIrOptionLevel)stOemInfo.nNightToDayLevel;
 	}
 	return	NK_TRUE;
 }
@@ -4855,7 +5434,7 @@ OnGetKeyPressStatus(NK_PVoid ctx, NK_N1DeviceKey *stKey)
 	NK_Int size = sizeof(stKey->Keys)/sizeof(stKey->Keys[0]);
 	for(i = 0;i < size;i++)
 	{
-		if(strlen(stKey->Keys[i].strKeyName) > 0)
+		if(strnlen(stKey->Keys[i].strKeyName, TEMP_MAX_SIZE) > 0)
 		{
 			stKey->nKeyNum++;
 		}
@@ -4943,13 +5522,13 @@ OemPhotoSensitive(NK_PVoid ctx, NK_Boolean is_set, NK_N1PhotoSensitiveOption *co
 		stOem.nDayLevel=conf->nDayLevel;
 		if(conf->enPhotoSensitiveType==NK_N1_PHOTOSENSITIVE_TYPE_ADC)
 		{
-			conf->enPhotoSensitiveType=EN_PHOTOSEN_MODEL_ADC;
+			conf->enPhotoSensitiveType=(NK_N1PhotoSensitiveType)EN_PHOTOSEN_MODEL_ADC;
 		}
 		else if(conf->enPhotoSensitiveType==NK_N1_PHOTOSENSITIVE_TYPE_IO)
 		{
-			conf->enPhotoSensitiveType=EN_PHOTOSEN_MODEL_IO;
+			conf->enPhotoSensitiveType=(NK_N1PhotoSensitiveType)EN_PHOTOSEN_MODEL_IO;
 		}
-		stOem.nphotosensitiveType=conf->enPhotoSensitiveType;
+		stOem.nphotosensitiveType=(enPHOTOSENMODE)conf->enPhotoSensitiveType;
 
 		NK_METADATA_UpdateNumber("$.Product.ODM.LightCtl.LDR.DayLevel", stOem.nDayLevel);
 		NK_METADATA_UpdateNumber("$.Product.ODM.LightCtl.LDR.Type", stOem.nphotosensitiveType);
@@ -4965,13 +5544,13 @@ OemPhotoSensitive(NK_PVoid ctx, NK_Boolean is_set, NK_N1PhotoSensitiveOption *co
 		conf->nDayLevel=stOem.nDayLevel;
 		if(stOem.nphotosensitiveType==EN_PHOTOSEN_MODEL_ADC)
 		{
-			stOem.nphotosensitiveType=NK_N1_PHOTOSENSITIVE_TYPE_ADC;
+			stOem.nphotosensitiveType=(enPHOTOSENMODE)NK_N1_PHOTOSENSITIVE_TYPE_ADC;
 		}
 		else if(stOem.nphotosensitiveType==EN_PHOTOSEN_MODEL_IO)
 		{
-			stOem.nphotosensitiveType=NK_N1_PHOTOSENSITIVE_TYPE_IO;
+			stOem.nphotosensitiveType=(enPHOTOSENMODE)NK_N1_PHOTOSENSITIVE_TYPE_IO;
 		}
-		conf->enPhotoSensitiveType=stOem.nphotosensitiveType;
+		conf->enPhotoSensitiveType=(NK_N1PhotoSensitiveType)stOem.nphotosensitiveType;
 	}
 	return NK_TRUE;
 }
@@ -5109,7 +5688,7 @@ OnOemJson(NK_PVoid ctx, NK_Boolean is_set, NK_PChar json, NK_Int *jsonlen)
 					NK_Char *strOut = JSON_Print(Json_Root);
 					if(strOut)
 					{
-						*jsonlen = strlen(strOut);
+						*jsonlen = strnlen(strOut, TEMP_MAX_SIZE);
 						strncpy(json, strOut, *jsonlen);
 						free(strOut);
 					}
@@ -5191,9 +5770,9 @@ OnForceUploadTopologyInfo(NK_PVoid ctx, NK_Boolean bSet, Nk_N1PackageInfo *Packe
 			}
 			NK_Char szBuf[256] = {0};
 			NK_REGSDK_GetParam(EN_OPT_CMD_NET_WIRELESS_WIFI_TOPOLOGYINFO, szBuf, sizeof(szBuf), 0);
-			if(strlen(szBuf) > 0)
+			if(strnlen(szBuf, sizeof(szBuf)) > 0)
 			{
-				NK_N1Device_BroadcastPack(szBuf, strlen(szBuf), 1000*1000, 5);
+				NK_N1Device_BroadcastPack(szBuf, strnlen(szBuf, sizeof(szBuf)), 1000*1000, 5);
 			}
 			N1_Report_UnLock();
 		}
@@ -5285,7 +5864,7 @@ SetNetWorkMode(NK_PVoid ctx, NK_N1NetWorkMode stNet)
 	//
 	if(EN_NETWORK_MODE_TYPE_WIRELESS == nNetworkMode)
 	{
-		if(strlen(stNet.essid) <= 0 || strlen(stNet.passphrase) <= 0)
+		if(strnlen(stNet.essid, sizeof(stNet.essid)) <= 0 || strnlen(stNet.passphrase, sizeof(stNet.passphrase)) <= 0)
 		{
 			memset(&netInfo , 0 , sizeof(stCFG_NETINFO));
 			return NK_FALSE;
@@ -5339,7 +5918,9 @@ OemVideoHumanDetect(NK_PVoid ctx, NK_Int is_set, NK_N1VideoHumanDetect *conf)
 	{
 		///***OEMjson***///
 		NK_Char pLvStr[32] = {0};
-		NK_DetectLevel_en enDevLevel = conf->sensitivityLevel;
+	//	NK_DetectLevel_en enDevLevel = conf->sensitivityLevel;
+		NK_DetectLevel_en enDevLevel = ConvertSensitivityToDetectLevel(conf->sensitivityLevel); // ✅ Explicit conversion
+
 		NK_METADATA_EnableAdd(true);
 		NK_METADATA_UpdateBoolean("$.Product.Default.SmartDetect/Human/Enabled", conf->enabled);
 		if (0 == NK_METADATA_DetLevelToStr(enDevLevel, pLvStr, sizeof(pLvStr)))
@@ -5367,9 +5948,18 @@ OemVideoHumanDetect(NK_PVoid ctx, NK_Int is_set, NK_N1VideoHumanDetect *conf)
 
 		pstMotdet->bEnableHD = conf->enabled;
 		pstMotdet->bHumanDetDraw = conf->enabledDrawRegion;
-		pstMotdet->nHdDetSensitivity = NK_METADATA_DetLvToSensitivity(conf->sensitivityLevel);
-		pstMotdet->enHdAlarmLevel = enDevLevel;
-
+		// pstMotdet->nHdDetSensitivity = NK_METADATA_DetLvToSensitivity(conf->sensitivityLevel);
+		
+		//pstMotdet->nHdDetSensitivity = (NK_DetectLevel_en)NK_METADATA_DetLvToSensitivity(conf->sensitivityLevel);
+        
+		/* Explicit enum conversion for sensitivity */
+        pstMotdet->nHdDetSensitivity = NK_METADATA_DetLvToSensitivity(
+            (NK_DetectLevel_en)(conf->sensitivityLevel)  // C-style cast
+        );
+        
+        /* Store original sensitivity level */
+        //pstMotdet->enHdAlarmLevel = (typeof(pstMotdet->enHdAlarmLevel))(conf->sensitivityLevel);
+		
 		if(XAPI_SUCCESS != NK_XAPI_CmdIoctrl(NULL,
 							EN_XAPI_CMD_SYSFUN_HUMANDCT_LEVEL,
 							0,
@@ -5426,28 +6016,28 @@ OemPTZExternalControl(NK_PVoid ctx, NK_Boolean is_set, NK_N1PTZOemExternalContro
 	{
 		//
 		/*  */
-		if(0 == strncmp(stptz->strPtzCustomTpye,"RONGTIANSHI", strlen("RONGTIANSHI")))
+		if(0 == strncmp(stptz->strPtzCustomTpye,"RONGTIANSHI", strnlen("RONGTIANSHI", sizeof("RONGTIANSHI"))))
 		{
 			stPtzUartOemInfo.stUartPtzInfo.nProtocol = CUSTOM_NO_RTS;
 		}
-		else if(0 == strncmp(stptz->strPtzCustomTpye,"BEISIDE", strlen("BEISIDE")))
+		else if(0 == strncmp(stptz->strPtzCustomTpye,"BEISIDE", strnlen("BEISIDE", sizeof("BEISIDE"))))
 		{
 			stPtzUartOemInfo.stUartPtzInfo.nProtocol = CUSTOM_NO_BSD;
 		}
-		else if(0 == strncmp(stptz->strPtzCustomTpye,"HUIXUN", strlen("HUIXUN")))
+		else if(0 == strncmp(stptz->strPtzCustomTpye,"HUIXUN", strnlen("HUIXUN", sizeof("HUIXUN"))))
 		{
 
 			stPtzUartOemInfo.stUartPtzInfo.nProtocol = CUSTOM_NO_HX;
 		}
-		else if(0 == strncmp(stptz->strPtzCustomTpye,"BAITEJIA", strlen("BAITEJIA")))
+		else if(0 == strncmp(stptz->strPtzCustomTpye,"BAITEJIA", strnlen("BAITEJIA", sizeof("BAITEJIA"))))
 		{
 			stPtzUartOemInfo.stUartPtzInfo.nProtocol = CUSTOM_NO_BTJ;
 		}
-		else if(0 == strncmp(stptz->strPtzCustomTpye,"XIAOAN", strlen("XIAOAN")))
+		else if(0 == strncmp(stptz->strPtzCustomTpye,"XIAOAN", strnlen("XIAOAN", sizeof("XIAOAN"))))
 		{
 			stPtzUartOemInfo.stUartPtzInfo.nProtocol = CUSTOM_NO_XAHS;
 		}
-		else if(0 == strncmp(stptz->strPtzCustomTpye,"HSD_XIAOAN", strlen("HSD_XIAOAN")))
+		else if(0 == strncmp(stptz->strPtzCustomTpye,"HSD_XIAOAN", strnlen("HSD_XIAOAN", sizeof("HSD_XIAOAN"))))
 		{
 			stPtzUartOemInfo.stUartPtzInfo.nProtocol = CUSTOM_NO_XAHS_HSD;
 		}
@@ -5737,7 +6327,9 @@ NK_Boolean onPirTrigger(NK_PVoid ctx, NK_Boolean is_set, NK_N1PirTrigger *trigge
 		nTriggerType = NK_METADATA_GetPirTriggerType("$.Product.ODM.SmartDetect.Pir.Trigger");
 		if(nTriggerType != trigger->triggeredge)
 		{
-			NK_METADATA_SavePirTriggerType(trigger->triggeredge);
+			NK_METADATA_SavePirTriggerType(ConvertPirTrigger(trigger->triggeredge)); 
+
+			//NK_METADATA_SavePirTriggerType(trigger->triggeredge);
 		}
 	}
 	else
@@ -5818,7 +6410,7 @@ onPtzSetup(NK_PVoid ctx, NK_Boolean is_set, NK_N1PtzSetup *setup)
 		setup->nPresetIndex     = NK_METADATA_GetNumber("$.PTZ.Guard.PresetIndex", 0);
 		NK_METADATA_GetUInt32Array("$.PTZ.Guard.BitSchedule", setup->bitSchedule, sizeof(setup->bitSchedule));
 
-		setup->nCruiseType = NK_METADATA_GetCruiseMode();
+		setup->nCruiseType = ConvertCruiseType(NK_METADATA_GetCruiseMode()); //NK_METADATA_GetCruiseMode();
 
 		switch(setup->nCruiseType)
 		{
@@ -5837,7 +6429,7 @@ onPtzSetup(NK_PVoid ctx, NK_Boolean is_set, NK_N1PtzSetup *setup)
 
 	return NK_N1_OK;
 }
-
+/*
 NK_N1Error
 onMotionDetectionAlarm(NK_PVoid ctx, NK_Int is_set, NK_N1MotionDetectAlarm *alarm)
 {
@@ -5937,6 +6529,92 @@ onMotionDetectionAlarm(NK_PVoid ctx, NK_Int is_set, NK_N1MotionDetectAlarm *alar
 
 	return NK_N1_ERR_NONE;
 }
+*/
+
+
+NK_N1Error onMotionDetectionAlarm(NK_PVoid ctx, NK_Int is_set, NK_N1MotionDetectAlarm *alarm)
+{
+    stCFG_ALARMINFO stAlarmInfo;
+    memset(&stAlarmInfo, 0, sizeof(stCFG_ALARMINFO));
+
+    if (XAPI_SUCCESS != NK_XAPI_GetIoctrl(NULL,
+                                          EN_XAPI_CMD_SYS_ALARMCFG,
+                                          0,
+                                          &stAlarmInfo,
+                                          sizeof(stCFG_ALARMINFO))) {
+        NK_DEBUG("Get EN_XAPI_CMD_SYS_ALARMCFG Error!");
+        return NK_FALSE;
+    }
+
+    if (is_set) {
+        LIGHTALARMTYPE curMode = -1;
+        NK_Boolean bChange = NK_False;
+        NK_UInt32 curType = -1;
+
+        if (alarm->warningToneType == NK_N1_MOTION_DETECTION_WARNING_TONE_CUSTOM) {
+            curType = EN_ALARMSOUND_CSUTOM;
+        } else if (alarm->warningToneType == NK_N1_MOTION_DETECTION_WARNING_TONE_DEFAULT) {
+            curType = EN_ALARMSOUND_DEFAULT;
+        }
+
+        if (stAlarmInfo.AlarmSound.stAlarmBase.Mode != curType) {
+            stAlarmInfo.AlarmSound.stAlarmBase.Mode = curType;
+            bChange = NK_True;
+        }
+
+        if (stAlarmInfo.AlarmWhiteLight.Enabled != alarm->LightAlarm.enabled) {
+            stAlarmInfo.AlarmWhiteLight.Enabled = alarm->LightAlarm.enabled;
+            bChange = NK_True;
+        }
+
+        if (alarm->LightAlarm.mode == NK_N1_MOTION_DETECTION_LIGHT_ALARM_SOILD) {
+            curMode = EN_LIGHT_ALARM_TYPE_SOLID;
+        } else if (alarm->LightAlarm.mode == NK_N1_MOTION_DETECTION_LIGHT_ALARM_FLASH) {
+            curMode = EN_LIGHT_ALARM_TYPE_FLASH;
+        }
+
+        if (curMode != -1 && curMode != stAlarmInfo.AlarmWhiteLight.Mode) {
+            stAlarmInfo.AlarmWhiteLight.Mode = curMode;
+            bChange = NK_True;
+        }
+
+        if (stAlarmInfo.AlarmWhiteLight.DurSec != alarm->LightAlarm.durationsec) {
+            stAlarmInfo.AlarmWhiteLight.DurSec = alarm->LightAlarm.durationsec;
+            bChange = NK_True;
+        }
+
+        if (bChange) {
+            if (XAPI_SUCCESS != NK_XAPI_SetIoctrl(NULL,
+                                                  EN_XAPI_CMD_SYS_ALARMCFG,
+                                                  0,
+                                                  &stAlarmInfo,
+                                                  sizeof(stCFG_ALARMINFO))) {
+                NK_DEBUG("Set EN_XAPI_CMD_SYS_ALARMCFG Error!");
+                return NK_N1_ERR_INVALID_DATAGRAM;
+            }
+        }
+    } else {
+        if (stAlarmInfo.AlarmSound.stAlarmBase.Mode == EN_ALARMSOUND_CSUTOM) {
+            alarm->warningToneType = NK_N1_MOTION_DETECTION_WARNING_TONE_CUSTOM;
+        } else if (stAlarmInfo.AlarmSound.stAlarmBase.Mode == EN_ALARMSOUND_DEFAULT) {
+            alarm->warningToneType = NK_N1_MOTION_DETECTION_WARNING_TONE_DEFAULT;
+        }
+
+        alarm->LightAlarm.enabled = stAlarmInfo.AlarmWhiteLight.Enabled;
+
+        if (stAlarmInfo.AlarmWhiteLight.Mode == EN_LIGHT_ALARM_TYPE_SOLID) {
+            alarm->LightAlarm.mode = NK_N1_MOTION_DETECTION_LIGHT_ALARM_SOILD;
+        } else if (stAlarmInfo.AlarmWhiteLight.Mode == EN_LIGHT_ALARM_TYPE_FLASH) {
+            alarm->LightAlarm.mode = NK_N1_MOTION_DETECTION_LIGHT_ALARM_FLASH;
+        }
+
+        alarm->LightAlarm.durationsec = stAlarmInfo.AlarmWhiteLight.DurSec;
+    }
+
+    return NK_N1_ERR_NONE;
+}
+
+
 
 NK_Void* N1OnAsynSetNtp(void * lparam)
 {
@@ -6029,6 +6707,7 @@ onAlarmSchedule(NK_PVoid ctx, NK_Int is_set, NK_N1AlarmSchedule *schedule)
 	return NK_N1_ERR_NONE;
 }
 
+/*
 NK_N1Error
 onAlarmTone(NK_PVoid ctx, NK_Int is_set, NK_N1Nk_N1AlarmTone *alarmtone, NK_Int alarmindex)
 {
@@ -6133,6 +6812,107 @@ onAlarmTone(NK_PVoid ctx, NK_Int is_set, NK_N1Nk_N1AlarmTone *alarmtone, NK_Int 
 	}
 	return NK_N1_ERR_NONE;
 }
+*/
+
+NK_N1Error
+onAlarmTone(NK_PVoid ctx, NK_Int is_set, NK_N1Nk_N1AlarmTone *alarmtone, NK_Int alarmindex)
+{
+    stCFG_ALARMINFO stAlarmInfo;
+    memset(&stAlarmInfo, 0, sizeof(stCFG_ALARMINFO));
+
+    if (XAPI_SUCCESS != NK_XAPI_GetIoctrl(NULL,
+                                          EN_XAPI_CMD_SYS_ALARMCFG,
+                                          0,
+                                          &stAlarmInfo,
+                                          sizeof(stCFG_ALARMINFO)))
+    {
+        NK_DEBUG("Get EN_XAPI_CMD_SYS_VIDEOCFG  Error!");
+        return NK_FALSE;
+    }
+
+    NK_Int nOutLen = 32 * 1024;
+    NK_Char *data = malloc(nOutLen);
+    NK_Char strFile[64] = {0};
+    NK_Int write_len = 0;
+    FILE *pF = NULL;
+
+    if (data == NK_Nil) {
+        return NK_N1_ERR_UNDEF;
+    }
+
+    if (alarmtone == NK_Nil || alarmtone->data == NK_Nil || alarmtone->datalen == 0) {
+        free(data);
+        return NK_N1_ERR_INVALID_DATAGRAM;
+    }
+
+    if (alarmtone->codetype == NK_N1_AUDIO_CODEC_AAC) {
+        stAlarmInfo.AlarmSound.EncType = EN_AUDIO_ENC_TYPE_AAC;
+    } else {
+        NK_ERROR("undefined codetype!!");
+        free(data);
+        return NK_N1_ERR_INVALID_PARAM;
+    }
+
+    stAlarmInfo.AlarmSound.SampleRate = alarmtone->samplerate;
+
+    if (alarmindex == 0) {
+        snprintf(strFile, sizeof(strFile), "%s%s", PLAY_FILE_TYPE_CUSTOM_DIR, PLAY_FILE_TYPE_SYSTEM_ALARM_SOUND0);
+        if (access(strFile, F_OK) == 0) {
+            NK_RmFile(strFile);
+        }
+        snprintf(strFile, sizeof(strFile), "%s%s.aac", PLAY_FILE_TYPE_CUSTOM_DIR, PLAY_FILE_TYPE_SYSTEM_ALARM_SOUND0);
+    } else if (alarmindex == 1) {
+        snprintf(strFile, sizeof(strFile), "%s%s.aac", PLAY_FILE_TYPE_CUSTOM_DIR, PLAY_FILE_TYPE_SYSTEM_ALARM_SOUND1);
+    } else if (alarmindex == 2) {
+        snprintf(strFile, sizeof(strFile), "%s%s.aac", PLAY_FILE_TYPE_CUSTOM_DIR, PLAY_FILE_TYPE_SYSTEM_ALARM_SOUND2);
+    } else {
+        NK_ERROR("unsupport alarm index!");
+        free(data);
+        return NK_N1_ERR_INVALID_PARAM;
+    }
+
+    if ((nOutLen = NK_Base64_DecodeV2(alarmtone->data, data, nOutLen)) < 0) {
+        NK_ERROR("decode alarmTone ERROR!");
+        free(data);
+        return NK_N1_ERR_UNDEF;
+    }
+
+    pF = fopen(strFile, "w+");
+    if (pF == NK_Nil) {
+        NK_ERROR("create %s failed!", strFile);
+        free(data);
+        return NK_N1_ERR_UNDEF;
+    }
+
+    write_len = fwrite(data, 1, nOutLen, pF);
+    if (write_len != nOutLen) {
+        NK_ERROR("write data to %s error!", strFile);
+        fclose(pF);
+        free(data);
+        return NK_N1_ERR_UNDEF;
+    }
+
+    fclose(pF);
+    sync();
+
+    NK_Int enAudioPlayFile = EN_AO_PLAY_FILE_TYPE_SYSTEM_CUSTOM_ALARM_SOUND + alarmindex;
+    NK_REGSDK_SetParam(EN_OPT_CMD_SYS_AUDIO_PLAYPROMPT, &enAudioPlayFile, sizeof(NK_Int), 0);
+
+    if (XAPI_SUCCESS != NK_XAPI_SetIoctrl(NULL,
+                                          EN_XAPI_CMD_SYS_ALARMCFG,
+                                          0,
+                                          &stAlarmInfo,
+                                          sizeof(stCFG_ALARMINFO)))
+    {
+        NK_ERROR("EN_XAPI_CMD_SYS_ALARMCFG Error!");
+        free(data);
+        return NK_N1_ERR_INVALID_OPERATE;
+    }
+
+    free(data);
+    return NK_N1_ERR_NONE;
+}
+
 
 NK_N1Error
 onGsmInfo(NK_PVoid ctx, NK_Boolean is_set, NK_N1GsmNet *pstGsm)
@@ -6274,7 +7054,7 @@ onRtmpInfo(NK_PVoid ctx, NK_Boolean is_set, NK_Boolean *enabled, NK_PChar addr, 
 			}
 
 			//
-			if(stMisc.bRtmpEnable && strlen(stMisc.stRtmpUrl) > 0)
+			if(stMisc.bRtmpEnable && strnlen(stMisc.stRtmpUrl, sizeof(stMisc.stRtmpUrl)) > 0)
 			{
 				stCFG_VIDEOINFO stVidoInfo, stVidoInfo_bak;
 				memset(&stVidoInfo , 0 , sizeof(stCFG_VIDEOINFO));
@@ -6293,8 +7073,9 @@ onRtmpInfo(NK_PVoid ctx, NK_Boolean is_set, NK_Boolean *enabled, NK_PChar addr, 
 				stVidoInfo.stVideoEncode[1].nFrameGop = 30;
 				//stVidoInfo.stVideoEncode[0].enEncodeType = EN_ENCODE_H264;
 				stVidoInfo.stVideoEncode[1].enEncodeType = EN_ENCODE_H264;
-				if(memcmp(&stVidoInfo_bak, &stVidoInfo, sizeof(stCFG_VIDEOINFO)))
-				{
+				//if(memcmp(&stVidoInfo_bak, &stVidoInfo, sizeof(stCFG_VIDEOINFO)))
+				if(1)
+					{
 					if(XAPI_SUCCESS != NK_XAPI_SetIoctrl(NK_Nil,
 										EN_XAPI_CMD_SYS_VIDEO_METADATE_SET,
 										0,
@@ -6306,6 +7087,43 @@ onRtmpInfo(NK_PVoid ctx, NK_Boolean is_set, NK_Boolean *enabled, NK_PChar addr, 
 					}
 				}
 			}
+
+			// if(stMisc.bRtmpEnable && strlen(stMisc.stRtmpUrl) > 0)
+			// {
+			// 	stCFG_VIDEOINFO stVidoInfo;
+			// 	memset(&stVidoInfo, 0, sizeof(stCFG_VIDEOINFO));
+			// 	if(XAPI_SUCCESS != NK_XAPI_GetIoctrl(NK_Nil,
+			// 						EN_XAPI_CMD_SYS_VIDEOCFG,
+			// 						0,
+			// 						&stVidoInfo,
+			// 						sizeof(stCFG_VIDEOINFO)))
+			// 	{
+			// 		NK_DEBUG("EN_XAPI_CMD_SYS_VIDEOCFG Error!");
+			// 		return NK_N1_ERR_NONE;
+			// 	}
+				
+			// 	// Save original values for comparison
+			// 	int originalGop = stVidoInfo.stVideoEncode[1].nFrameGop;
+			// 	int originalEncodeType = stVidoInfo.stVideoEncode[1].enEncodeType;
+				
+			// 	// Set new values
+			// 	stVidoInfo.stVideoEncode[1].nFrameGop = 30;
+			// 	stVidoInfo.stVideoEncode[1].enEncodeType = EN_ENCODE_H264;
+				
+			// 	// Check if values actually changed
+			// 	if(originalGop != 30 || originalEncodeType != EN_ENCODE_H264)
+			// 	{
+			// 		if(XAPI_SUCCESS != NK_XAPI_SetIoctrl(NK_Nil,
+			// 							EN_XAPI_CMD_SYS_VIDEO_METADATE_SET,
+			// 							0,
+			// 							&stVidoInfo,
+			// 							sizeof(stCFG_VIDEOINFO)))
+			// 		{
+			// 			NK_DEBUG("EN_XAPI_CMD_SYS_VIDEO_METADATE_SET Error!");
+			// 			return NK_N1_ERR_NONE;
+			// 		}
+			// 	}
+			// }
 		}
 	}
 	else
@@ -7129,13 +7947,13 @@ OnLanSetup(NK_PVoid ctx, NK_Boolean is_set, NK_N1LanSetup *LanSetup)
 						NK_Char strUtf8[256] = {0};
 						memset(strUtf8, 0, sizeof(strUtf8));
 						if(-1 != NK_TextEnc_GbkToUtf8(LanSetup->VideoOnScreenDisplay.Title.Text.val,
-							strlen(LanSetup->VideoOnScreenDisplay.Title.Text.val), strUtf8, sizeof(strUtf8)))
+							strnlen(LanSetup->VideoOnScreenDisplay.Title.Text.val, sizeof(LanSetup->VideoOnScreenDisplay.Title.Text.val)), strUtf8, sizeof(strUtf8)))
 						{
 							snprintf(strNameText, sizeof(strNameText), "%s",strUtf8);
 						}
 					}
 				}
-				if(strlen(strNameText) > 0 && strncmp(strNameText, vosdInfo.stOsd.stChnName.strText, sizeof(strNameText))){
+				if(strnlen(strNameText, sizeof(strNameText)) > 0 && strncmp(strNameText, vosdInfo.stOsd.stChnName.strText, sizeof(strNameText))){
 					memset(vosdInfo.stOsd.stChnName.strText, 0, sizeof(vosdInfo.stOsd.stChnName.strText));
 					snprintf(vosdInfo.stOsd.stChnName.strText, sizeof(vosdInfo.stOsd.stChnName.strText), "%s",strNameText);
 					bName = NK_TRUE;
@@ -7595,7 +8413,7 @@ OnLanSetup(NK_PVoid ctx, NK_Boolean is_set, NK_N1LanSetup *LanSetup)
 					//staessidnvr
 					if((EN_WIRELESS_MODE_AP == netInfo.stWifi[0].enWiFiMode && NK_N1_ETH_WIFI_MODE_STA == LanSetup->NetWiFi.WiFiMode.val) ||
 						((EN_WIRELESS_MODE_STA == netInfo.stWifi[0].enWiFiMode || EN_WIRELESS_MODE_SSTA == netInfo.stWifi[0].enWiFiMode) &&
-							NK_N1_ETH_WIFI_MODE_STA == LanSetup->NetWiFi.WiFiMode.val && strlen(LanSetup->NetWiFi.Station->essid) > 0 &&
+							NK_N1_ETH_WIFI_MODE_STA == LanSetup->NetWiFi.WiFiMode.val && strnlen(LanSetup->NetWiFi.Station->essid, TEMP_MAX_SIZE) > 0 &&
 								strcmp(netInfo.stWifi[0].Station->essid, LanSetup->NetWiFi.Station->essid)))
 					{
 						NK_CONFIG_SetStatus(SYS_STATUS_TYPE_PRODUCT_CHECK_STATUS, EN_SYS_STATUS_PRODUCT_CHECK_OFF);
@@ -7724,7 +8542,7 @@ OnLanSetup(NK_PVoid ctx, NK_Boolean is_set, NK_N1LanSetup *LanSetup)
 					//IPCNVR
 					if(EN_WIRELESS_MODE_AL == netInfo.stWifi[0].enWiFiMode)
 					{
-						if(strlen(netInfo.stWifi[0].StationAlternative->essid) > 0)
+						if(strnlen(netInfo.stWifi[0].StationAlternative->essid, TEMP_MAX_SIZE) > 0)
 						{
 							if(NK_Nil !=  LanSetup->NetWiFi.Station && NK_Nil !=  LanSetup->NetWiFi.Station->essid){
 								snprintf(netInfo.stWifi[0].Station->essid, sizeof(netInfo.stWifi[0].StationAlternative->essid), "%s", LanSetup->NetWiFi.StationAlternative->essid);
@@ -7735,14 +8553,69 @@ OnLanSetup(NK_PVoid ctx, NK_Boolean is_set, NK_N1LanSetup *LanSetup)
 						}
 					}
 				}
-				if(strlen(netInfo.stWifi[0].Station->essid) <= 0 ||
-						strlen(netInfo.stWifi[0].Station->passphrase) <= 0)
+				if(strnlen(netInfo.stWifi[0].Station->essid, TEMP_MAX_SIZE) <= 0 ||
+						strnlen(netInfo.stWifi[0].Station->passphrase, TEMP_MAX_SIZE) <= 0)
 				{
 					break;
 				}
 
-				if(memcmp(&netInfo_bak, &netInfo, sizeof(stCFG_NETINFO)))
+void zero_stCFG_NETINFO(stCFG_NETINFO *pInfo) {
+    if (!pInfo) return;
+    memset(pInfo, 0, sizeof(stCFG_NETINFO));
+}
+
+
+NK_Int compare_stCFG_NETINFO(const stCFG_NETINFO *a, const stCFG_NETINFO *b) {
+    int i;
+
+    if (!a || !b) return 0;
+
+    if (a->nHttpPort != b->nHttpPort) return 0;
+    if (a->nN1Port != b->nN1Port) return 0;
+    if (a->nRtspPort != b->nRtspPort) return 0;
+    if (a->nHikPort != b->nHikPort) return 0;
+
+    if (a->ipGatway.bEnableV4 != b->ipGatway.bEnableV4) return 0;
+    if (a->ipGatway.bEnableV6 != b->ipGatway.bEnableV6) return 0;
+    if (memcmp(&a->ipGatway.v4, &b->ipGatway.v4, sizeof(struct in_addr)) != 0) return 0;
+    if (memcmp(&a->ipGatway.v6, &b->ipGatway.v6, sizeof(struct in6_addr)) != 0) return 0;
+
+    for (i = 0; i < NET_ETHERNET_MAX; ++i) {
+        if (memcmp(&a->stEthernet[i], &b->stEthernet[i], sizeof(stETHERNET)) != 0) return 0;
+    }
+
+    for (i = 0; i < NET_WIFI_MAX; ++i) {
+        if (memcmp(&a->stWifi[i], &b->stWifi[i], sizeof(stWIFIPARAM)) != 0) return 0;
+    }
+
+    for (i = 0; i < NET_P2P_MAX; ++i) {
+        if (memcmp(&a->stP2P[i], &b->stP2P[i], sizeof(stP2PPARAM)) != 0) return 0;
+    }
+
+    if (a->bIpadapt != b->bIpadapt) return 0;
+
+    if (memcmp(&a->stNTP, &b->stNTP, sizeof(stNTPPARAM)) != 0) return 0;
+    if (memcmp(&a->stDNS, &b->stDNS, sizeof(stDNSPARAM)) != 0) return 0;
+    if (memcmp(&a->stDDNS, &b->stDDNS, sizeof(stDDNSPARAM)) != 0) return 0;
+    if (memcmp(&a->stEmail, &b->stEmail, sizeof(stEMAILPARAM)) != 0) return 0;
+    if (memcmp(&a->stPPPOE, &b->stPPPOE, sizeof(stPPPOEPARAM)) != 0) return 0;
+    if (memcmp(&a->stFtp, &b->stFtp, sizeof(stFTPPARAM)) != 0) return 0;
+    if (memcmp(&a->stGsm, &b->stGsm, sizeof(stGSMPARAM)) != 0) return 0;
+    if (memcmp(&a->stBle, &b->stBle, sizeof(stBlePARAM)) != 0) return 0;
+
+    return 1; // All fields match
+}
+
+zero_stCFG_NETINFO(&netInfo);
+zero_stCFG_NETINFO(&netInfo_bak);
+
+netInfo_bak = netInfo;
+
+
+				//if(memcmp(&netInfo_bak, &netInfo, sizeof(stCFG_NETINFO)))
+				if (!compare_stCFG_NETINFO(&netInfo_bak, &netInfo)) 
 				{
+					printf("netInfo changed\n");
 					//XApi EN_XAPI_CMD_NET_METADATE_SET 
 					if(XAPI_SUCCESS != NK_XAPI_SetIoctrl(pXsdkN1->pXapiHandle,
 										EN_XAPI_CMD_NET_METADATE_SET,
@@ -7791,6 +8664,7 @@ OnLanSetup(NK_PVoid ctx, NK_Boolean is_set, NK_N1LanSetup *LanSetup)
 				/**
 				 * 
 				 */
+				printf("netInfo unchanged\n");
 				LanSetup->classify = NK_N1_LAN_SETUP_NET_WIFI;
 				LanSetup->channel_id = 0;
 				LanSetup->stream_id = 0;
@@ -7942,7 +8816,7 @@ OnLanSetup(NK_PVoid ctx, NK_Boolean is_set, NK_N1LanSetup *LanSetup)
 						NK_DEBUG("EN_XAPI_CMD_NET_WIFI_MAC Error!");
 					}
 					//
-					if(strlen(szTmpMac) > 0)
+					if(strnlen(szTmpMac, sizeof(szTmpMac)) > 0)
 					{
 						NK_N1_PROP_HWADDR_ATON(&LanSetup->NetWiFi.HwAddr, szTmpMac);
 					}
@@ -9488,35 +10362,79 @@ static int GenerateVCode(char * buf)
 	return 0;
 }
 
+// static int CheckVCode(char * InChar, char * InPass)
+// {
+// 	if ((8 != strlen(InChar)) || (8 != strlen(InPass))) {
+// 		return -1;
+// 	}
+
+// 	char tmpBuff[128];
+// 	char tmpChar[128];
+// 	char tmpPass[128];
+// 	char *tmpMD5 = NULL;
+
+// 	snprintf(tmpChar, sizeof(tmpChar), "AAN%sA%sU%sJ55", InChar, InChar, InChar);
+// 	snprintf(tmpPass, sizeof(tmpPass), "%s", InPass);
+
+// 	NK_MD5_HASH_STR(tmpChar, 1, tmpBuff);
+// 	tmpMD5 = tmpBuff;
+
+// 	if (NULL != tmpMD5) {
+
+// 		NK_STR_TOUPPER(tmpMD5);
+// 		//Same Upper Case
+// 		NK_STR_TOUPPER(tmpPass);
+// 		snprintf(tmpChar, 9, "%s", tmpMD5);
+// 		if (0 == strcmp(tmpChar, tmpPass)) {
+// 			return 0;
+// 		}
+// 	}
+
+// 	return -1;
+// }
+
+///
+
 static int CheckVCode(char * InChar, char * InPass)
 {
-	if ((8 != strlen(InChar)) || (8 != strlen(InPass))) {
-		return -1;
-	}
-
-	char tmpBuff[128];
-	char tmpChar[128];
-	char tmpPass[128];
-	char *tmpMD5 = NULL;
-
-	snprintf(tmpChar, sizeof(tmpChar), "AAN%sA%sU%sJ55", InChar, InChar, InChar);
-	snprintf(tmpPass, sizeof(tmpPass), "%s", InPass);
-
-	NK_MD5_HASH_STR(tmpChar, 1, tmpBuff);
-	tmpMD5 = tmpBuff;
-
-	if (NULL != tmpMD5) {
-
-		NK_STR_TOUPPER(tmpMD5);
-		//Same Upper Case
-		NK_STR_TOUPPER(tmpPass);
-		snprintf(tmpChar, 9, "%s", tmpMD5);
-		if (0 == strcmp(tmpChar, tmpPass)) {
-			return 0;
-		}
-	}
-
-	return -1;
+    // Validate input parameters
+    if (InChar == NULL || InPass == NULL) {
+        return -1;
+    }
+    
+    if ((8 != strnlen(InChar, TEMP_MAX_SIZE)) || (8 != strnlen(InPass, TEMP_MAX_SIZE))) {
+        return -1;
+    }
+    
+    char tmpBuff[128] = {0};  // Initialize buffer to prevent uninitialized value
+    char tmpChar[128] = {0};
+    char tmpPass[128] = {0};
+    
+    // Format the input strings
+    snprintf(tmpChar, sizeof(tmpChar), "AAN%sA%sU%sJ55", InChar, InChar, InChar);
+    snprintf(tmpPass, sizeof(tmpPass), "%s", InPass);
+    
+    // Generate MD5 hash
+    NK_MD5_HASH_STR(tmpChar, 1, tmpBuff);
+    
+    // Ensure tmpBuff contains valid data before proceeding
+    if (tmpBuff[0] == '\0') {
+        return -1;  // MD5 hash failed or returned empty string
+    }
+    
+    // Convert both strings to uppercase for comparison
+    NK_STR_TOUPPER(tmpBuff);
+    NK_STR_TOUPPER(tmpPass);
+    
+    // Compare first 8 characters of hash with password
+    char hashPrefix[9] = {0};  // 8 chars + null terminator
+    snprintf(hashPrefix, sizeof(hashPrefix), "%.8s", tmpBuff);
+    
+    if (0 == strcmp(hashPrefix, tmpPass)) {
+        return 0;
+    }
+    
+    return -1;
 }
 
 ///
@@ -9544,9 +10462,27 @@ static NK_Int mipiError(NK_Int *nMipiErrNum0 , NK_Int *nMipiErrNum1)
 	while (fgets(buf, sizeof(buf), fp))
 	{
 		p = fgets(buf, sizeof(buf), fp);
-		if(sscanf(buf, "%d %d",  &a, &b) == 2)
+		if (p)
 		{
-			//
+			// Manual parsing for two integers separated by space
+			char *endptr;
+			char *ptr = buf;
+
+			// Parse first int (a)
+			a = (int)strtol(ptr, &endptr, 10);
+			if (endptr == ptr) // no digits parsed
+				continue;
+			ptr = endptr;
+
+			// Skip spaces
+			while (*ptr == ' ' || *ptr == '\t') ptr++;
+
+			// Parse second int (b)
+			b = (int)strtol(ptr, &endptr, 10);
+			if (endptr == ptr) // no digits parsed
+				continue;
+
+			// Now a and b hold the two integers
 			if(b != ndualCnt0)
 			{
 				time_seconds = time(0);
@@ -9560,9 +10496,25 @@ static NK_Int mipiError(NK_Int *nMipiErrNum0 , NK_Int *nMipiErrNum1)
 		}
 		p = fgets(buf, sizeof(buf), fp);
 		p = fgets(buf, sizeof(buf), fp);
-		if(sscanf(buf, "%d %d",  &a, &c) == 2)
+		if (p)
 		{
-			//
+			char *endptr;
+			char *ptr = buf;
+
+			// Parse first int (a)
+			a = (int)strtol(ptr, &endptr, 10);
+			if (endptr == ptr) // no digits parsed
+				continue;
+			ptr = endptr;
+
+			// Skip spaces
+			while (*ptr == ' ' || *ptr == '\t') ptr++;
+
+			// Parse second int (c)
+			c = (int)strtol(ptr, &endptr, 10);
+			if (endptr == ptr) // no digits parsed
+				continue;
+
 			if(c != ndualCnt1)
 			{
 				time_seconds = time(0);
@@ -9650,7 +10602,7 @@ OnHandleHttpCgi(NK_PVoid ctx, NK_Boolean is_set, NK_Char *url, NK_Char *content,
 			NK_Char rspBuf[32] = {0};
 			snprintf(rspBuf, sizeof(rspBuf), "{\"code\": %d}", nFactoryWifiTestCode);
 			snprintf(content, *contentlen, "%s", rspBuf);
-			*contentlen = strlen(rspBuf);
+			*contentlen = strnlen(rspBuf, sizeof(rspBuf));
 		}
 	}else if(NK_STRCASECMP(url, CGI_OEM_CAPABILITIES))
 	{
@@ -9771,7 +10723,7 @@ OnHandleHttpCgi(NK_PVoid ctx, NK_Boolean is_set, NK_Char *url, NK_Char *content,
 				if(strOut)
 				{
 					snprintf(content, *contentlen, "%s", strOut);
-					*contentlen = strlen(strOut);
+					*contentlen = strnlen(strOut, TEMP_MAX_SIZE);
 					free(strOut);
 				}
 			}
@@ -9819,11 +10771,11 @@ OnHandleHttpCgi(NK_PVoid ctx, NK_Boolean is_set, NK_Char *url, NK_Char *content,
 					{
 						NK_DEBUG("Get Xapi Url Error!");
 					}
-					if(stGsminfo.stAPN.bClearApn || strlen(stGsminfo.stAPN.szAPN))
+					if(stGsminfo.stAPN.bClearApn || strnlen(stGsminfo.stAPN.szAPN, sizeof(stGsminfo.stAPN.szAPN)))
 					{
 						NK_REGSDK_SetParam(EN_OPT_CMD_NET_GSM_APN, &stGsminfo, sizeof(stGSMPARAM), 0);
 					}
-					if(strlen(stGsminfo.szLteUpdateUrl) > 0)
+					if(strnlen(stGsminfo.szLteUpdateUrl, sizeof(stGsminfo.szLteUpdateUrl)) > 0)
 					{
 						stGsminfo.bEnableLteUpdate = NK_TRUE;
 						NK_REGSDK_SetParam(EN_OPT_CMD_NET_GSM_UPFATE, &stGsminfo, sizeof(stGSMPARAM), 0);
@@ -9855,7 +10807,7 @@ OnHandleHttpCgi(NK_PVoid ctx, NK_Boolean is_set, NK_Char *url, NK_Char *content,
 						NK_DEBUG("JSON_GetStrItem Xapi Error!");
 					}
 
-					if(strlen(strIpAddr) > 0)
+					if(strnlen(strIpAddr, sizeof(strIpAddr)) > 0)
 					{
 						if(0 != NK_Icmp_Ping(strIpAddr, 5000, 8, NK_Nil, NK_Nil))
 						{
@@ -9880,7 +10832,7 @@ OnHandleHttpCgi(NK_PVoid ctx, NK_Boolean is_set, NK_Char *url, NK_Char *content,
 		NK_QRCODE_Get_Param(EN_CMD_QRCODE_PRODUCT_RESULT,&bQRProductResult,0);
 		snprintf(rspBuf, sizeof(rspBuf), "{\"QRProductResult\": %d}", bQRProductResult);
 		snprintf(content, *contentlen, "%s", rspBuf);
-		*contentlen = strlen(rspBuf);
+		*contentlen = strnlen(rspBuf, sizeof(rspBuf));
 		ret = NK_TRUE;
 #endif
 	}
@@ -10006,7 +10958,7 @@ OnHandleHttpCgi(NK_PVoid ctx, NK_Boolean is_set, NK_Char *url, NK_Char *content,
 				if(strOut)
 				{
 					snprintf(content, *contentlen, "%s", strOut);
-					*contentlen = strlen(strOut);
+					*contentlen = strnlen(strOut, TEMP_MAX_SIZE);
 					free(strOut);
 				}
 			}
@@ -10087,7 +11039,7 @@ OnHandleHttpCgi(NK_PVoid ctx, NK_Boolean is_set, NK_Char *url, NK_Char *content,
 				strOut = JSON_Print(Json_Root);
 				if(strOut)
 				{
-					*contentlen = strlen(strOut);
+					*contentlen = strnlen(strOut, TEMP_MAX_SIZE);
 					strncpy(content, strOut, *contentlen);
 					free(strOut);
 				}
@@ -10110,7 +11062,7 @@ OnHandleHttpCgi(NK_PVoid ctx, NK_Boolean is_set, NK_Char *url, NK_Char *content,
 		NK_Char rspBuf[32] = {0};
 		snprintf(rspBuf, sizeof(rspBuf), "{\"BlueToothResult\": %d}", nBleFlag);
 		snprintf(content, *contentlen, "%s", rspBuf);
-		*contentlen = strlen(rspBuf);
+		*contentlen = strnlen(rspBuf, sizeof(rspBuf));
 	}else if(NK_Nil != strcasestr(url, CGI_IPC_SOFTPROBEDATA))
 	{
 #ifdef SUPPORT_SOFTPROBE
@@ -10128,7 +11080,7 @@ OnHandleHttpCgi(NK_PVoid ctx, NK_Boolean is_set, NK_Char *url, NK_Char *content,
 					if(strOut)
 					{
 						snprintf(content, *contentlen, "%s", strOut);
-						*contentlen = strlen(strOut);
+						*contentlen = strnlen(strOut, TEMP_MAX_SIZE);
 					}
 				}
 				NK_JSON_Free(&SoftProbeObj);
@@ -10171,7 +11123,7 @@ OnHandleHttpCgi(NK_PVoid ctx, NK_Boolean is_set, NK_Char *url, NK_Char *content,
 					if(strOut)
 					{
 						snprintf(content, *contentlen, "%s", strOut);
-						*contentlen = strlen(strOut);
+						*contentlen = strnlen(strOut, TEMP_MAX_SIZE);
 					}
 				}
 				NK_JSON_Free(&SoftProbeObj);
@@ -10197,7 +11149,7 @@ OnHandleHttpCgi(NK_PVoid ctx, NK_Boolean is_set, NK_Char *url, NK_Char *content,
 			mipiError(&nMipiErrNum0,&nMipiErrNum1);
 			NK_Char rspBuf[64] = {0};
 			snprintf(rspBuf, sizeof(rspBuf), "{\"MipiErrNum\": %d,\n\"MipiErrNum1\": %d}", nMipiErrNum0,nMipiErrNum1);
-			*contentlen = strlen(rspBuf);
+			*contentlen = strnlen(rspBuf, sizeof(rspBuf));
 			strncpy(content, rspBuf, *contentlen);
 		}
 	}

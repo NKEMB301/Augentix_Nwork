@@ -176,33 +176,65 @@ static NK_Void Delete_Reader(NK_PVoid hReader)
 	NK_XAPI_DelReader(pXapiHandle, &hReader);
 }
 
+// static NK_Int GET_Resolutions(pstXSDKN1 pXsdkN1, NK_Size width[], NK_Size height[], NK_Int streamnum)
+// {
+// 	NK_Int i;
+// 	stCFG_VIDEOINFO encodeInfo;
+// 	memset(&encodeInfo , 0 , sizeof(stCFG_VIDEOINFO));
+
+// 	if(XAPI_SUCCESS != NK_XAPI_GetIoctrl(NULL,
+// 								EN_XAPI_CMD_SYS_VIDEOCFG,
+// 								0,
+// 								&encodeInfo,
+// 								sizeof(stCFG_VIDEOINFO)))
+// 	{
+// 		return -1;
+// 	}
+
+// 	for(i = 0; i < streamnum; i++)
+// 	{
+// 		if(encodeInfo.stVideoEncode[i].nWidth > 0){
+// 			width[i] = encodeInfo.stVideoEncode[i].nWidth;
+// 		}
+// 		if(encodeInfo.stVideoEncode[i].nHeight > 0){
+// 			height[i] = encodeInfo.stVideoEncode[i].nHeight;
+// 		}
+// 	}
+
+// 	return 0;
+// }
 static NK_Int GET_Resolutions(pstXSDKN1 pXsdkN1, NK_Size width[], NK_Size height[], NK_Int streamnum)
 {
-	NK_Int i;
-	stCFG_VIDEOINFO encodeInfo;
-	memset(&encodeInfo , 0 , sizeof(stCFG_VIDEOINFO));
+    NK_Int i;
+    stCFG_VIDEOINFO encodeInfo;
+    memset(&encodeInfo, 0, sizeof(stCFG_VIDEOINFO));
 
-	if(XAPI_SUCCESS != NK_XAPI_GetIoctrl(NULL,
-								EN_XAPI_CMD_SYS_VIDEOCFG,
-								0,
-								&encodeInfo,
-								sizeof(stCFG_VIDEOINFO)))
-	{
-		return -1;
-	}
+    if (XAPI_SUCCESS != NK_XAPI_GetIoctrl(NULL,
+                                        EN_XAPI_CMD_SYS_VIDEOCFG,
+                                        0,
+                                        &encodeInfo,
+                                        sizeof(stCFG_VIDEOINFO)))
+    {
+        return -1;
+    }
 
-	for(i = 0; i < streamnum; i++)
-	{
-		if(encodeInfo.stVideoEncode[i].nWidth > 0){
-			width[i] = encodeInfo.stVideoEncode[i].nWidth;
-		}
-		if(encodeInfo.stVideoEncode[i].nHeight > 0){
-			height[i] = encodeInfo.stVideoEncode[i].nHeight;
-		}
-	}
+    // Safety: Limit iterations to the smaller of streamnum or array size
+    NK_Int max_streams = ARRAY_SIZE(encodeInfo.stVideoEncode);
+    NK_Int loop_limit = (streamnum < max_streams) ? streamnum : max_streams;
 
-	return 0;
+    for (i = 0; i < loop_limit; i++)
+    {
+        if (encodeInfo.stVideoEncode[i].nWidth > 0) {
+            width[i] = encodeInfo.stVideoEncode[i].nWidth;
+        }
+        if (encodeInfo.stVideoEncode[i].nHeight > 0) {
+            height[i] = encodeInfo.stVideoEncode[i].nHeight;
+        }
+    }
+
+    return 0;
 }
+
 
 NK_N1Error
 OnLiveConnected(NK_N1LiveSession *Session, NK_PVoid ctx)

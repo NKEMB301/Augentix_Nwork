@@ -9,6 +9,7 @@
 #include <unistd.h>
 #include <stdlib.h>
 #include <sys/time.h>
+#include <ctype.h>
 
 #include "daemon.h"
 #include "NK_Export.h"
@@ -65,6 +66,7 @@ int NK_process_exits(){
 			sleep(2); 
 		}
 	}
+return NK_TRUE;
 }
 
 NK_Int APIS_PROCESS_System(char* strCmd, int bBlocked)
@@ -88,42 +90,65 @@ NK_UInt32 APIS_PROCESS_GetPid(char* task_name)
 	char buf[BUF_SIZE];
 	dir = opendir("/proc");
 
-	if (NULL != dir)
-	{
-		while ((ptr = readdir(dir)) != NULL)
-		{
-			NK_UInt32 u_pid;
-			if ((strcmp(ptr->d_name, ".") == 0) || (strcmp(ptr->d_name, "..") == 0))
-			{
-				continue;
-			}
-			if (DT_DIR != ptr->d_type)
-			{
-				continue;
-			}
-			snprintf(buf, sizeof(buf), "/proc/%s/status", ptr->d_name);
-			fp = fopen(buf, "r");
-			if (NULL != fp)
-			{
-				if( fgets(buf, BUF_SIZE-1, fp)== NULL )
-				{
-				    fclose(fp);
-				    continue;
-				}
-				sscanf(buf, "%*s %49s", cur_task_name);
-				if (!strcmp(task_name, cur_task_name))
-				{
-				    if (1 == sscanf(ptr->d_name, "%u", &u_pid))
-					{
-				        pid = (NK_UInt32)u_pid;
-				    }
-				    //printf("PID:  %s\n", ptr->d_name);
-				}
-				fclose(fp);
-			}
-		}
-		closedir(dir);
-	}
+    if (NULL != dir)
+    {
+        while ((ptr = readdir(dir)) != NULL)
+        {
+            NK_UInt32 u_pid;
+            if ((strcmp(ptr->d_name, ".") == 0) || (strcmp(ptr->d_name, "..") == 0))
+            {
+                continue;
+            }
+            if (DT_DIR != ptr->d_type)
+            {
+                continue;
+            }
+            snprintf(buf, sizeof(buf), "/proc/%s/status", ptr->d_name);
+            fp = fopen(buf, "r");
+            if (NULL != fp)
+            {
+                if( fgets(buf, BUF_SIZE-1, fp) == NULL )
+                {
+                    fclose(fp);
+                    continue;
+                }
+
+                // Replace sscanf(buf, "%*s %49s", cur_task_name);
+                // buf contains something like: "Name:\tprocessname"
+                // We'll parse manually:
+
+                char *p = buf;
+                // Skip non-space until space
+                while (*p && !isspace((unsigned char)*p)) p++;
+                // Skip spaces and tabs
+                while (*p && isspace((unsigned char)*p)) p++;
+                // Copy up to 49 chars or until newline
+                int i = 0;
+                while (*p && *p != '\n' && i < 49)
+                {
+                    cur_task_name[i++] = *p++;
+                }
+                cur_task_name[i] = '\0';
+
+                if (!strcmp(task_name, cur_task_name))
+                {
+                    // Replace sscanf(ptr->d_name, "%u", &u_pid)
+                    // Parse string as unsigned int manually:
+                    char *pid_str = ptr->d_name;
+                    char *endptr = NULL;
+                    unsigned long val = strtoul(pid_str, &endptr, 10);
+                    if (endptr != pid_str && *endptr == '\0')
+                    {
+                        u_pid = (NK_UInt32)val;
+                        pid = u_pid;
+                    }
+                    //printf("PID:  %s\n", ptr->d_name);
+                }
+                fclose(fp);
+            }
+        }
+        closedir(dir);
+    }
 
 	//NK_INFO("%s, NK_PROCESS_find_by_name %d", task_name, pid);
 

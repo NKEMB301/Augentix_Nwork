@@ -44,6 +44,7 @@ static NK_PWM_CONF_S s_pwmDevs[EN_PWM_FUNC_CNT] = {};
 #define PS_AIN_DEFAULT_L_LV	100
 #define IR_CTRL_NIGHT_MODE_MIN	(2)
 #define IR_CTRL_NIGHT_MODE_MAX	(900)
+#define TEMP_MAX_LEN 256
 
 typedef enum entagBOARD_SUB_TYPE		////
 {
@@ -123,7 +124,7 @@ static int file_write_value(char *path, char *str)
 		return -1;
 	}
 
-	ret = write(fd, str, strlen(str));
+	ret = write(fd, str, strnlen(str, TEMP_MAX_LEN));
 	if (ret < 0)
 	{
 		printf("%s write %s failed.\n", path, str);
@@ -138,8 +139,10 @@ static int file_write_value(char *path, char *str)
 static int file_read_num(char *path)
 {
 	char buf[16] = {"-1"};
+	char *endptr;
 	file_read_value(path, buf, sizeof(buf));
-	return atoi(buf);
+	long val = strtol(buf, &endptr, 10);
+	return (int)val;
 }
 
 static int file_write_num(char *path, int num)
@@ -570,7 +573,7 @@ NK_Int AGT_BOARD_getVersion(NK_Int *nOutValue)
 	}
 
 	static NK_Char sBoard_Info[32] = {0};
-	if (strlen(sBoard_Info) == 0)
+	if (strnlen(sBoard_Info, sizeof(sBoard_Info)) == 0)
 	{
 		FILE *pBoard = NULL;
 		pBoard = fopen(HARDWARE_BOARD_PATH, "r");

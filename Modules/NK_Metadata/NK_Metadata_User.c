@@ -1,5 +1,7 @@
 #include "NK_Export.h"
 
+#define TEMP_MAX_LEN 2500
+
 NK_Int NK_METADATA_ReadUser(pstCFG_USERINFO pConfigUser)
 {
 	NK_ERROR("\n \n \n inside the nk-metadata_readuser function 1\n \n \n \n");
@@ -42,7 +44,7 @@ NK_Int NK_METADATA_ReadUser(pstCFG_USERINFO pConfigUser)
 #if (defined(AUGENTIX))
 NK_ERROR("\n \n \n inside the nk-metadata_readuser function \n \n \n \n");
 
-		if(NK_TRUE == NK_AESAPI_DecryptData_Aes256Base64((NK_Byte *)strPass, strlen(strPass), (NK_Byte *)strOutPass, &nLen))
+		if(NK_TRUE == NK_AESAPI_DecryptData_Aes256Base64((NK_Byte *)strPass, strnlen(strPass, sizeof(strPass)), (NK_Byte *)strOutPass, &nLen))
 		{
 			NK_ERROR("\n \n \n inside the nk-metadata_readuser function 7\n \n \n \n");
 
@@ -125,7 +127,7 @@ NK_Int NK_METADATA_SaveUser(pstCFG_USERINFO pConfigUser)
 NK_ERROR("\n \n \n inside the nk-metadata_saveuser function 5\n \n \n \n");
 
 		if(NK_TRUE == NK_AESAPI_EncryptData_Aes256Base64((NK_Byte *)pConfigUser->stUser[i].strUserpaswd,
-										strlen(pConfigUser->stUser[i].strUserpaswd), (NK_Byte *)strPass, &nLen))
+										strnlen(pConfigUser->stUser[i].strUserpaswd, sizeof(pConfigUser->stUser[i].strUserpaswd)), (NK_Byte *)strPass, &nLen))
 		{
 			NK_ERROR("\n \n \n inside the nk-metadata_saveuser function 6\n \n \n \n");
 

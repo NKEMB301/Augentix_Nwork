@@ -217,7 +217,7 @@ void *NK_UpgradeMemmap(char *phyMemMirror, unsigned int phy_addr, unsigned int p
 
 	UpgradeMemmapUnlock();
 
-	return (void *)((unsigned int)pVirAddr+page_diff);
+	return (void *)((uintptr_t)pVirAddr+page_diff);
 }
 
 int NK_UpgradeMunmap(void *pVirAddr, unsigned int size)
@@ -225,7 +225,7 @@ int NK_UpgradeMunmap(void *pVirAddr, unsigned int size)
 	int ret;
 	void *addr;
 
-	addr = (void *)((unsigned int)pVirAddr & PAGE_SIZE_MASK);
+	addr = (void *)((uintptr_t)pVirAddr & PAGE_SIZE_MASK);
 	ret =  munmap(addr, size);
 	NK_INFO("munmap  ret = %d", ret);
 	return ret;

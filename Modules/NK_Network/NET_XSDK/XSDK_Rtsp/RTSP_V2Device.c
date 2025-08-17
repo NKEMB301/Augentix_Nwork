@@ -33,6 +33,8 @@
 
 static pstXSDKRTSP g_pstxsdk = NULL;
 
+#define TEMP_MAX_LEN 256
+
 typedef struct
 {
 	lpMEDIABUF_USER media_user;
@@ -1001,72 +1003,153 @@ static NK_Int _playback_stream_destroy(void *thiz)
 
 static NK_Int _playback_stream_open(lpMINIRTSP_STREAM stream, const NK_Char *name)
 {
-	NK_EXPECT_VERBOSE_RETURN_VAL(NK_Nil != stream, rMINIRTSP_FAIL);
-	NK_EXPECT_VERBOSE_RETURN_VAL(NK_Nil != name, rMINIRTSP_FAIL);
+    NK_EXPECT_VERBOSE_RETURN_VAL(NK_Nil != stream, rMINIRTSP_FAIL);
+    NK_EXPECT_VERBOSE_RETURN_VAL(NK_Nil != name, rMINIRTSP_FAIL);
 
-	pstRtspPlaybackParam pstPlayback;
-	NK_Int channel = 0, quality = 0;
-	char p_type[16] = "";
-	NK_UInt32 begin_time = 0, end_time = 0;
-	NK_UInt32 recType = 0xffff;
-	struct tm p;
+    pstRtspPlaybackParam pstPlayback;
+    NK_Int channel = 0, quality = 0;
+    char p_type[16] = "";
+    NK_UInt32 begin_time = 0, end_time = 0;
+    NK_UInt32 recType = 0xffff;
+    struct tm p;
 
-	snprintf(stream->name, sizeof(stream->name), "%s", name);
-	sscanf(name, "%15[^_]_ch%d_%d_Time%u_%u", p_type, &channel, &quality,
-		&begin_time, &end_time);
-	NK_INFO("on open rec... (begin_time: %ld, end_time: %ld)", begin_time, end_time);
+    snprintf(stream->name, sizeof(stream->name), "%s", name);
 
-	pstPlayback = (pstRtspPlaybackParam)malloc(sizeof(stRtspPlaybackParam));
-	if (NK_Nil == pstPlayback)
-	{
-		return rMINIRTSP_FAIL;
-	}
-	memset(pstPlayback, 0, sizeof(stRtspPlaybackParam));
-	pstPlayback->nChnCount = 1;
+    // Manual parsing instead of sscanf:
+    // Expected format: <type>_ch<channel>_<quality>_Time<begin_time>_<end_time>
+    {
+        const char *pos = name;
+        const char *p_ch, *p_qual, *p_time, *p_underscore;
 
-	pstPlayback->stRecParam.hPlayBack = NK_TFPLAY_OpenEx(channel, begin_time, end_time, recType, NK_FALSE, NK_Nil);
-	if (NK_Nil == pstPlayback->stRecParam.hPlayBack)
-	{
-		pstPlayback->stRecParam.isLost = 1;
-	}
+        // Parse p_type (up to first '_')
+        p_underscore = strchr(pos, '_');
+        if (!p_underscore || (p_underscore - pos) >= (int)sizeof(p_type)) {
+            NK_INFO("Invalid format: missing or too long type field");
+            return rMINIRTSP_FAIL;
+        }
+        memcpy(p_type, pos, p_underscore - pos);
+        p_type[p_underscore - pos] = '\0';
 
-	stream->param = pstPlayback;
-	stream->data = NULL;
-	stream->size = 0;
-	stream->timestamp = begin_time;
+        pos = p_underscore + 1;
 
-	pstPlayback->stRecParam.nChn = channel;
-	pstPlayback->stRecParam.nPlayFrameSeq[0] = 0;
-	pstPlayback->stRecParam.nPlayFrameSeq[1] = 0;
-	pstPlayback->stRecParam.bFirst = NK_True;
-	pstPlayback->stRecParam.nRec_type = 0;		//
-	pstPlayback->stRecParam.nBeginTime = begin_time;
-	pstPlayback->stRecParam.nEndTime = end_time;
-	pstPlayback->stRecParam.nAudioFrameCnt = 0;
-	pstPlayback->stRecParam.vLastTs = 0;
-	pstPlayback->stRecParam.aLastTs = 0;
-	if (0 == pstPlayback->stRecParam.nEndTime)
-	{
-		gmtime_r(&pstPlayback->stRecParam.nBeginTime, &p);
-		pstPlayback->stRecParam.nEndTime = NK_timeUtc0(p.tm_year + 1900, p.tm_mon + 1, p.tm_mday, 23, 59, 59);
-	}
-	pstPlayback->stRecParam.nPlayTimezone = NK_METADATA_GetNumber("$.System.Time.TimeZone", 800);
-	pstPlayback->stRecParam.nPlayBufSize = RTSP_REC_FRAME_BUF_SIZE;
-	pstPlayback->stRecParam.pPlayBuffer = (NK_PVoid)malloc(pstPlayback->stRecParam.nPlayBufSize);
-	if (NK_Nil == pstPlayback->stRecParam.pPlayBuffer)
-	{
-		goto ERROR;
-	}
+        // Parse "ch<channel>"
+        if (strncmp(pos, "ch", 2) != 0) {
+            NK_INFO("Invalid format: missing 'ch'");
+            return rMINIRTSP_FAIL;
+        }
+        pos += 2;
+        channel = 0;
+        while (*pos >= '0' && *pos <= '9') {
+            channel = channel * 10 + (*pos - '0');
+            pos++;
+        }
 
-	playback_initlost(&pstPlayback->stLostCtx);
-	NK_CONFIG_SetStatus(SYS_STATUS_TYPE_PLAYBACK_CNT, EN_SYS_STATUS_CNT_INC);
+        if (*pos != '_') {
+            NK_INFO("Invalid format: expected '_' after channel");
+            return rMINIRTSP_FAIL;
+        }
+        pos++;
 
-	return rMINIRTSP_OK;
+        // Parse quality (integer until next '_')
+        quality = 0;
+        while (*pos >= '0' && *pos <= '9') {
+            quality = quality * 10 + (*pos - '0');
+            pos++;
+        }
+
+        if (*pos != '_') {
+            NK_INFO("Invalid format: expected '_' after quality");
+            return rMINIRTSP_FAIL;
+        }
+        pos++;
+
+        // Parse "Time"
+        if (strncmp(pos, "Time", 4) != 0) {
+            NK_INFO("Invalid format: missing 'Time'");
+            return rMINIRTSP_FAIL;
+        }
+        pos += 4;
+
+        // Parse begin_time (digits until '_')
+        begin_time = 0;
+        while (*pos >= '0' && *pos <= '9') {
+            begin_time = begin_time * 10 + (*pos - '0');
+            pos++;
+        }
+
+        if (*pos != '_') {
+            NK_INFO("Invalid format: expected '_' after begin_time");
+            return rMINIRTSP_FAIL;
+        }
+        pos++;
+
+        // Parse end_time (digits until string end)
+        end_time = 0;
+        while (*pos >= '0' && *pos <= '9') {
+            end_time = end_time * 10 + (*pos - '0');
+            pos++;
+        }
+
+        // Optionally, check if pos now points to end of string
+        if (*pos != '\0') {
+            NK_INFO("Invalid format: unexpected trailing characters");
+            return rMINIRTSP_FAIL;
+        }
+    }
+
+    NK_INFO("on open rec... (begin_time: %ld, end_time: %ld)", begin_time, end_time);
+
+    pstPlayback = (pstRtspPlaybackParam)malloc(sizeof(stRtspPlaybackParam));
+    if (NK_Nil == pstPlayback)
+    {
+        return rMINIRTSP_FAIL;
+    }
+    memset(pstPlayback, 0, sizeof(stRtspPlaybackParam));
+    pstPlayback->nChnCount = 1;
+
+    pstPlayback->stRecParam.hPlayBack = NK_TFPLAY_OpenEx(channel, begin_time, end_time, recType, NK_FALSE, NK_Nil);
+    if (NK_Nil == pstPlayback->stRecParam.hPlayBack)
+    {
+        pstPlayback->stRecParam.isLost = 1;
+    }
+
+    stream->param = pstPlayback;
+    stream->data = NULL;
+    stream->size = 0;
+    stream->timestamp = begin_time;
+
+    pstPlayback->stRecParam.nChn = channel;
+    pstPlayback->stRecParam.nPlayFrameSeq[0] = 0;
+    pstPlayback->stRecParam.nPlayFrameSeq[1] = 0;
+    pstPlayback->stRecParam.bFirst = NK_True;
+    pstPlayback->stRecParam.nRec_type = 0;       //
+    pstPlayback->stRecParam.nBeginTime = begin_time;
+    pstPlayback->stRecParam.nEndTime = end_time;
+    pstPlayback->stRecParam.nAudioFrameCnt = 0;
+    pstPlayback->stRecParam.vLastTs = 0;
+    pstPlayback->stRecParam.aLastTs = 0;
+    if (0 == pstPlayback->stRecParam.nEndTime)
+    {
+        gmtime_r(&pstPlayback->stRecParam.nBeginTime, &p);
+        pstPlayback->stRecParam.nEndTime = NK_timeUtc0(p.tm_year + 1900, p.tm_mon + 1, p.tm_mday, 23, 59, 59);
+    }
+    pstPlayback->stRecParam.nPlayTimezone = NK_METADATA_GetNumber("$.System.Time.TimeZone", 800);
+    pstPlayback->stRecParam.nPlayBufSize = RTSP_REC_FRAME_BUF_SIZE;
+    pstPlayback->stRecParam.pPlayBuffer = (NK_PVoid)malloc(pstPlayback->stRecParam.nPlayBufSize);
+    if (NK_Nil == pstPlayback->stRecParam.pPlayBuffer)
+    {
+        goto ERROR;
+    }
+
+    playback_initlost(&pstPlayback->stLostCtx);
+    NK_CONFIG_SetStatus(SYS_STATUS_TYPE_PLAYBACK_CNT, EN_SYS_STATUS_CNT_INC);
+
+    return rMINIRTSP_OK;
 
 ERROR:
 
-	_playback_stream_destroy(stream);
-	return rMINIRTSP_FAIL;
+    _playback_stream_destroy(stream);
+    return rMINIRTSP_FAIL;
 }
 
 static NK_Int _playback_stream_lock(void *thiz)
@@ -1240,7 +1323,7 @@ static NK_Int _playback_stream_reset(void *thiz)
 {
 	return rMINIRTSP_OK;
 }
-
+/*
 static int _playback_stream_seek(void *thiz, unsigned long long timestamp)
 {
 	lpMINIRTSP_STREAM stream = (lpMINIRTSP_STREAM)thiz;
@@ -1288,8 +1371,8 @@ static int _playback_stream_seek(void *thiz, unsigned long long timestamp)
 	}
 	else	  ///<
 	{
-		/* close -> openrtspdestroy->open
-			seekseekclose->open */
+		/ * close -> openrtspdestroy->open
+			seekseekclose->open * /
 		gmtime_r(&tJmp, &p);
 		searchEnd = NK_timeUtc0(p.tm_year + 1900, p.tm_mon + 1, p.tm_mday, 23, 59, 59);
 
@@ -1360,6 +1443,143 @@ __exit:
 		, pstPlayback->stRecParam.nBeginTime, pstPlayback->stRecParam.nEndTime, tCur, rMINIRTSP_OK == ret ? "success" : "failed");
 	return ret;
 }
+*/
+
+static int _playback_stream_seek(void *thiz, unsigned long long timestamp)
+{
+    lpMINIRTSP_STREAM stream = (lpMINIRTSP_STREAM)thiz;
+    NK_EXPECT_VERBOSE_RETURN_VAL(NK_Nil != stream, rMINIRTSP_FAIL);
+
+    pstRtspPlaybackParam pstPlayback = (pstRtspPlaybackParam)stream->param;
+    NK_EXPECT_VERBOSE_RETURN_VAL(NK_Nil != pstPlayback, rMINIRTSP_FAIL);
+
+    NK_Int ret = rMINIRTSP_FAIL;
+    stENCBUFATTR mediaAttr;
+    NK_PVoid rawFrameData = NK_Nil;
+    stNKTFPLAYTIME stPlayTime;
+    stNKTFPLAYFILE stPlayFile;
+    NK_TfRecPlayAttr_st stPlayAttr;
+    NK_PVoid pPlayHistoryHandle = NK_Nil;
+    struct tm p;
+    time_t tCur = stream->timestamp / 1000 / 1000;
+    time_t tJmp = NK_METADATA_TimeToLocal(timestamp);
+    time_t searchEnd = 0;
+    NK_Boolean found = NK_False;
+
+    if (tJmp >= pstPlayback->stRecParam.nBeginTime && tJmp <= pstPlayback->stRecParam.nEndTime)
+    {
+        memset(&stPlayTime, 0, sizeof(stPlayTime));
+        stPlayTime.nChn = pstPlayback->stRecParam.nChn;
+        stPlayTime.nFileType = pstPlayback->stRecParam.nRec_type;
+        stPlayTime.nStartUtc = tJmp;
+        stPlayTime.nEndUtc = pstPlayback->stRecParam.nEndTime;
+
+        memset(&stPlayAttr, 0, sizeof(stPlayAttr));
+        stPlayAttr.nRecChn = pstPlayback->stRecParam.nChn;
+        stPlayAttr.pstPlayTime = &stPlayTime;
+        stPlayAttr.bNeedSeek = NK_True;
+
+        ret = NK_TFPLAY_ReadEx(pstPlayback->stRecParam.hPlayBack,
+                               EN_RECORD_TYPE_ALL,
+                               &mediaAttr,
+                               &rawFrameData,
+                               &stPlayAttr);
+        NK_EXPECT_VERBOSE_JUMP(EN_TF_PLAY_READ_ERR_SUCCESS == ret, __exit);
+
+        if ((1 == pstPlayback->stRecParam.isLost) && ((pstPlayback->stRecParam.nEndTime - tJmp) > 2))
+        {
+            pstPlayback->stRecParam.isLost = 0;
+        }
+
+        pstPlayback->stRecParam.nPlayFrameSeq[0] = 0;
+        pstPlayback->stRecParam.nPlayFrameSeq[1] = 0;
+        pstPlayback->stRecParam.nAudioFrameCnt = 0;
+        pstPlayback->stRecParam.vLastTs = 0;
+        pstPlayback->stRecParam.aLastTs = 0;
+    }
+    else
+    {
+        gmtime_r(&tJmp, &p);
+        searchEnd = NK_timeUtc0(p.tm_year + 1900, p.tm_mon + 1, p.tm_mday, 23, 59, 59);
+
+        pstPlayback->stRecParam.isLost = 1;
+        pPlayHistoryHandle = NK_TFPLAY_CreateHistory(0, tJmp, searchEnd, EN_RECORD_TYPE_ALL, NULL);
+        if (NK_Nil == pPlayHistoryHandle)
+        {
+            NK_ERROR("seek-lost-session");
+            goto __exit;
+        }
+
+        int totalRecs = NK_TFPLAY_GetHistoryLen(pPlayHistoryHandle);
+        if (totalRecs == 0)
+        {
+            NK_INFO("search rec cnt 0");
+            goto __exit;
+        }
+
+        for (int ii = 0; ii < totalRecs; ii++)
+        {
+            memset(&stPlayFile, 0, sizeof(stPlayFile));
+            NK_TFPLAY_GetHistoryFile(pPlayHistoryHandle, ii, &stPlayFile);
+
+            if (tJmp == stPlayFile.nStartUtc)
+            {
+                pstPlayback->stRecParam.isLost = 0;
+                found = NK_True;
+                break;
+            }
+        }
+
+        if (!found)
+        {
+            NK_INFO("not found rec time %lu", tJmp);
+            goto __exit;
+        }
+
+        if (NK_Nil != pstPlayback->stRecParam.hPlayBack)
+        {
+            NK_TFPLAY_Close(pstPlayback->stRecParam.hPlayBack);
+            pstPlayback->stRecParam.hPlayBack = NK_Nil;
+        }
+
+        pstPlayback->stRecParam.hPlayBack = NK_TFPLAY_OpenEx(
+            pstPlayback->stRecParam.nChn,
+            stPlayFile.nStartUtc,
+            stPlayFile.nEndUtc,
+            EN_RECORD_TYPE_ALL,
+            NK_FALSE,
+            NK_Nil);
+        NK_EXPECT_VERBOSE_JUMP(NK_Nil != pstPlayback->stRecParam.hPlayBack, __exit);
+
+        pstPlayback->stRecParam.nPlayFrameSeq[0] = 0;
+        pstPlayback->stRecParam.nPlayFrameSeq[1] = 0;
+        pstPlayback->stRecParam.bFirst = NK_True;
+        pstPlayback->stRecParam.nRec_type = 0;
+        pstPlayback->stRecParam.nBeginTime = stPlayFile.nStartUtc;
+        pstPlayback->stRecParam.nEndTime = stPlayFile.nEndUtc;
+        pstPlayback->stRecParam.nAudioFrameCnt = 0;
+        pstPlayback->stRecParam.vLastTs = 0;
+        pstPlayback->stRecParam.aLastTs = 0;
+
+        if (0 == pstPlayback->stRecParam.nEndTime)
+        {
+            gmtime_r(&pstPlayback->stRecParam.nBeginTime, &p);
+            pstPlayback->stRecParam.nEndTime = NK_timeUtc0(p.tm_year + 1900, p.tm_mon + 1, p.tm_mday, 23, 59, 59);
+        }
+    }
+
+    ret = rMINIRTSP_OK;
+
+__exit:
+    if (NK_Nil != pPlayHistoryHandle)
+    {
+        NK_TFPLAY_FreeHistory(pPlayHistoryHandle);
+    }
+
+    return ret;
+}
+
+
 
 static unsigned long _playback_stream_utctime(void *thiz, unsigned long long timestamp)
 {
@@ -1397,36 +1617,107 @@ static NK_Int _rtsp_CheckLiveOrPlayback(const char *name)
 /**
  *        rtsp stream api
  */
-static NK_Int _stream_open(lpMINIRTSP_STREAM stream,const NK_Char *name)
+static NK_Int _stream_open(lpMINIRTSP_STREAM stream, const NK_Char *name)
 {
-	char rtsp_name[64] = {""};
-	char video[32] = {""};
-	int chn = 0;
+    char rtsp_name[64] = {""};
+    char video[32] = {""};
+    int chn = 0;
 
-	time_t tStart = 0;
-	time_t tEnd = 0;
+    time_t tStart = 0;
+    time_t tEnd = 0;
 
-	if (strstr(name, "playback") != NULL)
-	{
-		sscanf(name, "playback/%5s/ch%d/%lu-%lu", video, &chn, &tStart, &tEnd);
+    if (strstr(name, "playback") != NULL)
+    {
+        // manual parsing of "playback/<video>/ch<chn>/<tStart>-<tEnd>"
+        const char *pos = name;
 
-		if (tStart <= 0)
-		{
-			return rMINIRTSP_FAIL;
-		}
-		if (strcmp(video, "video") == 0)
-		{
-			snprintf(rtsp_name, sizeof(rtsp_name),	"PB_ch%d_%d_Time%lu_%lu", chn, 0, tStart, tEnd);
-		}
-		NK_INFO("rtsp_name %s", rtsp_name);
-		return g_stPlaybackStream.open(stream, rtsp_name);
-	}
-	else
-	{
-		return g_stLiveStream.open(stream, name);
-	}
+        // Check prefix "playback/"
+        const char *prefix = "playback/";
+        size_t prefix_len = strnlen(prefix, TEMP_MAX_LEN);
+        if (strncmp(pos, prefix, prefix_len) != 0)
+        {
+            return rMINIRTSP_FAIL;
+        }
+        pos += prefix_len;
 
-	return rMINIRTSP_OK;
+        // Parse <video> until next '/'
+        const char *slash_pos = strchr(pos, '/');
+        if (!slash_pos || (slash_pos - pos) >= (int)sizeof(video))
+        {
+            return rMINIRTSP_FAIL;
+        }
+        memcpy(video, pos, slash_pos - pos);
+        video[slash_pos - pos] = '\0';
+        pos = slash_pos + 1;
+
+        // Parse "ch" prefix
+        if (strncmp(pos, "ch", 2) != 0)
+        {
+            return rMINIRTSP_FAIL;
+        }
+        pos += 2;
+
+        // Parse channel number (digits)
+        chn = 0;
+        while (*pos >= '0' && *pos <= '9')
+        {
+            chn = chn * 10 + (*pos - '0');
+            pos++;
+        }
+
+        if (*pos != '/')
+        {
+            return rMINIRTSP_FAIL;
+        }
+        pos++;
+
+        // Parse tStart (digits until '-')
+        tStart = 0;
+        while (*pos >= '0' && *pos <= '9')
+        {
+            tStart = tStart * 10 + (*pos - '0');
+            pos++;
+        }
+
+        if (*pos != '-')
+        {
+            return rMINIRTSP_FAIL;
+        }
+        pos++;
+
+        // Parse tEnd (digits until end)
+        tEnd = 0;
+        while (*pos >= '0' && *pos <= '9')
+        {
+            tEnd = tEnd * 10 + (*pos - '0');
+            pos++;
+        }
+
+        if (*pos != '\0')
+        {
+            // Unexpected characters after tEnd
+            return rMINIRTSP_FAIL;
+        }
+
+        if (tStart <= 0)
+        {
+            return rMINIRTSP_FAIL;
+        }
+
+        if (strcmp(video, "video") == 0)
+        {
+            snprintf(rtsp_name, sizeof(rtsp_name), "PB_ch%d_%d_Time%lu_%lu", chn, 0, tStart, tEnd);
+        }
+
+        NK_INFO("rtsp_name %s", rtsp_name);
+        return g_stPlaybackStream.open(stream, rtsp_name);
+    }
+    else
+    {
+        return g_stLiveStream.open(stream, name);
+    }
+
+    return rMINIRTSP_OK;
 }
 
 static NK_Int _stream_lock(void *thiz)
@@ -1619,7 +1910,7 @@ static NK_Int get_user_password(const NK_Char *name, NK_Char *ret_pwd, NK_Int re
 		return -1;
 	}
 
-	if (strlen(User.strUserpaswd) < ret_size)
+	if (strnlen(User.strUserpaswd, sizeof(User.strUserpaswd)) < ret_size)
 	{
 		snprintf(ret_pwd, ret_size, "%s", User.strUserpaswd);
 	}

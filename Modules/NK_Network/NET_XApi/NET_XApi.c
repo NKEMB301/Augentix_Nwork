@@ -1198,7 +1198,9 @@ NK_Int SYSCFG_VISP_SetIoctrl(enXAPICMDTYPE enXApiCmd, NK_Int nChannel, NK_PVoid 
 				{
 					goto ERROR;
 				}
-				if(NK_FALSE == NK_REGSDK_SetParam(EN_XAPI_CMD_SYS_VISP_VISPCFG, lParam, nSize,nChannel))
+				//if(NK_FALSE == NK_REGSDK_SetParam(EN_XAPI_CMD_SYS_VISP_VISPCFG, lParam, nSize,nChannel))
+				if (NK_FALSE == NK_REGSDK_SetParam((enCFGCMDTYPE)EN_XAPI_CMD_SYS_VISP_VISPCFG, lParam, nSize, nChannel))
+
 				{
 					goto ERROR;
 				}

@@ -8,6 +8,8 @@
 #include <NkUtils/bufio.h>
 #include <NkUtils/log.h>
 
+#define TEMP_MAX_LEN 256
+
 NK_Int
 NK_BufIO_Reset(NK_PByte mem, NK_Size len, NK_BufIO *BufIO)
 {
@@ -116,7 +118,7 @@ NK_BufIO_PutBE32(NK_BufIO *BufIO, NK_UInt32 val)
 NK_Int
 NK_BufIO_PutString(NK_BufIO *BufIO, NK_PChar str)
 {
-	return NK_BufIO_PutBytes(BufIO, (NK_PByte)(str), strlen(str) + 1);
+	return NK_BufIO_PutBytes(BufIO, (NK_PByte)(str), strnlen(str, TEMP_MAX_LEN) + 1);
 }
 
 NK_Int

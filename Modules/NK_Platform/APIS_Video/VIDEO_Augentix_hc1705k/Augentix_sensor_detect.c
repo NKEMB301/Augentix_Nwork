@@ -169,7 +169,7 @@ static stAGSENSOR s_mSensorProbeTable[] = {
 
 static NK_Int s_mSenserType = -1;
 
-NK_Int NK_GetSensorType(NK_Void)
+/*NK_Int NK_GetSensorType(NK_Void)
 {
 	NK_Int ii = 0, jj = 0;
 
@@ -207,6 +207,63 @@ NK_Int NK_GetSensorType(NK_Void)
 	NK_Augentix_Isp_I2c_Exit();
 	return s_mSenserType;
 }
+
+*/
+
+NK_Int NK_GetSensorType(NK_Void)
+{
+    NK_Int ii = 0, jj = 0;
+
+    // Return cached type if already detected
+    if (s_mSenserType >= 0) {
+        return s_mSenserType;
+    }
+
+    NK_Augentix_Isp_I2c_Init();
+
+    NK_Int totalSensors = sizeof(s_mSensorProbeTable) / sizeof(s_mSensorProbeTable[0]);
+
+    for (ii = 0; ii < totalSensors; ii++) {
+        stAGSENSOR *tmp = &s_mSensorProbeTable[ii];
+        NK_Int tmpFlg = 0;
+
+        // Protect against out-of-bounds access
+        NK_Int maxRegs = sizeof(tmp->RegAddr) / sizeof(tmp->RegAddr[0]);
+        NK_Int maxData = sizeof(tmp->RegData) / sizeof(tmp->RegData[0]);
+        NK_Int loopLimit = tmp->RegNumb;
+
+        if (loopLimit > maxRegs || loopLimit > maxData) {
+            NK_TRACE("Warning: RegNumb (%d) exceeds array bounds. Capping to min(%d, %d).",
+                     loopLimit, maxRegs, maxData);
+            loopLimit = (maxRegs < maxData) ? maxRegs : maxData;
+        }
+
+        for (jj = 0; jj < loopLimit; jj++) {
+            NK_Int tmpReg = 0;
+            if (NK_Augentix_Isp_I2c_read(tmp->DevAddr, tmp->RegAddr[jj],
+                                         &tmpReg, tmp->RegSize, tmp->DatSize) != 0) {
+                break;
+            }
+
+            if (tmpReg != tmp->RegData[jj]) {
+                break;
+            }
+
+            tmpFlg += 1;
+        }
+
+        if (tmpFlg == loopLimit) {
+            s_mSenserType = tmp->SnsType;
+            NK_TRACE("Sensor type detected: %s [%d]", tmp->SnsName, s_mSenserType);
+            break;
+        }
+    }
+
+    NK_Augentix_Isp_I2c_Exit();
+    return s_mSenserType;
+}
+
+
 
 NK_Int NK_GetSensorString(NK_Char *pBuf, NK_Int nSize)
 {

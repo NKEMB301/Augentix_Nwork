@@ -143,7 +143,7 @@ static NK_Int __backup_foreach_visit(stENCBUFATTR *pHeader, NK_PByte pFrame, NK_
             return -1;
         }
 
-        fnCallback(pSession->pContext, response_format, strlen(response_format));
+        fnCallback(pSession->pContext, response_format, strnlen(response_format, sizeof(response_format)));
         ctx->bIFrameFound = NK_True;
     }
 

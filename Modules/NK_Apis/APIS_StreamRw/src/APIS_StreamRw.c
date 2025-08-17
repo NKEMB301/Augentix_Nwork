@@ -1,5 +1,5 @@
 #include "NK_Export.h"
-
+#include <stdint.h> 
 static NK_Int stdio_seek(lpNK_STREAM_RW context, NK_Int offset, NK_Int whence)
 {
 	NK_Int seek_where = SEEK_SET;
@@ -113,6 +113,7 @@ static NK_Int stdio_close(lpNK_STREAM_RW context)
 	return(0);
 }
 
+/*
 NK_UInt32 stdio_get_handle (lpNK_STREAM_RW context)
 {
 	if(context)
@@ -120,6 +121,14 @@ NK_UInt32 stdio_get_handle (lpNK_STREAM_RW context)
 		return (NK_UInt32) context->hidden.stdio.fp;
 	}
 	return(0);
+}
+*/
+NK_UInt32 stdio_get_handle(lpNK_STREAM_RW context)
+{
+    if (context) {
+        return (NK_UInt32)(uintptr_t) context->hidden.stdio.fp;
+    }
+    return 0;
 }
 
 static NK_Int mem_seek(lpNK_STREAM_RW context, NK_Int offset, NK_Int whence)
@@ -226,7 +235,7 @@ static NK_Int mem_close(lpNK_STREAM_RW context)
 	}
 	return(0);
 }
-
+/*
 NK_UInt32 mem_get_handle (lpNK_STREAM_RW context)
 {
 	if(context)
@@ -235,9 +244,17 @@ NK_UInt32 mem_get_handle (lpNK_STREAM_RW context)
 	}
 	return(0);
 }
+*/
 
+uintptr_t mem_get_handle (lpNK_STREAM_RW context)
+{
+    if (context) {
+        return (uintptr_t) context->hidden.mem.base;
+    }
+    return 0;
+}
 
-NK_Int NK_STREAM_RWFromFile(lpNK_STREAM_RW rwops, const NK_Char *file, const NK_Char *mode)
+/*NK_Int NK_STREAM_RWFromFile(lpNK_STREAM_RW rwops, const NK_Char *file, const NK_Char *mode)
 {
 	FILE *fp = NK_Nil;
 
@@ -256,6 +273,32 @@ NK_Int NK_STREAM_RWFromFile(lpNK_STREAM_RW rwops, const NK_Char *file, const NK_
 	}
 	return NK_STREAM_RWFromFP(rwops, fp, 1);
 }
+*/
+
+NK_Int NK_STREAM_RWFromFile(lpNK_STREAM_RW rwops, const NK_Char *file, const NK_Char *mode)
+{
+    FILE *fp = NK_Nil;
+
+    if (!file || !*file || !mode || !*mode) {
+        NK_ERROR("NK_STREAM_RWFromFile args error!");
+        return -1;
+    }
+
+    fp = fopen(file, mode);
+    if (fp == NK_Nil) {
+        NK_ERROR("fopen error\n");
+        return -1;
+    }
+
+    NK_Int result = NK_STREAM_RWFromFP(rwops, fp, 1);
+    if (result < 0) {
+        fclose(fp);  // Close the file to avoid resource leak on failure
+        return -1;
+    }
+
+    return result;
+}
+
 
 NK_Int NK_STREAM_RWFromFP(lpNK_STREAM_RW rwops, FILE *fp, NK_Int autoclose)
 {

@@ -12,6 +12,7 @@
 
 #define COMMON_AUTH_MDLMARK0 0x35FFFFFF
 #define COMMON_AUTH_MDLMARK1 0x00000F00
+#define TEMP_MAX_LEN 256
 
 static 	NK_UInt32 l_Sgn1 = 0;
 static	NK_UInt32 l_Sgn2 = 0;
@@ -73,7 +74,7 @@ static NK_Int SD_Block_Write(NK_UInt8 *pBuf, NK_Int nLen)
 
 	return NK_TRUE;
 }
-
+/*
 static NK_Int _auth_getUUID(NK_PChar uuid, NK_Int nLen)
 {
 #ifdef AUGENTIX
@@ -105,6 +106,52 @@ static NK_Int _auth_getUUID(NK_PChar uuid, NK_Int nLen)
 		pclose(fh);
 	}
 	return ret;
+}
+*/
+
+static NK_Int _auth_getUUID(NK_PChar uuid, NK_Int nLen)
+{
+#ifdef AUGENTIX
+    return NK_FALSE;
+#endif
+    FILE *fh = NK_Nil;
+    NK_Char szBuf[128] = {0};
+    NK_Int ret = NK_FALSE;
+    
+    fh = popen("cat /proc/sys/kernel/random/uuid", "r");
+    if(NK_Nil == fh)
+    {
+        NK_ERROR("popen failed!");
+        return NK_FALSE;
+    }
+    
+    while(fgets(szBuf, sizeof(szBuf), fh))
+    {
+        if(strstr(szBuf, "-"))
+        {
+            snprintf(uuid, nLen, "%s", szBuf);
+            ret = NK_TRUE;
+            break;  // Break only after finding a valid UUID
+        }
+        // Continue looping if no valid UUID found yet
+    }
+    
+    if(fh)
+    {
+        pclose(fh);
+    }
+    
+    // Trim any trailing newline character
+    if(ret)
+    {
+        size_t len = strnlen(uuid, TEMP_MAX_LEN);
+        if(len > 0 && uuid[len-1] == '\n')
+        {
+            uuid[len-1] = '\0';
+        }
+    }
+    
+    return ret;
 }
 
 NK_UInt32 AUTH_Check_Uboot_Custom()
@@ -302,7 +349,7 @@ NK_Int PLAM_AUTH_GetParam(NK_Int nChn, enMSGCMDTYPE enMsgType, NK_PVoid wParam, 
 					NK_Char RawData[8192] = {0};
 					bEfuseReadIDFlag = NK_TRUE;
 					NK_EXPECT_VERBOSE_RETURN_VAL(NK_TRUE == APIS_AUTH_Init(randId, secureDataPath), NK_FALSE);
-					if(strlen(randId) <= 0)
+					if(strnlen(randId, sizeof(randId)) <= 0)
 					{
 						// Get the SE UID or ID from the dev/otp_agtx file
 						if(NK_FALSE == APIS_AUTH_GetOtpData(randId, &dataLen))
@@ -339,7 +386,7 @@ NK_Int PLAM_AUTH_GetParam(NK_Int nChn, enMSGCMDTYPE enMsgType, NK_PVoid wParam, 
 					snprintf((char *)pstAuthInfo->stSData.strUserKey, sizeof(pstAuthInfo->stSData.strUserKey), "%s", (char *)Data.UserKey);
 					snprintf((char *)pstAuthInfo->stSData.strUserUid, sizeof(pstAuthInfo->stSData.strUserUid), "%s", (char *)Data.UserUid);
 					snprintf((char *)pstAuthInfo->stSData.strUserDid, sizeof(pstAuthInfo->stSData.strUserDid), "%s", (char *)Data.UserDid);
-					NK_EXPECT_VERBOSE_RETURN_VAL(strlen(pstAuthInfo->SNumber) > 0, NK_FALSE);
+					NK_EXPECT_VERBOSE_RETURN_VAL(strnlen(pstAuthInfo->SNumber, sizeof(pstAuthInfo->SNumber)) > 0, NK_FALSE);
 					return NK_TRUE;
 				}
 			}
@@ -360,7 +407,7 @@ NK_Int PLAM_AUTH_GetParam(NK_Int nChn, enMSGCMDTYPE enMsgType, NK_PVoid wParam, 
 				NK_ERROR("APIS_AUTH_Init fail!");
 				return NK_FALSE;
 			}
-			if(strlen(randId) <= 0)
+			if(strnlen(randId, sizeof(randId)) <= 0)
 			{
 				nLen = sizeof(randId);
 				if(NK_FALSE == APIS_AUTH_GetOtpData(randId, &nLen)
@@ -371,7 +418,7 @@ NK_Int PLAM_AUTH_GetParam(NK_Int nChn, enMSGCMDTYPE enMsgType, NK_PVoid wParam, 
 			}
 			else
 			{
-				nLen = strlen(pstSocId->szSocID);
+				nLen = strnlen(pstSocId->szSocID, sizeof(pstSocId->szSocID));
 			}
 			memset(pstSocId->szSocID, 0, sizeof(pstSocId->szSocID));
 			memcpy(pstSocId->szSocID, randId, nLen);
@@ -459,7 +506,7 @@ NK_Int PLAM_AUTH_Check(pstAUTH_PARAM pstAuthInfo)
 #if 1
 			NK_Int nChn = 0;
 			NK_PChar text = "Unauthorized";
-			NK_Int text_len = strlen(text);
+			NK_Int text_len = strnlen(text, TEMP_MAX_LEN);
 			for(nChn = 0; nChn < 2; nChn++)
 			{
 

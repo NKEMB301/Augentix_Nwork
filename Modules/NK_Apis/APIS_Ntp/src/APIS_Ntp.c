@@ -32,6 +32,7 @@
 #define NTP_SERVER_PORT  (123)
 #define NTP_CLIENT_PORT (NTP_SERVER_PORT)
 #define NTP_TIMEOUT (1000*1000) //us
+#define TEMP_MAX_LEN 128
 
 #if 0
 typedef struct NtpPack
@@ -433,7 +434,7 @@ NK_Int APIS_NTP_Start(NK_PChar pstSerName, NK_Int nPort, NK_Int minutesWest, NK_
 	}
 	else
 	{
-		if(0 < strlen(pstSerName))
+		if(0 < strnlen(pstSerName, TEMP_MAX_LEN))
 		{
 			snprintf(g_stNtpInfo.strSerName,sizeof(g_stNtpInfo.strSerName),"%s", pstSerName);
 			g_stNtpInfo.bEnableSer = NK_TRUE;

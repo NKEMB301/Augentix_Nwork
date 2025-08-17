@@ -6,7 +6,7 @@
 PLATFORM := AUGENTIX
 
 ############################################
-CROSS_COMPILER = /home/vmukti/toolchain/arm-augentix-linux-uclibcgnueabihf/bin/arm-augentix-linux-uclibcgnueabihf-
+CROSS_COMPILER = arm-augentix-linux-uclibcgnueabihf-
 PLATFORM_COMPILER_NICK = arm_augentix
 LSP_DIR =
 PLATFORM_CORP := Augentix

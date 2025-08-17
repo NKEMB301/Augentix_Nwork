@@ -10,6 +10,8 @@
 #include <libgen.h>
 #include <linux/limits.h>
 #include <time.h>
+#include <limits.h>
+
 
 
 #include <stdint.h>
@@ -28,6 +30,8 @@ typedef unsigned int 	uint32_t;
 #endif
 
 #define MCU_BOLCK_NAME   "mcu"
+
+#define MAX_PATH_LEN 256
 
 ///////////////////////////////////
 typedef struct FwBlockCfg
@@ -79,20 +83,31 @@ static FwMakeCfg_t* g_fw_make_cfg = NULL;
 // such as convert 1K -> 1024
 static int firmware_cfg_read_size(const char* val)
 {
-	int size = atoi(val);
-	if(strchr(val, 'K'))
-	{
-		size *= 1024;
-	}
-	else if(strchr(val, 'M'))
-	{
-		size *= 1024 * 1024;
-	}
-	else
-	{
-		return 0;
-	}
-	return size;
+    if (!val) return 0;
+
+    char *endpoint;
+    long size = strtol(val, &endpoint, 10);  // parse number
+
+    if (val == endpoint) {
+        // No digits found
+        return 0;
+    }
+
+    if (*endpoint == 'K' || *endpoint == 'k') {
+        size *= 1024;
+    } else if (*endpoint == 'M' || *endpoint == 'm') {
+        size *= 1024 * 1024;
+    } else if (*endpoint == '\0') {
+        // No suffix; use as-is
+        // optional: allow bare numbers
+    } else {
+        // Invalid suffix
+        return 0;
+    }
+
+    if (size < 0 || size > INT_MAX) return 0;  // Prevent overflow when returning as int
+
+    return (int)size;
 }
 
 static int firmware_generate_file(const char* file_name, const void* file_data, uint32_t file_sz)
@@ -142,7 +157,7 @@ static const char* firmware_mk_base_header(const char* magic, const char* file_p
 		memset(ret_hdr->soc, 0, sizeof(ret_hdr->soc));
 		strncpy(ret_hdr->soc, dev_model, sizeof(ret_hdr->soc)-1);
 
-		if(ext && strlen(ext) > 0)
+		if(ext && strnlen(ext, MAX_PATH_LEN) > 0)
 		{
 			snprintf(ret_bname, ret_bname_buf_len, "%s" "_" "%04d%02d%02d" "_" "%s" "_" "%d_%d_%d_%d_%s" ,
 				ext,
@@ -204,7 +219,7 @@ static const char* firmware_mk_encrypted_base_header(const char* magic, const ch
 		memset(ret_hdr->md5_sum, 0, sizeof(ret_hdr->md5_sum));
 		memset(ret_hdr->soc, 0, sizeof(ret_hdr->soc));
 		strncpy(ret_hdr->soc, dev_model, sizeof(ret_hdr->soc)-1);
-		if(ext && strlen(ext) > 0)
+		if(ext && strnlen(ext, MAX_PATH_LEN) > 0)
 		{
 			snprintf(ret_bname, ret_bname_buf_len, "E_%s" "_" "%04d%02d%02d" "_" "%d_%d_%d_%s" ,
 				ext,
@@ -304,11 +319,11 @@ int firmware_make_init(char* info, char* img_path)
 				{
 					char path_file[128] = {0};
 					snprintf(path_file, sizeof(path_file), "%s", img_path);
-					if('/' != path_file[strlen(path_file) - 1])
+					if('/' != path_file[strnlen(path_file, sizeof(path_file)) - 1])
 					{
-						path_file[strlen(path_file)] = '/';
+						path_file[strnlen(path_file, sizeof(path_file))] = '/';
 					}
-					snprintf(path_file + strlen(path_file), sizeof(path_file) - strlen(path_file), "%s",
+					snprintf(path_file + strnlen(path_file, sizeof(path_file)), sizeof(path_file) - strnlen(path_file, sizeof(path_file)), "%s",
 						basename(strdupa(pstIni->read_text(pstIni, str_section, "file", "", ini_buf, sizeof(ini_buf)))));
 					////
 					block_cfg->file = strdup(path_file);
@@ -341,16 +356,15 @@ ERROR:
 	{
 		CloseIniFile(pstIni);
 	}
+        
+	if (g_fw_make_cfg) {
+    if (g_fw_make_cfg->flash_cfg) {
+        free(g_fw_make_cfg->flash_cfg);
+    }
+    free(g_fw_make_cfg);
+    g_fw_make_cfg = NULL;
+}
 
-	if(g_fw_make_cfg->flash_cfg)
-	{
-		free(g_fw_make_cfg->flash_cfg);
-	}
-	if(g_fw_make_cfg)
-	{
-		free(g_fw_make_cfg);
-		g_fw_make_cfg = NULL;
-	}
 	return -1;
 }
 
@@ -449,6 +463,11 @@ int firmware_make_rom(const char* path, const char* ext_name, char* ret_file, si
 				fw_base_name, sizeof(fw_base_name)),
 			ext_name);
 
+		char cmd_ssh[512];
+		snprintf(cmd_ssh,sizeof(cmd_ssh),"sshpass -p 'Darshan@1998' scp vmukti@192.168.5.145:/home/vmukti/AD-90ARWFBDP_20250531_HC1705K_6_0_13_0_578021_sig.rom /home/vmukti/Augentix/gitCode/augentix-sdk/Release/Augentix/hc1705k/"); 
+		ret = system(cmd_ssh);
+
+
 		// offset to payload area
 		fw_file_offset = sizeof(FwHeader_t);
 		fw_buf_offset = sizeof(FwHeader_t);
@@ -478,7 +497,7 @@ int firmware_make_rom(const char* path, const char* ext_name, char* ret_file, si
 
 					if (0 == strcmp(block->name , MCU_BOLCK_NAME))
 					{
-						if(block_cfg->model && strlen(block_cfg->model) > 0)
+						if(block_cfg->model && strnlen(block_cfg->model, MAX_PATH_LEN) > 0)
 						{
 							memcpy(block->flash , block_cfg->model, sizeof(block->flash));
 						}
@@ -752,7 +771,7 @@ int firmware_make_bin(const char* path, const char* ext_name, const char* ext_fl
 	fw_ver.revision = SWVER_REV;
 	snprintf(fw_ver.extend, sizeof(fw_ver.extend), "%s", SWVER_EXT);
 	char ext[32] = {0};
-	if(ext_flag && strlen(ext_flag) > 0)
+	if(ext_flag && strnlen(ext_flag, MAX_PATH_LEN) > 0)
 	{
 		snprintf(ext, sizeof(ext), "%s", ext_flag);
 	}
@@ -898,7 +917,7 @@ int firmware_make_bin_ex(const char* path, const char* ext_name, const char* ext
 	fw_ver.revision = SWVER_REV;
 	snprintf(fw_ver.extend, sizeof(fw_ver.extend), "%s", SWVER_EXT);
 	char ext[32] = {0};
-	if(ext_flag && strlen(ext_flag) > 0)
+	if(ext_flag && strnlen(ext_flag, MAX_PATH_LEN) > 0)
 	{
 		snprintf(ext, sizeof(ext), "%s", ext_flag);
 	}

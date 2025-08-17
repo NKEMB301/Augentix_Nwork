@@ -45,6 +45,7 @@ static pthread_mutex_t language_lock;
 	((EN_ISP_SENSOR_SC200AI== nSensorType)   || (EN_ISP_SENSOR_SC450AI== nSensorType))
 #endif
 #define SYSTEM_MAINTENANCE_INTERVAL (24*3600*7)
+#define TEMP_MAX_LEN 256
 
 static NK_Int System_IrcutSoft_Support(NK_Int *bSupport)
 {
@@ -312,13 +313,14 @@ NK_Int NK_SYSTEM_BatteryPct(NK_Boolean bSet, NK_Int * nValue)
 	else
 	{
 		stream = fopen(FILE_BATTERY_PCT,"r");
+		char *endptr;
 		if(stream != NK_Nil)
 		{
 			if(fread(stBuf,sizeof(stBuf),1,stream) <= 0)
 			{
 				goto ERROR;
 			}
-			*nValue = atoi(stBuf);
+			*nValue = strtol(stBuf, &endptr, 10);
 			fclose(stream);
 			if(!access(FILE_BATTERY_PCT,F_OK))
 			{
@@ -492,6 +494,68 @@ NK_Void NK_SYSTEM_RebootWifiPower(NK_Int32 rstTimeMs)
 
 NK_Void NK_SYSTEM_Reboot(NK_Int enModule, NK_Boolean bDestroy)
 {
+	if ((EN_SYS_STATUS_UPGRADE_ON == NK_CONFIG_GetStatus(SYS_STATUS_TYPE_UPGRADE_STATUS))
+		&& (EN_REBOOT_MODULE_UPGRADE != enModule)
+		&& (EN_REBOOT_MODULE_GSM_UPGRADE != enModule)
+		&& (EN_REBOOT_MODULE_GSM_FOTA != enModule))
+	{
+		NK_TRACE("Upgrading not allow reboot!\n");
+		return ;
+	}
+
+	NK_INFO("System reboot %d!", enModule);
+	NK_Int ret;
+#ifndef SUPPORT_BATIPC
+	stCFG_CAPABILITYSETINFO stCfgCapa;
+	memset(&stCfgCapa,0,sizeof(stCFG_CAPABILITYSETINFO));
+	if(NK_CONFIG_GetParam(EN_CFG_CMD_SYS_CAPABILITYSETCFG, &stCfgCapa, sizeof(stCFG_CAPABILITYSETINFO)))
+	{
+		if(stCfgCapa.powerBattery)
+		{
+			NK_Int nPercent = NK_CONFIG_GetStatus(SYS_STATUS_TYPE_BATTERY_PERCENT);
+			nPercent = nPercent - EN_SYS_STATUS_BAT_PERCENT0;
+			NK_SYSTEM_BatteryPct(NK_TRUE, &nPercent);
+		}
+	}
+#endif
+	if(EN_REBOOT_MODULE_RESET != enModule)
+	{
+		BASE_SystemTimeSave();
+		BASE_RebootMsg(enModule);
+		APIS_SOFTPROBE_UpdateKey(NK_SOFTPROBE_SYSTEM, NK_SOFTPROBE_SYSTEM_REBOOT_CNT, "");
+		ret = APIS_SOFTPROBE_Upload(NK_SOFTPROBE_TRIGGER_REBOOT); //
+		NK_TRACE("APIS_SOFTPROBE_Upload ret %d", ret);
+	}
+	APIS_WTG_SetParam(EN_APIS_WTG_STOP, 0);
+#ifndef SUPPORT_BATIPC
+	if(bDestroy)
+	{
+		BASE_Destroy();
+	}
+#endif
+	//tf
+	NK_TRACE("start close TF");
+	NK_TFCARD_SetParam(0, EN_OPT_CMD_SYS_BASE_TFCLOSE, NK_Nil, 0);
+	NK_TRACE("close TF ok");
+#ifdef SUPPORT_BATIPC
+    if(0 != NK_DEVMSG_LPCM_SendMsgDbgVer(NK_DEVMSG_LPCM_SYS_RESET, NK_Nil, 0, NK_True, NK_DEVMSG_WAIT_T, NK_DEVMSG_RTY_CNT))
+    {
+        BASE_RebootMsg(EN_REBOOT_MODULE_HARD_RST);
+        sync();
+        NK_TRACE("Send reset cmd failed, excute hardware reset");
+        usleep(500*1000);//500s
+        NK_SYSTEM_RebootWifiPower(1000);// hardware reset
+    }
+
+    if(enModule != EN_REBOOT_MODULE_NORMAL)
+    {
+#ifdef SUPPORT_GSM
+        __Stress_Test_Exception_Add(STRESSTESS_ITEM_REBOOT);
+#endif
+    }
+
+    sleep(10);//10smcusoc
+#endif
     reboot(RB_AUTOBOOT);
 }
 
@@ -1065,10 +1129,166 @@ static NK_Int NK_SYSTEM_Generate_Maintenance_Time()
 
 	return NK_TRUE;
 }
+
+static NK_Void *WATCHER_Maintenance_Batipc(void * lparam)
+{
+	HTHREAD phThread = (HTHREAD)lparam;
+	NK_PVoid pUserCtx = NK_Nil;
+	NK_WAKUP_REASON_E enWkUpReason = WAKUP_REASON_BUTT;
+	NK_Char strMaintenance[64] = {0};
+	time_t nCurTime = 0;
+	time_t nMaintenance = 0;
+	NK_Boolean bMCUTickSet = NK_False;
+	struct tm tm , *ptm;
+
+	APIS_THR_SetName("maintenance");
+
+	pUserCtx = APIS_THR_GetUserCtx(phThread);
+	if(NK_Nil == pUserCtx)
+	{
+		goto ERROR;
+	}
+
+	enWkUpReason = NK_CONFIG_GetStatus(SYS_STATUS_TYPE_AWAKEN_REASON);
+
+	//
+	NK_METADATA_UpdateBoolean("$.Stat.IsMaintenance" , NK_True);
+
+	//MCUNTP
+	if(WAKUP_REASON_TIME == enWkUpReason)
+	{
+		goto _NEED_MAINTENANCE;
+	}
+
+	//NTPNTP
+	while(APIS_THR_Triger(phThread))
+	{
+		//
+		if(EN_SYS_STATUS_PRODUCT_NET_WIRELESS == NK_CONFIG_GetStatus(SYS_STATUS_TYPE_PRODUCT_NET))
+		{
+			goto ERROR;
+		}
+
+		if(NK_True == NK_CONFIG_GetStatus(SYS_STATUS_TYPE_IS_NTP_SYNC))
+		{
+			break;
+		}
+		sleep(1);
+		continue;
+	}
+
+	//
+	NK_METADATA_GetString("$.System.Maintenance.NextTime" , strMaintenance , sizeof(strMaintenance) , "");
+	if(0 >= strnlen(strMaintenance, sizeof(strMaintenance)))
+	{
+		//
+		NK_SYSTEM_Generate_Maintenance_Time();
+		NK_METADATA_GetString("$.System.Maintenance.NextTime" , strMaintenance , sizeof(strMaintenance) , "");
+
+		bMCUTickSet = NK_True;
+
+		//()
+		if(0 >= strnlen(strMaintenance, sizeof(strMaintenance)))
+		{
+			goto ERROR;
+		}
+	}
+
+	//utc
+	strptime(strMaintenance , "%Y-%m-%d %H:%M:%S", &tm);
+	nMaintenance = mktime(&tm);
+
+	//MCU
+	if((WAKUP_REASON_EXCEPTION_RST == enWkUpReason
+		|| WAKUP_REASON_UPGRADE_RST == enWkUpReason
+		|| WAKUP_REASON_POWERON == enWkUpReason
+		|| WAKUP_REASON_POWERUP == enWkUpReason) && !bMCUTickSet)
+	{
+		nCurTime = time(NULL);
+		NK_SYSTEM_StartTimeWakup(NK_True , nMaintenance - nCurTime);
+	}
+
+	NK_TRACE("MAINTEN_REBOOT at %s", strMaintenance);
+
+	while(APIS_THR_Triger(phThread))
+	{
+		//
+		nCurTime = time(NULL);
+
+		if(nCurTime >= nMaintenance)
+		{
+			goto _NEED_MAINTENANCE;
+		}
+		else
+		{
+			//
+			NK_METADATA_UpdateBoolean("$.Stat.IsMaintenance" , NK_False);
+		}
+
+		sleep(20);
+	}
+
+ERROR:
+	NK_METADATA_UpdateBoolean("$.Stat.IsMaintenance" , NK_False);
+	APIS_THR_Cancel(phThread);
+	return NK_Nil;
+
+_NEED_MAINTENANCE:
+
+	//OTA
+	if(EN_SYS_STATUS_UPGRADE_ON != NK_CONFIG_GetStatus(SYS_STATUS_TYPE_UPGRADE_STATUS))
+	{
+		NK_METADATA_UpdateBoolean("$.Stat.IsMaintenance" , NK_True);
+		NK_METADATA_SaveString("$.System.Maintenance.NextTime" , "");
+		NK_METADATA_SaveBoolean("$.System.UpgradePrompt" , NK_False);
+		NK_SYSTEM_StopTimeWakup();
+
+		NK_INFO( "System Maintenance Check OTA");
+		stSYSOTA stOta;
+		memset(&stOta , 0 , sizeof(stOta));
+		stOta.bUpgrade = NK_True;
+		stOta.bSilent = NK_True;
+		memcpy(stOta.szUrl , NOP_OTA_URL , strnlen(NOP_OTA_URL, TEMP_MAX_LEN));
+
+		if (XAPI_SUCCESS != NK_XAPI_CmdIoctrl(NK_Nil,
+											EN_XAPI_CMD_OTA_REMOTE_UPGARED,
+											0,
+											&stOta,
+											sizeof(stSYSOTA)))
+		{
+			NK_ERROR("EN_XAPI_CMD_OTA_REMOTE_UPGARED failed!");
+		}
+
+		//OTA
+		NK_INFO( "System Maintenance to reboot");
+		NK_SYSTEM_Reboot(EN_REBOOT_MODULE_NORMAL, NK_TRUE);
+
+		sleep(5);
+	}
+	else
+	{
+		NK_METADATA_UpdateBoolean("$.Stat.IsMaintenance" , NK_False);
+		NK_ERROR("upgrading not maintenance");
+	}
+
+	APIS_THR_Cancel(phThread);
+	return NK_Nil;
+}
 #endif
 
 NK_Int _System_Maintenance_Init()
 {
+	//pstCFG_SYSMISCINFO pConfigSystem = NK_CONFIG_GetContext(EN_CFG_CMD_SYS_SYSMISCCFG);
+	//if(NK_TRUE == pConfigSystem->stSystemMaintenance.bEnabled &&
+	//	EN_SYSTEMMAINTENANCE_TYPE_REBOOT == pConfigSystem->stSystemMaintenance.enType)
+	{
+		g_pWtMaintenanceThr = APIS_THR_CreateEx(WATCHER_Maintenance, &g_pWtMaintenanceThr);
+
+		if(NK_Nil == g_pWtMaintenanceThr)
+		{
+			return NK_FALSE;
+		}
+	}
 	return NK_TRUE;
 }
 
@@ -1097,7 +1317,7 @@ static NK_Void * _s_system_iperf3_loop(NK_Void * arg)
 
 	NK_Char strIperfCmd[128] = {0};
 
-	if(0 < strlen(param->strIperfPath))
+	if(0 < strnlen(param->strIperfPath, sizeof(param->strIperfPath)))
 	{
 		//
 		snprintf(strIperfCmd , sizeof(strIperfCmd) , "./%s" , param->strIperfPath);
@@ -1108,8 +1328,8 @@ static NK_Void * _s_system_iperf3_loop(NK_Void * arg)
 		snprintf(strIperfCmd , sizeof(strIperfCmd) , "iperf3");
 	}
 
-	int cur_len = strlen(strIperfCmd);
-	if(0 < strlen(param->strIperfIp))
+	int cur_len = strnlen(strIperfCmd, sizeof(strIperfCmd));
+	if(0 < strnlen(param->strIperfIp, sizeof(param->strIperfIp)))
 	{
 		//client
 		snprintf(strIperfCmd + cur_len, sizeof(strIperfCmd) - cur_len, " -c %s", param->strIperfIp);
@@ -1122,13 +1342,13 @@ static NK_Void * _s_system_iperf3_loop(NK_Void * arg)
 
 	if(param->nIperfPort > 0)
 	{
-		cur_len = strlen(strIperfCmd);
+		cur_len = strnlen(strIperfCmd, sizeof(strIperfCmd));
 		snprintf(strIperfCmd + cur_len, sizeof(strIperfCmd) - cur_len, " -p %d", param->nIperfPort);
 	}
 
 	if(param->nIperfIntervelTime > 0)
 	{
-		cur_len = strlen(strIperfCmd);
+		cur_len = strnlen(strIperfCmd, sizeof(strIperfCmd));
 		snprintf(strIperfCmd + cur_len, sizeof(strIperfCmd) - cur_len, " -t %d", param->nIperfIntervelTime);
 	}
 
@@ -1393,7 +1613,7 @@ static NK_Int  _s_system_init_hardware()
     if(debugParam.bDebug){
         NK_LogV2()->setTerminalLevel(NK_LOG_LV_DEBUG);
     }
-    if(KP2P_DEVICE_VALID_LEN == strlen(debugParam.szDeviceID))
+    if(KP2P_DEVICE_VALID_LEN == strnlen(debugParam.szDeviceID, sizeof(debugParam.szDeviceID)))
     {
         NK_Char szCmd[64] = {0};
         snprintf(szCmd,sizeof(szCmd), "IOTDaemon -S JA%s &", debugParam.szDeviceID);
@@ -1560,15 +1780,18 @@ NK_Int  NK_SYSTEM_SetParam(NK_Int nChn, enSYSCMDTYPE enMsgType, NK_PVoid lParam,
 
 	if(NK_MSGCMP(enMsgType,EN_CFG_CMD_SYS_BASE,EN_CFG_CMD_SYS_BASE_END))
 	{
-		return CFG_SetParam(nChn, enMsgType, lParam, nSize);
+		//return CFG_SetParam(nChn, enMsgType, lParam, nSize);
+		return CFG_SetParam(nChn, (enMSGCMDTYPE)enMsgType, lParam, nSize);
 	}
 	if(NK_MSGCMP(enMsgType,EN_OPT_CMD_SYS_USER_BASE,EN_OPT_CMD_SYS_USER_BASE_END))
 	{
-		return CFG_SetParam(nChn, enMsgType, lParam, nSize);
+		//return CFG_SetParam(nChn, enMsgType, lParam, nSize);
+		return CFG_SetParam(nChn,(enMSGCMDTYPE)enMsgType, lParam, nSize);
 	}
 	if(NK_MSGCMP(enMsgType,EN_OPT_CMD_SYS_BASE_BASE,EN_OPT_CMD_SYS_BASE_BASE_END))
 	{
-		return BASE_SetParam(nChn,enMsgType, lParam, nSize);
+		//return BASE_SetParam(nChn,enMsgType, lParam, nSize);
+		return BASE_SetParam(nChn,(enMSGCMDTYPE)enMsgType, lParam, nSize);
 	}
 	return NK_TRUE;
 }
@@ -1614,7 +1837,9 @@ NK_Int32 NK_SYSTEM_GetUpgradeResult(NK_Void)
 		{
 			fread(&upgradeResult, 1, sizeof(upgradeResult), fp);
 			fclose(fp);
-			nResult = atoi(&upgradeResult);
+			char *endptr;
+			long val = strtol(&upgradeResult, &endptr, 10);
+			nResult = (int)val;
 		}
 		else
 		{
@@ -1635,7 +1860,7 @@ NK_Boolean NK_IsAddedToAPP()
 	{
 		for (i = 0; i < User.nUserCount; i++) {
 			if (0 == strcmp(User.stUser[i].strUserName, "admin")) {
-				if (strlen(User.stUser[i].strUserpaswd) > 0)
+				if (strnlen(User.stUser[i].strUserpaswd, TEMP_MAX_LEN) > 0)
 				{
 					return NK_TRUE;
 				}
@@ -1645,7 +1870,7 @@ NK_Boolean NK_IsAddedToAPP()
 	stCFG_SYSMISCINFO stSysmisc;
 	memset(&stSysmisc, 0 , sizeof(stCFG_SYSMISCINFO));
 	NK_CONFIG_GetParam(EN_CFG_CMD_SYS_SYSMISCCFG, &stSysmisc, sizeof(stCFG_SYSMISCINFO));
-	if(stSysmisc.stMonoply.bMonopoly && strlen(stSysmisc.stMonoply.strDevicePsk) > 0)
+	if(stSysmisc.stMonoply.bMonopoly && strnlen(stSysmisc.stMonoply.strDevicePsk, TEMP_MAX_LEN) > 0)
 	{
 		return NK_TRUE;
 	}
@@ -1674,7 +1899,7 @@ NK_Boolean NK_IsAdminHavePwd()
 	{
 		for (i = 0; i < User.nUserCount; i++) {
 			if (0 == strcmp(User.stUser[i].strUserName, "admin")) {
-				if (strlen(User.stUser[i].strUserpaswd) > 0)
+				if (strnlen(User.stUser[i].strUserpaswd, TEMP_MAX_LEN) > 0)
 				{
 					return NK_TRUE;
 				}
@@ -1684,7 +1909,7 @@ NK_Boolean NK_IsAdminHavePwd()
 	stCFG_SYSMISCINFO stSysmisc;
 	memset(&stSysmisc, 0 , sizeof(stCFG_SYSMISCINFO));
 	NK_CONFIG_GetParam(EN_CFG_CMD_SYS_SYSMISCCFG, &stSysmisc, sizeof(stCFG_SYSMISCINFO));
-	if(stSysmisc.stMonoply.bMonopoly && strlen(stSysmisc.stMonoply.strDevicePsk) > 0)
+	if(stSysmisc.stMonoply.bMonopoly && strnlen(stSysmisc.stMonoply.strDevicePsk, TEMP_MAX_LEN) > 0)
 	{
 		return NK_TRUE;
 	}

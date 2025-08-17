@@ -42,6 +42,10 @@ int wpa_debug_timestamp = 0;
 #define ANDROID_LOG_NAME	"wpa_supplicant"
 #endif /* ANDROID_LOG_NAME */
 
+
+// Declare the function before it's used
+static int my_safe_snprintf(char *buf, size_t size, const char *fmt, va_list args);
+
 static int wpa_to_android_level(int level)
 {
 	if (level == MSG_ERROR)
@@ -61,6 +65,125 @@ static int wpa_to_android_level(int level)
 static FILE *out_file = NULL;
 #endif /* CONFIG_DEBUG_FILE */
 
+#include <stdarg.h>
+#include <stddef.h>
+
+static int my_safe_snprintf(char *buf, size_t size, const char *fmt, va_list args) {
+    size_t pos = 0;
+    int total_len = 0; // To track total characters that would have been written
+
+    if (buf == NULL || size == 0) {
+        // If buf is NULL or size is 0, act like snprintf(buf, 0, ...)
+        size = 0;
+    }
+
+    while (*fmt) {
+        if (*fmt == '%' && *(fmt + 1)) {
+            fmt++;
+            if (*fmt == 's') {
+                const char *str = va_arg(args, const char *);
+                while (str && *str) {
+                    if (pos + 1 < size) buf[pos] = *str;
+                    pos += (pos + 1 < size) ? 1 : 0;
+                    str++;
+                    total_len++;
+                }
+            } else if (*fmt == 'd') {
+                int val = va_arg(args, int);
+                char temp[16];
+                int len = 0;
+                int is_negative = (val < 0);
+
+                if (is_negative) {
+                    val = -val;
+                }
+
+                // Convert integer to string in reverse
+                do {
+                    temp[len++] = '0' + (val % 10);
+                    val /= 10;
+                } while (val && len < (int)sizeof(temp) - 1);
+
+                if (is_negative) {
+                    temp[len++] = '-';
+                }
+
+                // Copy in correct order
+                while (len--) {
+                    if (pos + 1 < size) buf[pos] = temp[len];
+                    pos += (pos + 1 < size) ? 1 : 0;
+                    total_len++;
+                }
+            } else {
+                // Unsupported specifier, write as literal
+                if (pos + 1 < size) buf[pos] = '%';
+                pos += (pos + 1 < size) ? 1 : 0;
+                total_len++;
+
+                if (pos + 1 < size) buf[pos] = *fmt;
+                pos += (pos + 1 < size) ? 1 : 0;
+                total_len++;
+            }
+        } else {
+            if (pos + 1 < size) buf[pos] = *fmt;
+            pos += (pos + 1 < size) ? 1 : 0;
+            total_len++;
+        }
+        fmt++;
+    }
+
+    if (size > 0 && buf != NULL) {
+        buf[(pos < size) ? pos : size - 1] = '\0';
+    }
+
+    return total_len;
+}
+/*
+static int my_safe_snprintf(char *buf, size_t size, const char *fmt, va_list args) {
+    size_t pos = 0;
+
+    while (*fmt && pos < size - 1) {
+        if (*fmt == '%' && *(fmt + 1)) {
+            fmt++;
+            if (*fmt == 's') {
+                const char *str = va_arg(args, const char *);
+                while (*str && pos < size - 1) {
+                    buf[pos++] = *str++;
+                }
+            } else if (*fmt == 'd') {
+                int val = va_arg(args, int);
+                char temp[16];
+                int len = 0;
+
+                // Convert integer to string
+                if (val < 0) {
+                    if (pos < size - 1) buf[pos++] = '-';
+                    val = -val;
+                }
+
+                do {
+                    temp[len++] = '0' + (val % 10);
+                    val /= 10;
+                } while (val && len < 15);
+
+                while (len-- && pos < size - 1) {
+                    buf[pos++] = temp[len];
+                }
+            } else {
+                // Unsupported specifier: treat as literal
+                if (pos < size - 1) buf[pos++] = '%';
+                if (pos < size - 1) buf[pos++] = *fmt;
+            }
+        } else {
+            buf[pos++] = *fmt;
+        }
+        fmt++;
+    }
+
+    buf[pos] = '\0';
+    return pos;
+}
+*/
 
 void wpa_debug_print_timestamp(void)
 {
@@ -613,7 +736,7 @@ void wpa_msg(void *ctx, int level, const char *fmt, ...)
 	char prefix[130];
 
 	va_start(ap, fmt);
-	buflen = vsnprintf(NULL, 0, fmt, ap) + 1;
+	buflen = my_safe_snprintf(NULL, 0, fmt, ap) + 1;
 	va_end(ap);
 
 	buf = os_malloc(buflen);
@@ -633,7 +756,7 @@ void wpa_msg(void *ctx, int level, const char *fmt, ...)
 				prefix[0] = '\0';
 		}
 	}
-	len = vsnprintf(buf, buflen, fmt, ap);
+	len = my_safe_snprintf(buf, buflen, fmt, ap);
 	va_end(ap);
 	wpa_printf(level, "%s%s", prefix, buf);
 	if (wpa_msg_cb)
@@ -653,7 +776,7 @@ void wpa_msg_ctrl(void *ctx, int level, const char *fmt, ...)
 		return;
 
 	va_start(ap, fmt);
-	buflen = vsnprintf(NULL, 0, fmt, ap) + 1;
+	buflen = my_safe_snprintf(NULL, 0, fmt, ap) + 1;
 	va_end(ap);
 
 	buf = os_malloc(buflen);
@@ -663,7 +786,7 @@ void wpa_msg_ctrl(void *ctx, int level, const char *fmt, ...)
 		return;
 	}
 	va_start(ap, fmt);
-	len = vsnprintf(buf, buflen, fmt, ap);
+	len = my_safe_snprintf(buf, buflen, fmt, ap);
 	va_end(ap);
 	wpa_msg_cb(ctx, level, WPA_MSG_PER_INTERFACE, buf, len);
 	bin_clear_free(buf, buflen);
@@ -678,7 +801,7 @@ void wpa_msg_global(void *ctx, int level, const char *fmt, ...)
 	int len;
 
 	va_start(ap, fmt);
-	buflen = vsnprintf(NULL, 0, fmt, ap) + 1;
+	buflen = my_safe_snprintf(NULL, 0, fmt, ap) + 1;
 	va_end(ap);
 
 	buf = os_malloc(buflen);
@@ -688,7 +811,7 @@ void wpa_msg_global(void *ctx, int level, const char *fmt, ...)
 		return;
 	}
 	va_start(ap, fmt);
-	len = vsnprintf(buf, buflen, fmt, ap);
+	len = my_safe_snprintf(buf, buflen, fmt, ap);
 	va_end(ap);
 	wpa_printf(level, "%s", buf);
 	if (wpa_msg_cb)
@@ -708,7 +831,7 @@ void wpa_msg_global_ctrl(void *ctx, int level, const char *fmt, ...)
 		return;
 
 	va_start(ap, fmt);
-	buflen = vsnprintf(NULL, 0, fmt, ap) + 1;
+	buflen = my_safe_snprintf(NULL, 0, fmt, ap) + 1;
 	va_end(ap);
 
 	buf = os_malloc(buflen);
@@ -718,7 +841,7 @@ void wpa_msg_global_ctrl(void *ctx, int level, const char *fmt, ...)
 		return;
 	}
 	va_start(ap, fmt);
-	len = vsnprintf(buf, buflen, fmt, ap);
+	len = my_safe_snprintf(buf, buflen, fmt, ap);
 	va_end(ap);
 	wpa_msg_cb(ctx, level, WPA_MSG_GLOBAL, buf, len);
 	bin_clear_free(buf, buflen);
@@ -733,7 +856,7 @@ void wpa_msg_no_global(void *ctx, int level, const char *fmt, ...)
 	int len;
 
 	va_start(ap, fmt);
-	buflen = vsnprintf(NULL, 0, fmt, ap) + 1;
+	buflen = my_safe_snprintf(NULL, 0, fmt, ap) + 1;
 	va_end(ap);
 
 	buf = os_malloc(buflen);
@@ -743,7 +866,7 @@ void wpa_msg_no_global(void *ctx, int level, const char *fmt, ...)
 		return;
 	}
 	va_start(ap, fmt);
-	len = vsnprintf(buf, buflen, fmt, ap);
+	len = my_safe_snprintf(buf, buflen, fmt, ap);
 	va_end(ap);
 	wpa_printf(level, "%s", buf);
 	if (wpa_msg_cb)
@@ -760,7 +883,7 @@ void wpa_msg_global_only(void *ctx, int level, const char *fmt, ...)
 	int len;
 
 	va_start(ap, fmt);
-	buflen = vsnprintf(NULL, 0, fmt, ap) + 1;
+	buflen = my_safe_snprintf(NULL, 0, fmt, ap) + 1;
 	va_end(ap);
 
 	buf = os_malloc(buflen);
@@ -770,7 +893,7 @@ void wpa_msg_global_only(void *ctx, int level, const char *fmt, ...)
 		return;
 	}
 	va_start(ap, fmt);
-	len = vsnprintf(buf, buflen, fmt, ap);
+	len = my_safe_snprintf(buf, buflen, fmt, ap);
 	va_end(ap);
 	wpa_printf(level, "%s", buf);
 	if (wpa_msg_cb)
@@ -799,7 +922,7 @@ void hostapd_logger(void *ctx, const u8 *addr, unsigned int module, int level,
 	int len;
 
 	va_start(ap, fmt);
-	buflen = vsnprintf(NULL, 0, fmt, ap) + 1;
+	buflen = my_safe_snprintf(NULL, 0, fmt, ap) + 1;
 	va_end(ap);
 
 	buf = os_malloc(buflen);
@@ -809,7 +932,7 @@ void hostapd_logger(void *ctx, const u8 *addr, unsigned int module, int level,
 		return;
 	}
 	va_start(ap, fmt);
-	len = vsnprintf(buf, buflen, fmt, ap);
+	len = my_safe_snprintf(buf, buflen, fmt, ap);
 	va_end(ap);
 	if (hostapd_logger_cb)
 		hostapd_logger_cb(ctx, addr, module, level, buf, len);

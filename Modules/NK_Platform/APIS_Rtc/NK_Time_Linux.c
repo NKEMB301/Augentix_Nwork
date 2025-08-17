@@ -1,5 +1,6 @@
 
 #include "NK_Export.h"
+#include <ctype.h>
 
 #define DST_FORMAT_WITH_WEEK	"%s%c%02d:%02d,M%d.%d.%d/%02d:%02d,M%d.%d.%d/%02d:%02d"
 #define TZ_FORMAT_WITH_WEEK		"%s%c%02d:%02d"DST_FORMAT_WITH_WEEK
@@ -122,96 +123,150 @@ int NK_Time_Summer_Is(time_t ptime,int *IntTime)
 // return an hour offset formated as +/- offset hour x 100 + offset minutes
 int NK_Time_TzGet()
 {
-	char tz[32] = {""};
-	int hour = 0, min = 0;
-	char sign = '+';
-	int gmt = 0;
+    char tz[32] = {""};
+    int hour = 0, min = 0;
+    char sign = '+';
+    int gmt = 0;
 
-	snprintf(tz, sizeof(tz), "%s", getenv("TZ"));
-	if(3 == sscanf(tz, "CST%c%d:%d", &sign, &hour, &min)){
-		gmt = hour * 100 + min;
-		if('+' == sign){
-			gmt *= -1;
-		}
-	}
-	return gmt;
+    snprintf(tz, sizeof(tz), "%s", getenv("TZ"));
+
+    // Expected format: "CST+HH:MM" or "CST-HH:MM"
+    if (tz[0] == 'C' && tz[1] == 'S' && tz[2] == 'T')
+    {
+        sign = tz[3];
+        if (sign == '+' || sign == '-')
+        {
+            // Parse hour
+            if (tz[4] >= '0' && tz[4] <= '9' && tz[5] >= '0' && tz[5] <= '9' && tz[6] == ':'
+                && tz[7] >= '0' && tz[7] <= '9' && tz[8] >= '0' && tz[8] <= '9')
+            {
+                hour = (tz[4] - '0') * 10 + (tz[5] - '0');
+                min = (tz[7] - '0') * 10 + (tz[8] - '0');
+
+                gmt = hour * 100 + min;
+                if (sign == '+')
+                {
+                    gmt = -gmt;
+                }
+            }
+        }
+    }
+
+    return gmt;
 }
+
 
 // an hour offset formated as +/- offset hour x 100 + offset minutes
 int NK_Time_TzSet(int gmt)
 {
-	if(gmt >= -1200 && gmt <= 1300){
-		int const hour = abs(gmt) / 100;
-		int const min = abs(gmt) % 100;
+    if (gmt >= -1200 && gmt <= 1300) {
+        int const hour = abs(gmt) / 100;
+        int const min = abs(gmt) % 100;
 
-		if(min >= 0 && min < 60){
+        if (min >= 0 && min < 60) {
+            char text[32] = {""};
+            char dstStr[64] = {0};
+            struct timezone tz;
+            tz.tz_minuteswest = -1 * ((gmt >= 0 ? 1 : -1) * (hour * 60 + min));
+            tz.tz_dsttime = 0;
 
-			char text[32] = {""};
-			char dstStr[64] = {0};
-			struct timezone tz;
-			tz.tz_minuteswest = -1 * ((gmt >= 0 ? 1 : -1) * (hour * 60 + min));
-			tz.tz_dsttime = 0;
-			snprintf(text, sizeof(text), "CST%c%02d:%02d", gmt <= 0 ? '+' : '-',  hour, min); // opposite to GMT
-			char *dstPoint = NULL;
-			int h, m, stdOffset, dstOffset;
-			char sign;
+            // opposite to GMT sign
+            snprintf(text, sizeof(text), "CST%c%02d:%02d", gmt <= 0 ? '+' : '-', hour, min);
 
-			if(snprintf(dstStr, sizeof(dstStr), "%s", getenv("TZ")) > strlen("CST-08:00") && sscanf(dstStr, "CST%c%d:%d", &sign, &h, &m) == 3){
-				NK_INFO("source TZ : %s\n", dstStr);
-				stdOffset = h * 60 + m;
-				if(sign == '+'){
-					stdOffset = -stdOffset;
-				}
-				dstPoint = dstStr + strlen("CST-08:00");
-				if((gmt < 0 && stdOffset == -(hour * 60 + min)) || (gmt >= 0 && stdOffset == (hour * 60 + min))){
-					NK_INFO("std offset is same(%d:%s%d)\n",  stdOffset, gmt >= 0 ? "\0" : "-", hour * 60 + min);
-					snprintf(text, sizeof(text), "%s", dstPoint);
-					memcpy(dstStr, text, sizeof(text));
-					dstPoint = dstStr;
-				}
-				else{
-					if(sscanf(dstPoint, "DST%c%d:%d", &sign, &h, &m) == 3 && (dstPoint = strstr(dstStr, ",M")) != NULL){
-						dstOffset = h * 60 + m;
-						if(sign == '+'){
-							dstOffset = -dstOffset;
-						}
-						dstOffset = dstOffset - stdOffset;	//old DST offset
-						NK_INFO("source DST offset(%d)\n", dstOffset);
+            char *dstPoint = NULL;
+            int h = 0, m = 0, stdOffset = 0, dstOffset = 0;
+            char sign = 0;
 
-						stdOffset = hour * 60 + min;
-						if(gmt <= 0){
-							stdOffset = -stdOffset;
-						}
-						dstOffset = stdOffset + dstOffset;	//new DST offset
-						NK_INFO("new DST offset(%d)\n", dstOffset);
-						h = abs(dstOffset) / 60;
-						m = abs(dstOffset) % 60;
-						sign = (dstOffset <= 0) ? '+' : '-';
-						snprintf(text, sizeof(text), "DST%c%02d:%02d%s", sign, h, m, dstPoint);
-						memcpy(dstStr, text, sizeof(text));
-						dstPoint = dstStr;
-					}
-					else{
-						dstPoint = NULL;
-					}
-				}
-			}
-			snprintf(text, sizeof(text), "CST%c%02d:%02d%s", gmt <= 0 ? '+' : '-',	hour, min, dstPoint != NULL ? dstPoint : "\0"); // opposite to GMT
-			NK_INFO("set TZ(%s)\n", text);
-			setenv("TZ", text, 1);
-			tzset();
-			FILE *fp1;
-			char cmd[64];
-			snprintf(cmd, sizeof(cmd), "echo %s > /tmp/TZ", text);
-			fp1 = popen(cmd, "r");
-			if(fp1)
-			{
-				pclose(fp1);
-			}
-		}
-	}
+            if (snprintf(dstStr, sizeof(dstStr), "%s", getenv("TZ")) > (int)strnlen("CST-08:00", sizeof("CST-08:00"))) {
+                // parse "CST%c%d:%d"
+                if (dstStr[0] == 'C' && dstStr[1] == 'S' && dstStr[2] == 'T') {
+                    sign = dstStr[3];
+                    if ((sign == '+' || sign == '-') &&
+                        isdigit((unsigned char)dstStr[4]) && isdigit((unsigned char)dstStr[5]) &&
+                        dstStr[6] == ':' &&
+                        isdigit((unsigned char)dstStr[7]) && isdigit((unsigned char)dstStr[8])) {
 
-	return 0;
+                        h = (dstStr[4] - '0') * 10 + (dstStr[5] - '0');
+                        m = (dstStr[7] - '0') * 10 + (dstStr[8] - '0');
+
+                        stdOffset = h * 60 + m;
+                        if (sign == '+') {
+                            stdOffset = -stdOffset;
+                        }
+
+                        dstPoint = dstStr + strnlen("CST-08:00", sizeof("CST-08:00"));
+
+                        if ((gmt < 0 && stdOffset == -(hour * 60 + min)) ||
+                            (gmt >= 0 && stdOffset == (hour * 60 + min))) {
+                            // std offset is same
+                            snprintf(text, sizeof(text), "%s", dstPoint);
+                            memcpy(dstStr, text, sizeof(text));
+                            dstPoint = dstStr;
+                        }
+                        else {
+                            // try parse DST from dstPoint
+                            if (dstPoint[0] == 'D' && dstPoint[1] == 'S' && dstPoint[2] == 'T') {
+                                sign = dstPoint[3];
+                                if ((sign == '+' || sign == '-') &&
+                                    isdigit((unsigned char)dstPoint[4]) && isdigit((unsigned char)dstPoint[5]) &&
+                                    dstPoint[6] == ':' &&
+                                    isdigit((unsigned char)dstPoint[7]) && isdigit((unsigned char)dstPoint[8])) {
+
+                                    h = (dstPoint[4] - '0') * 10 + (dstPoint[5] - '0');
+                                    m = (dstPoint[7] - '0') * 10 + (dstPoint[8] - '0');
+
+                                    dstOffset = h * 60 + m;
+                                    if (sign == '+') {
+                                        dstOffset = -dstOffset;
+                                    }
+
+                                    char *commaM = strstr(dstStr, ",M");
+                                    if (commaM != NULL) {
+                                        dstOffset = dstOffset - stdOffset;    // old DST offset
+
+                                        stdOffset = hour * 60 + min;
+                                        if (gmt <= 0) {
+                                            stdOffset = -stdOffset;
+                                        }
+                                        dstOffset = stdOffset + dstOffset;    // new DST offset
+
+                                        h = abs(dstOffset) / 60;
+                                        m = abs(dstOffset) % 60;
+                                        sign = (dstOffset <= 0) ? '+' : '-';
+
+                                        snprintf(text, sizeof(text), "DST%c%02d:%02d%s", sign, h, m, commaM);
+                                        memcpy(dstStr, text, sizeof(text));
+                                        dstPoint = dstStr;
+                                    }
+                                    else {
+                                        dstPoint = NULL;
+                                    }
+                                }
+                            }
+                            else {
+                                dstPoint = NULL;
+                            }
+                        }
+                    }
+                }
+            }
+
+            snprintf(text, sizeof(text), "CST%c%02d:%02d%s", gmt <= 0 ? '+' : '-', hour, min,
+                     dstPoint != NULL ? dstPoint : "");
+            setenv("TZ", text, 1);
+            tzset();
+
+            // Save to /tmp/TZ file
+            char cmd[64];
+            snprintf(cmd, sizeof(cmd), "echo %s > /tmp/TZ", text);
+            FILE *fp1 = popen(cmd, "r");
+            if (fp1) {
+                pclose(fp1);
+            }
+        }
+    }
+
+    return 0;
 }
 
 int NK_Time_DstSet(int dst_offset, //minute
@@ -220,23 +275,47 @@ int NK_Time_DstSet(int dst_offset, //minute
 {
 	char text[64];
 	int std_offset = 0;
-	int h, m;
-	char sign;
-	int tmp = strlen("CST-08:00");
+	int h = 0, m = 0;
+	char sign = 0;
+	int tmp = strnlen("CST-08:00", sizeof("CST-08:00"));
 
 	if(!((dst_offset == 0) || (dst_offset == 30) || (dst_offset == 45) || (dst_offset == 60) || (dst_offset == 90) || (dst_offset == 120))){
 		return -1;
 	}
 
-	if(snprintf(text, sizeof(text), "%s", getenv("TZ")) >= tmp && sscanf(text, "CST%c%d:%d", &sign, &h, &m) == 3){
-		NK_INFO("source TZ : %s\n", text);
-		std_offset = h * 60 + m;
-		if(sign == '+'){
-			std_offset = -std_offset;
+	if (snprintf(text, sizeof(text), "%s", getenv("TZ")) >= tmp) {
+		// parse "CST%c%d:%d" manually from text
+		if (text[0] == 'C' && text[1] == 'S' && text[2] == 'T') {
+			sign = text[3];
+			if ((sign == '+' || sign == '-') &&
+			    isdigit((unsigned char)text[4]) && isdigit((unsigned char)text[5]) &&
+			    text[6] == ':' &&
+			    isdigit((unsigned char)text[7]) && isdigit((unsigned char)text[8])) {
+
+				h = (text[4] - '0') * 10 + (text[5] - '0');
+				m = (text[7] - '0') * 10 + (text[8] - '0');
+
+				std_offset = h * 60 + m;
+				if (sign == '+') {
+					std_offset = -std_offset;
+				}
+			} else {
+				// parsing failed
+				if(strnlen(text, sizeof(text)) == tmp && dst_offset == 0){
+					return 0;
+				}
+				return -1;
+			}
+		} else {
+			// invalid format
+			if(strnlen(text, sizeof(text)) == tmp && dst_offset == 0){
+				return 0;
+			}
+			return -1;
 		}
-	}
-	else{
-		if(strlen(text) == tmp && dst_offset == 0){
+	} else {
+		// getenv("TZ") too short or missing
+		if(strnlen(text, sizeof(text)) == tmp && dst_offset == 0){
 			return 0;
 		}
 		return -1;

@@ -13,6 +13,7 @@
 #define NK_MAX_NAME_SHARE	(36)
 #define NK_MAX_NAME_LEN		(12)
 
+#define TEMP_MAX_LEN 256
 typedef struct _MEDIABUF_USER_ATTR
 {
 	int pool_ch;
@@ -412,7 +413,7 @@ int MEDIABUF_lookup_byname(const char* name)
 	for(i = 0; i < MEDIABUF_MAX_POOL_REF; ++i){
 		if(_p_media_buf->pools[i]){
 			const char* pool_name = MEDIAPOOL_preferred_name(_p_media_buf->pools[i]);
-			if(0 == strcmp(pool_name, pName) && strlen(pool_name) == strlen(pName)){
+			if(0 == strcmp(pool_name, pName) && strnlen(pool_name, TEMP_MAX_LEN) == strnlen(pName, TEMP_MAX_LEN)){
 				// bingo!!
 				return i;
 			}
@@ -422,7 +423,7 @@ int MEDIABUF_lookup_byname(const char* name)
 	for(i = 0; i < MEDIABUF_MAX_POOL_REF; ++i){
 		if(_p_media_buf->pools[i]){
 			const char* pool_name = MEDIAPOOL_alternate_name(_p_media_buf->pools[i]);
-			if(0 == strcmp(pool_name, pName) && strlen(pool_name) == strlen(pName)){
+			if(0 == strcmp(pool_name, pName) && strnlen(pool_name, TEMP_MAX_LEN) == strnlen(pName, TEMP_MAX_LEN)){
 				// bingo!!
 				return i;
 			}
@@ -818,7 +819,7 @@ int MEDIABUF_lookup_byname(const char* name)
 	for(i = 0; i < MEDIABUF_MAX_POOL_REF; ++i){
 		if(_p_media_buf->pools[i]){
 			const char* pool_name = NK_MEDIABUFFER_name(_p_media_buf->pools[i]);
-			if(0 == strcmp(pool_name, pName) && strlen(pool_name) == strlen(pName)){
+			if(0 == strcmp(pool_name, pName) && strnlen(pool_name, TEMP_MAX_LEN) == strnlen(pName, TEMP_MAX_LEN)){
 				// bingo!!
 				return i;
 			}

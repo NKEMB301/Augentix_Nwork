@@ -14,6 +14,8 @@
 #include <pthread.h>
 #include "NK_Export.h"
 
+#define TEMP_MAX_LEN 256
+
 static int _serial_Set(int fd)
 {
 	struct termios pts;
@@ -155,7 +157,7 @@ int NK_GSM_Serial_read_buf(int fd, char *buf, int len, int timeout)
 			}
 		}
 	}
-	if(strlen(buf) > 0)
+	if(strnlen(buf, TEMP_MAX_LEN) > 0)
 	{
 		tcflush(fd, TCIFLUSH);
 		return sum;
@@ -261,7 +263,7 @@ int NK_GsmSerial_Write(const char *szCmd)
 	{
 		return -1;
 	}
-	return NK_GSM_Serial_Write_Buf(thiz->nDevFd, szCmd, strlen(szCmd));
+	return NK_GSM_Serial_Write_Buf(thiz->nDevFd, szCmd, strnlen(szCmd, TEMP_MAX_LEN));
 }
 
 int NK_GsmSerial_Read(char *rspBuf, int nSize, int nTimeout)
@@ -325,7 +327,7 @@ int NK_GsmSerial_Cmd(const char *szCmd, char *rspBuf, int nSize, int nTimeout, b
 	{
 		memset(rspBuf, 0, nSize);
 		pthread_mutex_lock(&thiz->lock);
-		if(NK_GSM_Serial_Write_Buf(thiz->nDevFd, szCmd, strlen(szCmd)) > 0)
+		if(NK_GSM_Serial_Write_Buf(thiz->nDevFd, szCmd, strnlen(szCmd, TEMP_MAX_LEN)) > 0)
 		{
 			nRet = NK_GSM_Serial_read_buf(thiz->nDevFd, rspBuf, nSize, nTimeout);
 			if(nRet > 0)

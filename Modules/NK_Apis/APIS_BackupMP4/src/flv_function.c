@@ -115,7 +115,7 @@ static NK_Int __flv_foreach_visit(stENCBUFATTR *pHeader, NK_PByte pFrame, NK_PVo
         stFlv.pContext = pSession->pContext;
 
         //send http header
-        fnCallback(pSession->pContext, ok_code, strlen(ok_code));
+        fnCallback(pSession->pContext, ok_code, strnlen(ok_code, sizeof(ok_code)));
 
         if (NK_Nil != (pSession->ctx.handle = pSession->ctx.muxer.muxer_open(&stFlv))){
             NK_INFO("muxer v:%d @%dx%dx%dfps", stFlv.enVideoType, stFlv.iWidth, stFlv.iHeight, stFlv.iFps);

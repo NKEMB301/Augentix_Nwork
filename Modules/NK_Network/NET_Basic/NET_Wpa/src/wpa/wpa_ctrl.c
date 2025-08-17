@@ -370,7 +370,8 @@ struct wpa_ctrl * wpa_ctrl_open(const char *ctrl_path)
 #endif /* CONFIG_CTRL_IFACE_UDP_IPV6 */
 
 		if (port) {
-			port_id = atoi(&port[1]);
+			char *endptr;
+			port_id = (int)strtol(&port[1], &endptr, 10);
 			port[0] = '\0';
 		} else
 			port_id = WPA_CTRL_IFACE_PORT;

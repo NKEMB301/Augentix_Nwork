@@ -2,6 +2,7 @@
 
 #define NK_PRODUCTDATA_PATH 			"/etc/jffs2/pdResult.dat"
 #define NK_PRODUCTION_DATA_MAX_SIZE		(16 * 1024)
+#define TEMP_MAX_LEN 256
 
 static NK_Boolean _IsAccess(NK_Char *pFile)
 {
@@ -176,7 +177,7 @@ NK_Int NK_SYSTEM_Write_ProductData(NK_Int enType, NK_Char *pData, NK_Int nLen)
 
 	if(enType == EN_PRO_DATA_TYPE_ALL)
 	{
-		_ProductData_WriteFile(pData, strlen(pData));
+		_ProductData_WriteFile(pData, strnlen(pData, TEMP_MAX_LEN));
 	}
 	else
 	{
@@ -234,7 +235,7 @@ NK_Int NK_SYSTEM_Write_ProductData(NK_Int enType, NK_Char *pData, NK_Int nLen)
 			snprintf(pDataBuf, nSize, "%s", out);
 			free(out);
 		}
-		_ProductData_WriteFile(pDataBuf, strlen(pDataBuf));
+		_ProductData_WriteFile(pDataBuf, strnlen(pDataBuf, TEMP_MAX_LEN));
 	}
 	nRet = 0;
 _ERROR_RETURN:
@@ -295,7 +296,7 @@ NK_Int NK_SYSTEM_Read_ProductData(NK_Int enType, NK_Char *pData, NK_Int nLen)
 			goto _ERROR_RETURN;
 		}
 		_Enum_ToStrType(enType, szType, sizeof(szType));
-		if(strlen(szType) <= 0)
+		if(strnlen(szType, sizeof(szType)) <= 0)
 		{
 			NK_ERROR("unknown type!");
 			nRet = -1;

@@ -11,6 +11,7 @@
 #define CGI_NETAPI	"/NetAPI/"
 
 #define MAX_APS_NUM (15)
+#define TEMP_MAX_LEN 256
 
 static void* _rebootResetThr(void * lparam)
 {
@@ -92,7 +93,7 @@ static NK_Int __s_System(NK_Int id, NK_Char *szInJson, NK_Char *szOutJson, NK_In
         NK_Char mode[32] = {0};
         NK_Int netMode = 0;
         NK_METADATA_GetString("$.System.NetworkMode", mode, sizeof(mode), "");
-        NK_EXPECT_VERBOSE_JUMP(strlen(mode) > 1, __exit);
+        NK_EXPECT_VERBOSE_JUMP(strnlen(mode, sizeof(mode)) > 1, __exit);
     }
     if ((NK_True == NK_PREFIX_STREQ(p, "$.System.WorkMode.SleepDuration"))
             || (NK_Nil != NK_JSON_GetItemOnPath(j, "$.WorkMode.SleepDuration")))
@@ -366,7 +367,7 @@ static NK_Int __s_Protocol(NK_Int id, NK_Char *szInJson, NK_Char *szOutJson, NK_
         {
             NK_Char szUrl[256] = {0};
             NK_METADATA_GetString("$.Protocol.RTMPClinet.Url", szUrl, sizeof(szUrl), "");
-            if(strlen(szUrl) > 0)
+            if(strnlen(szUrl, sizeof(szUrl)) > 0)
             {
                 NK_METADATA_SaveAndSetUInt32("$.Video.Input[0].Venc[1].FrameGop", NK_METADATA_GetUInt32("$.Video.Input[0].Venc[1].FrameRate", 15) * 2, "*");
                 NK_METADATA_SaveAndSetUInt32("$.Video.Input[0].Venc[1].EncodeType", EN_ENCODE_H264, "*");
@@ -1499,7 +1500,7 @@ static NK_Int __s_R_TFManager(NK_Int id, NK_Char *szInJson, NK_Char *szOutJson, 
                         EN_XAPI_CMD_SYSFUN_SYSTEM_TFCARDEVENT,
                         0,
                         pStrVal,
-                        strlen(pStrVal)))
+                        strnlen(pStrVal, TEMP_MAX_LEN)))
         {
             NK_ERROR("set EN_XAPI_CMD_SYSFUN_SYSTEM_TFCARDEVENT failed!");
         }
@@ -1579,14 +1580,14 @@ static NK_Int __s_R_CheckRecDay(NK_Int id, NK_Char *szInJson, NK_Char *szOutJson
 							/* ["2022-01-0x4","2022-12-0x30000000"]
 							 * 0x30000000129/30
 							*/
-                            snprintf(ts_dateinfo + strlen(ts_dateinfo), sizeof(ts_dateinfo) - strlen(ts_dateinfo), "[");
+                            snprintf(ts_dateinfo + strnlen(ts_dateinfo, sizeof(ts_dateinfo)), sizeof(ts_dateinfo) - strnlen(ts_dateinfo, sizeof(ts_dateinfo)), "[");
 							for(month = 0; month < 12; month++)
 							{
 								if(iRet[month] > 0)
 								{
 									year = now_date.tm_mon >= month ? current_year : current_year - 1;
 									snprintf(szDateInfo, sizeof(szDateInfo), "\"%d-%02d-%#x\",", year, month + 1, iRet[month]);
-									snprintf(ts_dateinfo + strlen(ts_dateinfo), sizeof(ts_dateinfo) - strlen(ts_dateinfo), "%s", szDateInfo);
+									snprintf(ts_dateinfo + strnlen(ts_dateinfo, sizeof(ts_dateinfo)), sizeof(ts_dateinfo) - strnlen(ts_dateinfo, sizeof(ts_dateinfo)), "%s", szDateInfo);
 								}
 							}
 							char *p = strrchr(ts_dateinfo, ',');
@@ -1891,7 +1892,7 @@ static NK_Int __s_R_APInfoGet(NK_Int id, NK_Char *szInJson, NK_Char *szOutJson, 
             {
                 NK_JSON_AddItemToArray(pJsonTmp, hotSpotList);
                 NK_Size nSize = sizeof(encodeSsid);
-                NK_Base64_Encode(pstWifiHotSpotList->stHotspotInfo[i].strEssID, strlen(pstWifiHotSpotList->stHotspotInfo[i].strEssID),
+                NK_Base64_Encode(pstWifiHotSpotList->stHotspotInfo[i].strEssID, strnlen(pstWifiHotSpotList->stHotspotInfo[i].strEssID, TEMP_MAX_LEN),
                 encodeSsid, &nSize);
                 NK_JSON_AddStringToObject(hotSpotList, "SSID", encodeSsid);
                 NK_JSON_AddNumberToObject(hotSpotList, "RSSI", pstWifiHotSpotList->stHotspotInfo[i].nDBm + 100);
@@ -1960,7 +1961,7 @@ static NK_Int __s_R_SwitchStation(NK_Int id, NK_Char *szInJson, NK_Char *szOutJs
 
     NK_Base64_Decode(pStrVal, szSsid, &nMaxSize);
     NK_Base64_Decode(pStrVal_Ex, szPsk, &nMaxSize_ex);
-    NK_EXPECT_VERBOSE_JUMP(0 < strlen(szSsid), __exit);
+    NK_EXPECT_VERBOSE_JUMP(0 < strnlen(szSsid, sizeof(szSsid)), __exit);
     snprintf(netInfo.stWifi[0]._Station.essid, sizeof(netInfo.stWifi[0]._Station.essid), "%s", szSsid);
     snprintf(netInfo.stWifi[0]._Station.passphrase, sizeof(netInfo.stWifi[0]._Station.passphrase), "%s", szPsk);
 
@@ -2040,7 +2041,7 @@ static NK_Int __s_R_ModifyNetWork(NK_Int id, NK_Char *szInJson, NK_Char *szOutJs
     IP = NK_JSON_GetItemOnPath(Json_Root, "$.IP");
     NK_EXPECT_VERBOSE_JUMP(NK_Nil != IP, __exit);
     if(NK_Nil != (pStrVal = NK_JSON_GetString(IP, ""))
-    && strlen(pStrVal) > 0)
+    && strnlen(pStrVal, TEMP_MAX_LEN) > 0)
     {
         NK_JSON_AddStringToObject(pJsonTmp1, "IPv4", pStrVal);
         NK_JSON_AddItemToObject(pJsonTmp, "IP", pJsonTmp1);
@@ -2049,7 +2050,7 @@ static NK_Int __s_R_ModifyNetWork(NK_Int id, NK_Char *szInJson, NK_Char *szOutJs
     MASK = NK_JSON_GetItemOnPath(Json_Root, "$.Mask");
     NK_EXPECT_VERBOSE_JUMP(NK_Nil != MASK, __exit);
     if(NK_Nil != (pStrVal = NK_JSON_GetString(MASK, ""))
-    && strlen(pStrVal) > 0)
+    && strnlen(pStrVal, TEMP_MAX_LEN) > 0)
     {
         NK_JSON_AddStringToObject(pJsonTmp2, "IPv4", pStrVal);
         NK_JSON_AddItemToObject(pJsonTmp, "Mask", pJsonTmp2);
@@ -2058,7 +2059,7 @@ static NK_Int __s_R_ModifyNetWork(NK_Int id, NK_Char *szInJson, NK_Char *szOutJs
     GW = NK_JSON_GetItemOnPath(Json_Root, "$.Gateway");
     NK_EXPECT_VERBOSE_JUMP(NK_Nil != GW, __exit);
     if(NK_Nil != (pStrVal = NK_JSON_GetString(GW, ""))
-     && strlen(pStrVal) > 0)
+     && strnlen(pStrVal, TEMP_MAX_LEN) > 0)
     {
         NK_JSON_AddStringToObject(pJsonTmp3, "IPv4", pStrVal);
         NK_JSON_AddItemToObject(pJsonTmp, "Gateway", pJsonTmp3);
@@ -3531,7 +3532,7 @@ NK_METADATA_GetSch(NK_PChar szKeyPtah , stTimeSch *pstData, NK_Int nSchSize)
         snprintf(szJsonPath, sizeof(szJsonPath), "%s[%d].EndTime", szKeyPtah , i);
         NK_METADATA_GetString(szJsonPath , stStrSch.EndTime , sizeof(stStrSch.EndTime) , "23:59:59");
 
-        if(0 < strlen(stStrSch.Weekday) && 0 < strlen(stStrSch.BeginTime) && 0 < strlen(stStrSch.EndTime))
+        if(0 < strnlen(stStrSch.Weekday, sizeof(stStrSch.Weekday)) && 0 < strnlen(stStrSch.BeginTime, sizeof(stStrSch.BeginTime)) && 0 < strnlen(stStrSch.EndTime, sizeof(stStrSch.EndTime)))
         {
             bValid = 1;
             bValid &= (0 == schedule_str2weekday(stStrSch.Weekday, &pstData[i].nWeekday));
@@ -3896,24 +3897,40 @@ enALARMSOUND
 NK_METADATA_GetAlarmSoundMode()
 {
     NK_Char szSoundType[32] = {0};
-    LIGHTALARMTYPE SoundType = EN_ALARMSOUND_DEFAULT;
+    //LIGHTALARMTYPE SoundType = EN_ALARMSOUND_DEFAULT;
+    LIGHTALARMTYPE SoundType = EN_LIGHT_ALARM_TYPE_FLASH;
     NK_Int ret = NK_METADATA_GetString("$.Alarm.AlarmSound.Mode", szSoundType, sizeof(szSoundType), "Default");
     NK_EXPECT_VERBOSE_RETURN_VAL(-1 != ret, EN_ALARMSOUND_DEFAULT);
 
-    if (NK_True == NK_PREFIX_STREQ(szSoundType , "Default"))
+    // if (NK_True == NK_PREFIX_STREQ(szSoundType , "Default"))
+    // {
+    //     SoundType = (enALARMSOUND)EN_LIGHT_ALARM_TYPE_FLASH;
+    // }
+
+    if (NK_True == NK_PREFIX_STREQ(szSoundType, "Default"))
     {
-        SoundType = EN_ALARMSOUND_DEFAULT;
+        SoundType = (LIGHTALARMTYPE)EN_LIGHT_ALARM_TYPE_FLASH; // Explicit cast
     }
+    
+    // else if(NK_True == NK_PREFIX_STREQ(szSoundType , "Custom"))
+    // {
+    //     SoundType = (enALARMSOUND)EN_LIGHT_ALARM_TYPE_SOLID;
+    // }
+
     else if(NK_True == NK_PREFIX_STREQ(szSoundType , "Custom"))
     {
-        SoundType = EN_ALARMSOUND_CSUTOM;
+        SoundType = (LIGHTALARMTYPE)EN_LIGHT_ALARM_TYPE_SOLID;
     }
+
     else
     {
         NK_ERROR("Unkonw AlarmSoundType: %s,default Default", szSoundType);
     }
 
-    return SoundType;
+    // return SoundType;
+
+    return (enALARMSOUND)SoundType; 
+
 }
 
 NK_Int
@@ -4357,7 +4374,7 @@ NK_Char *NK_METADATA_PathReplace(NK_Char *prefixBuf, NK_Int size, NK_Char *path,
     NK_Int i = 0, j, len, bIdx = NK_FALSE;
     NK_EXPECT_RETURN_VAL(prefixBuf && path && size, NK_Nil);
 
-    len = strlen(prefixBuf);
+    len = strnlen(prefixBuf, TEMP_MAX_LEN);
     if (NK_PREFIX_STREQ(path, prefixBuf))
     {
         snprintf(prefixBuf + len, size - len, "%s", path + len);
@@ -5009,7 +5026,7 @@ NK_Boolean NK_Metadata_HttpHandle(NK_Char *UrlPath, NK_Boolean is_set, NK_Char *
 	NK_JSON *pReqContent = NULL, *pRespone = NULL;
 	NK_Char *szUrlUsed = NULL;
 
-	if (NULL != content && strlen(content) > 0)
+	if (NULL != content && strnlen(content, TEMP_MAX_LEN) > 0)
 	{
 		pReqContent = NK_JSON_Parse(NK_DEF_MEMALLOC(), content);
 	}
@@ -5024,7 +5041,7 @@ NK_Boolean NK_Metadata_HttpHandle(NK_Char *UrlPath, NK_Boolean is_set, NK_Char *
 	}
 	if(UrlPath && strstr(UrlPath, CGI_NETAPI))
 	{
-		szUrlUsed = UrlPath + strlen(CGI_NETAPI);
+		szUrlUsed = UrlPath + strnlen(CGI_NETAPI, sizeof(CGI_NETAPI));
 	}
 	else
 	{

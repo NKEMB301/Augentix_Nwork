@@ -21,7 +21,7 @@ NK_Void sendLoop(NK_PVoid lParam)
 	while(NK_TRUE)
 	{	
 		snprintf(strSendBuf , sizeof(strSendBuf), "%s[%d]", "hello work ok",nNumber++);
-		socklen = strlen(strSendBuf);
+		socklen = strnlen(strSendBuf, sizeof(strSendBuf));
 		if(NK_FALSE == ( nRet = stSocketFunch.sendn(nSocket,strSendBuf,socklen)))
 		{
 			break;

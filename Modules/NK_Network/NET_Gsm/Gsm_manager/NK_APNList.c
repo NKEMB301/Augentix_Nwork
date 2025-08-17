@@ -1,8 +1,11 @@
 #include "NK_Export.h"
+#include <sys/stat.h>
 #include "netgsm_export.h"
 #include "NkEmbedded/thread.h"
 #include "NkUtils/json.h"
 #include "NkUtils/hashmap.h"
+
+#define TEMP_MAX_LEN 256 
 
 
 typedef struct
@@ -30,64 +33,109 @@ static NK_Boolean _HasFile(NK_PChar path)
 {
 	NK_Boolean hasFile = NK_False;
 	NK_EXPECT_RETURN_VAL (NK_Nil != path, NK_False);
-	NK_EXPECT_RETURN_VAL (strlen(path) > 0, NK_False);
+	NK_EXPECT_RETURN_VAL (strnlen(path, TEMP_MAX_LEN) > 0, NK_False);
 
 	hasFile = (-1 != access(path, F_OK));
 
 	return hasFile ? NK_True : NK_False;
 }
 
-static NK_Int  _GetFileSize(NK_PChar pathFile)
+// static NK_Int  _GetFileSize(NK_PChar pathFile)
+// {
+// 	// get font file size
+// 	struct stat stStatBuf;
+// 	if(stat(pathFile, &stStatBuf) < 0){
+// 		return 0;
+// 	}
+// 	return (NK_Int)stStatBuf.st_size;
+// }
+static NK_Int _GetFileSize(const char* pathFile)
 {
-	// get font file size
-	struct stat stStatBuf;
-	if(stat(pathFile, &stStatBuf) < 0){
-		return 0;
-	}
-	return (NK_Int)stStatBuf.st_size;
+    struct stat stStatBuf;
+    if (stat(pathFile, &stStatBuf) < 0) { // Step 5: Check stat result
+        return 0;
+    }
+    return (NK_Int)stStatBuf.st_size; // Step 4: Return validated size
 }
 
-static int _ReadFile2Buffer(char *filePath, char **ret_data)
+static int _ReadFile2Buffer(const char *filePath, char **ret_data)
 {
-	NK_EXPECT_RETURN_VAL(NK_Nil != filePath, -1);
-	FILE *fp = NK_Nil;
-	char *buf = NK_Nil;
-	NK_Int filesize = (int)_GetFileSize(filePath);
-	if (filesize >  0) {
-		char *ptr = NK_Nil;
-		int rdsize = 0;
-		fp = fopen(filePath, "r");
-		NK_EXPECT_RETURN_VAL( NK_Nil != fp, -1);
-		buf = (char *)NK_MALLOC(filesize+10);
-		ptr = buf;
-		for(;;) {
-			int ret = (int)fread(ptr, 1, filesize - rdsize, fp);
-			if (ret > 0) {
-				rdsize += ret;
-				ptr += ret;
-				if (rdsize == filesize) break;
-			} else {
-				break;
-			}
-		}
+    NK_EXPECT_RETURN_VAL(filePath != NULL, -1);
 
-		//if (feof(fp) != 0)
-		if (rdsize == filesize)
-		{
-			fclose(fp);
-			buf[rdsize] = 0;
-			*ret_data = buf;
-			return rdsize;
-		} else {
-			goto _fail_exit;
-		}
-	}
-_fail_exit:
-//	if (buf) free(buf);
-	if (buf) NK_FREE(buf);
-	if (fp) fclose(fp);
-	return -1;
+    FILE *fp = NULL;
+    char *buf = NULL;
+    int filesize = (int)_GetFileSize(filePath); // Step 3: Get size
+
+    // Step 2: Validate filesize (>=1)
+    if (filesize <= 0) {
+        return -1;
+    }
+
+    // Allocate buffer of size (filesize + 1) to accommodate null terminator
+    buf = (char*)malloc(filesize + 1);
+    if (buf == NULL) {
+        return -1;
+    }
+
+    // Read file into buffer
+    fp = fopen(filePath, "rb");
+    if (fp == NULL) {
+        free(buf); // Cleanup before exit
+        return -1;
+    }
+
+    size_t rdsize = fread(buf, 1, filesize, fp);
+    fclose(fp);
+
+    if (rdsize != (size_t)filesize) {
+        free(buf); // Cleanup if read failed
+        return -1;
+    }
+
+    // Step 1: Null-terminate the buffer safely
+    //sbuf[filesize] = '\0'; // Now safe due to filesize +1 allocation
+
+    *ret_data = buf;
+    return (int)rdsize;
 }
+/*
+static int _ReadFile2Buffer(const char *filePath, char **ret_data)
+{
+    NK_EXPECT_RETURN_VAL(filePath != NK_Nil, -1);
+
+    FILE *fp = NK_Nil;
+    char *buf = NK_Nil;
+    int filesize = (int)_GetFileSize(filePath);
+    
+    if (filesize <= 0) {
+        return -1;
+    }
+
+    fp = fopen(filePath, "rb");
+    if (fp == NK_Nil) {
+        return -1;
+    }
+
+    buf = (char *)NK_MALLOC(filesize + 1);  // +1 for null terminator
+    if (buf == NK_Nil) {
+        fclose(fp);
+        return -1;
+    }
+
+    size_t rdsize = fread(buf, 1, filesize, fp);
+    fclose(fp);
+
+    if ((int)rdsize != filesize) {
+        NK_FREE(buf);
+        return -1;
+    }
+
+    buf[rdsize] = '\0';  // Safe now — rdsize == filesize, and we allocated +1
+    *ret_data = buf;
+
+    return (int)rdsize;
+}
+*/
 
 static inline char *_strdup(void *str)
 {
@@ -122,12 +170,12 @@ static NK_Boolean _GetJsonIfSame(NK_JSON* ValueJSON, NK_JSON* ValueJSONEX)
 	if(bValueExist)
 	{
 		strValueJson = NK_JSON_GetString(ValueJSON, NK_Nil);
-		bValueExist = (NK_Nil != strValueJson && 0 != strlen(strValueJson));
+		bValueExist = (NK_Nil != strValueJson && 0 != strnlen(strValueJson, TEMP_MAX_LEN));
 	}
 	if(bValueEXExit)
 	{
 		strValueJsonEX = NK_JSON_GetString(ValueJSONEX, NK_Nil);
-		bValueEXExit = (NK_Nil != strValueJsonEX && 0 != strlen(strValueJsonEX));
+		bValueEXExit = (NK_Nil != strValueJsonEX && 0 != strnlen(strValueJsonEX, TEMP_MAX_LEN));
 	}
 	if(bValueExist && bValueEXExit)
 	{
@@ -498,7 +546,7 @@ int NK_APNList_GetVaulue(char* szKey, char* szValue, int nSizeValue)
 	pthread_rwlock_rdlock(&g_stApnListCtrl.g_rwlock);
 	char *szHashMap = NK_HASHMAP_Get(APNListMap, szKey);
 	pthread_rwlock_unlock(&g_stApnListCtrl.g_rwlock);
-	if(!szHashMap || 0 >= strlen(szHashMap))
+	if(!szHashMap || 0 >= strnlen(szHashMap, TEMP_MAX_LEN))
 	{
 		return 0;
 	}
@@ -528,17 +576,17 @@ int NK_APNList_GetApn(char* szKey, stGSM_APNCheck*	pstAPNCheck)
 				"%s[%d].Psk", szKey, pstAPNCheck->nAPNIndex);
 
 	char *szHashMap = NK_HASHMAP_Get(APNListMap, szAPNKey);
-	if(NULL != szHashMap && 0 < strlen(szHashMap))
+	if(NULL != szHashMap && 0 < strnlen(szHashMap, TEMP_MAX_LEN))
 	{
 		snprintf(pstAPNCheck->stAPNForSet.szAPN, sizeof(pstAPNCheck->stAPNForSet.szAPN), "%s", szHashMap);
 	}
 	szHashMap = NK_HASHMAP_Get(APNListMap, szUsrKey);
-	if(NULL != szHashMap && 0 < strlen(szHashMap))
+	if(NULL != szHashMap && 0 < strnlen(szHashMap, TEMP_MAX_LEN))
 	{
 		snprintf(pstAPNCheck->stAPNForSet.szUsr, sizeof(pstAPNCheck->stAPNForSet.szUsr), "%s", szHashMap);
 	}
 	szHashMap = NK_HASHMAP_Get(APNListMap, szPskKey);
-	if(NULL != szHashMap && 0 < strlen(szHashMap))
+	if(NULL != szHashMap && 0 < strnlen(szHashMap, TEMP_MAX_LEN))
 	{
 		snprintf(pstAPNCheck->stAPNForSet.szPsk, sizeof(pstAPNCheck->stAPNForSet.szPsk), "%s", szHashMap);
 	}

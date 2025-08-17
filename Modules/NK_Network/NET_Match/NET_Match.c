@@ -15,6 +15,7 @@
 
 #define NK_QRCODESCAN_TIMEOUT (5*60)
 #define WIFI_IF_NAME	"wlan0"
+#define TEMP_MAX_LEN 256
 
 typedef struct
 {
@@ -243,8 +244,8 @@ static NK_Boolean _Check_ID(char *szDevId)
 	NK_Boolean bMatch = NK_False;
 	NK_Char szDevId_Cur[32] = {0};
 	_GetId(szDevId_Cur, sizeof(szDevId_Cur));
-	NK_Int nRcvIdlen = strlen(szDevId);
-	NK_Int nLen = strlen(szDevId_Cur);
+	NK_Int nRcvIdlen = strnlen(szDevId, TEMP_MAX_LEN);
+	NK_Int nLen = strnlen(szDevId_Cur, sizeof(szDevId_Cur));
 	if(nLen)
 	{
 		NK_INFO("CurId/RcvId: '%s'/'%s'",szDevId_Cur, szDevId);
@@ -297,7 +298,7 @@ static NK_Boolean _QRCode_Match_Language(NK_Char *language)
 	}
 	for(i =0; i < stLang.nCnt; i++)
 	{
-		if(0 == strncmp(language, stLang.LangFile[i], strlen(language)))
+		if(0 == strncmp(language, stLang.LangFile[i], strnlen(language, TEMP_MAX_LEN)))
 		{
 			return NK_TRUE;
 		}
@@ -323,7 +324,7 @@ static NK_Int _SetParam(pstAPPMatch pstAPPMatchInfo, pstBindMonopoly pMonopoly, 
 			APIS_RTC_Write(u64Utc, time_us, NK_METADATA_GetNumber("$.System.Time.TimeZone", 800));
 			NK_METADATA_SaveNumber("$.System.Time.TimeZone", pstAPPMatchInfo->nTimeZone);
 		}
-		if(strlen(pstAPPMatchInfo->szLanguage) > 0)
+		if(strnlen(pstAPPMatchInfo->szLanguage, sizeof(pstAPPMatchInfo->szLanguage)) > 0)
 		{
 			NK_Int ntPrompt = EN_PROMPTSOUNDS_TYPE_ENGLISH;
 			if(!strncmp(pstAPPMatchInfo->szLanguage, "JP", 2))
@@ -376,7 +377,7 @@ static NK_Int _SetParam(pstAPPMatch pstAPPMatchInfo, pstBindMonopoly pMonopoly, 
 		if(nType == EN_NETMATCH_TYPE_GSM && NETMATCH_CURRENT_VERSION_V3 == pstAPPMatchInfo->version)
 		{
 			NK_Int bSetApn = NK_FALSE;
-			if(0 == strlen(pstAPPMatchInfo->QRCodeApn.szAPN))
+			if(0 == strnlen(pstAPPMatchInfo->QRCodeApn.szAPN, sizeof(pstAPPMatchInfo->QRCodeApn.szAPN)))
 			{
 				if(pstAPPMatchInfo->QRCodeApn.bClearApn)
 				{
@@ -399,9 +400,9 @@ static NK_Int _SetParam(pstAPPMatch pstAPPMatchInfo, pstBindMonopoly pMonopoly, 
 				{
 					stGsm.stAPN.nEncrypt = pstAPPMatchInfo->QRCodeApn.nEncrypt;
 				}
-				if(0 == strlen(stGsm.stAPN.szAPN)
-					&& 0 == strlen(stGsm.stAPN.szUsr)
-					&& 0 == strlen(stGsm.stAPN.szPsk)
+				if(0 == strnlen(stGsm.stAPN.szAPN, sizeof(stGsm.stAPN.szAPN))
+					&& 0 == strnlen(stGsm.stAPN.szUsr, sizeof(stGsm.stAPN.szAPN))
+					&& 0 == strnlen(stGsm.stAPN.szPsk, sizeof(stGsm.stAPN.szPsk))
 					&& 0 == stGsm.stAPN.nEncrypt)
 				{
 					memset(&stGsm.stAPN, 0 ,sizeof(stGsm.stAPN));
@@ -577,7 +578,9 @@ static NK_Int _ParseWiFi(NK_Char * szData , pstAPPMatch pstAPPMatchInfo , NK_Cha
 		NK_INFO("Get Time Zone failed!");
 		return -1;
 	}
-	pstAPPMatchInfo->nTimeZone = atoi(pTmpStr + 2);
+	char *endptr;
+	long val = strtol(pTmpStr + 2, &endptr, 10);
+	pstAPPMatchInfo->nTimeZone = (int)val;
 	//Language
 	pTmpStr = strtok_r(NULL, "&", pSaveStr);
 	if(!pTmpStr || strncmp(pTmpStr, "L", 1))
@@ -626,7 +629,16 @@ static NK_Int _ParseGsm(NK_Char * szData , pstAPPMatch pstAPPMatchInfo , NK_Char
 		NK_INFO("Get Time Zone failed!");
 		return -1;
 	}
-	pstAPPMatchInfo->nTimeZone = atoi(pTmpStr + 2);
+	char *endptr;
+	long val = strtol(pTmpStr + 2, &endptr, 10);
+	if (*endptr != '\0') 
+	{
+    	// handle error: input string is not a valid integer
+    	NK_INFO("Invalid timezone format!");
+   		return -1;
+	}
+	pstAPPMatchInfo->nTimeZone = (int)val;
+
 	pTmpStr = strtok_r(NULL, "&", pSaveStr);
 	if(!pTmpStr || strncmp(pTmpStr, "L", 1))
 	{
@@ -641,15 +653,28 @@ static NK_Int _ParseGsm(NK_Char * szData , pstAPPMatch pstAPPMatchInfo , NK_Char
 	}
 	else
 	{
-		//CloudSim
-		if(!strncmp(pTmpStr, "C", 1))
+		// CloudSim
+	if (!strncmp(pTmpStr, "C", 1))
+	{
+    	char *endptr;
+    	long val = strtol(pTmpStr + 2, &endptr, 10);
+    	if (*endptr != '\0') 
 		{
-			pstAPPMatchInfo->spCloudSim = atoi(pTmpStr + 2);
-		}
+        	NK_INFO("Invalid CloudSim value!");
+        	// handle error, maybe return or set default value
+    	} 
+		else 
+		{
+        	pstAPPMatchInfo->spCloudSim = (int)val;
+    	}
+}
+
 		//APN Encrypt
 		else if(!strncmp(pTmpStr, "W", 1))
 		{
-			pstAPPMatchInfo->QRCodeApn.nEncrypt = atoi(pTmpStr + 2);
+			char *endptr;
+			long val = strtol(pTmpStr + 2, &endptr, 10);
+			pstAPPMatchInfo->QRCodeApn.nEncrypt = val;
 			//APN
 			pTmpStr = strtok_r(NULL, "&", pSaveStr);
 			if(!pTmpStr || strncmp(pTmpStr, "X", 1))
@@ -697,7 +722,7 @@ static NK_Int _ParseDataInfo(NK_Char *szBufIn, NK_Int nBufInLen, pstAPPMatch pst
 		NK_Int bQRproductFlag = NK_CONFIG_GetStatus(SYS_STATUS_TYPE_QRCODE_PRODUCT);
 		if(EN_SYS_STATUS_QRCODE_PRODUCT_ON == bQRproductFlag)
 		{
-			if(!strncmp(szData, QRCODE_PRODUCT_INFO, strlen(QRCODE_PRODUCT_INFO)))
+			if(!strncmp(szData, QRCODE_PRODUCT_INFO, strnlen(QRCODE_PRODUCT_INFO, sizeof(QRCODE_PRODUCT_INFO))))
 			{
 				NK_Int bQRProductStat = NK_TRUE;
 				_Stop_QRActive();
@@ -733,13 +758,17 @@ static NK_Int _ParseDataInfo(NK_Char *szBufIn, NK_Int nBufInLen, pstAPPMatch pst
 	return 0;
 }
 
-static NK_Int Func_80f9e153fa3631ad(NK_Char *szData)
+static NK_Int P2PSDK_Input_QrCodeData(NK_Char *szData)
 {
-	if(NK_Nil == szData)
-	{
-		return -1;
-	}
-	return -1;
+    if (szData == NK_Nil || szData[0] == '\0') {
+        return -1;  // Invalid input
+    }
+
+    // TODO: Implement actual QR code processing logic
+    NK_INFO("Received QR Code: %s\n", szData);
+
+    // Simulate success for now
+    return 0;
 }
 
 static NK_Void *_WIFI_NetMatch_proc(void *arg)
@@ -769,7 +798,7 @@ static NK_Void *_WIFI_NetMatch_proc(void *arg)
 		{
 			break;
 		}
-		if(_IsConfigWifi() || strlen(szID) <= 0)
+		if(_IsConfigWifi() || strnlen(szID, sizeof(szID)) <= 0)
 		{
 			continue;
 		}

@@ -139,7 +139,7 @@ static NK_Int _s_platform_init_module_auth()
 		NK_METADATA_UpdateString("$.Stat.DeviceInfo.DevSerialId", pConfigDevice->strDevSerialId);
 		NK_METADATA_UpdateString("$.Stat.DeviceInfo.UserKey", pConfigDevice->strUserKey);
 	}
-	if(0 < strlen(pConfigDevice->strDevUid))
+	if(0 < strnlen(pConfigDevice->strDevUid, sizeof(pConfigDevice->strDevUid)))
 	{
 		NK_CONFIG_SetStatus(SYS_STATUS_TYPE_AUTH_STATUS, EN_SYS_STATUS_AUTH_STATUS_AUTHORIZED);
 	}

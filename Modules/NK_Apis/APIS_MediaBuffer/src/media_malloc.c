@@ -2296,7 +2296,10 @@ static size_t traverse_and_check(mstate m);
 /* ------------------------ Operations on bin maps ----------------------- */
 
 /* bit corresponding to given index */
-#define idx2bit(i)              ((binmap_t)(1) << (i))
+//#define idx2bit(i)              ((binmap_t)(1) << (i))
+// Converts index to bitmask, returns 0 if index is out of range
+#define idx2bit(i) ((i) < 32 ? ((binmap_t)1 << (i)) : 0)
+
 
 /* Mark/Clear bits with given index */
 #define mark_smallmap(M,i)      ((M)->smallmap |=  idx2bit(i))
@@ -2501,19 +2504,40 @@ static int init_mparams(void) {
       gm->mflags = mparams.default_mflags;
     }
     RELEASE_MAGIC_INIT_LOCK();
-
+/*
 #ifndef WIN32
     mparams.page_size = malloc_getpagesize;
     mparams.granularity = ((DEFAULT_GRANULARITY != 0)?
                            DEFAULT_GRANULARITY : mparams.page_size);
-#else /* WIN32 */
+#else  WIN32 
     {
       SYSTEM_INFO system_info;
       GetSystemInfo(&system_info);
       mparams.page_size = system_info.dwPageSize;
       mparams.granularity = system_info.dwAllocationGranularity;
     }
+#endif  WIN32 
+*/
+
+#ifndef WIN32
+    mparams.page_size = malloc_getpagesize;
+
+    // Use DEFAULT_GRANULARITY if defined and non-zero, else fallback to page_size
+    #if defined(DEFAULT_GRANULARITY) && DEFAULT_GRANULARITY != 0
+        mparams.granularity = DEFAULT_GRANULARITY;
+    #else
+        mparams.granularity = mparams.page_size;
+    #endif
+
+#else /* WIN32 */
+    {
+        SYSTEM_INFO system_info;
+        GetSystemInfo(&system_info);
+        mparams.page_size = system_info.dwPageSize;
+        mparams.granularity = system_info.dwAllocationGranularity;
+    }
 #endif /* WIN32 */
+
 
     /* Sanity-check configuration:
        size_t must be unsigned and as wide as pointer type.
@@ -2567,6 +2591,7 @@ static void do_check_any_chunk(mstate m, mchunkptr p) {
 }
 
 /* Check properties of top chunk */
+/*
 static void do_check_top_chunk(mstate m, mchunkptr p) {
   assert(p != NULL);
   msegmentptr sp = segment_holding(m, (char*)p);
@@ -2580,6 +2605,28 @@ static void do_check_top_chunk(mstate m, mchunkptr p) {
   assert(pinuse(p));
   assert(!next_pinuse(p));
 }
+*/
+
+static void do_check_top_chunk(mstate m, mchunkptr p) {
+    assert(p != NULL);
+
+    msegmentptr sp = segment_holding(m, (char*)p);
+    if (sp == NULL) {
+        fprintf(stderr, "Error: segment_holding returned NULL for top chunk\n");
+        return;  // or handle appropriately
+    }
+
+    size_t sz = chunksize(p);
+
+    assert((is_aligned(chunk2mem(p))) || (p->head == FENCEPOST_HEAD));
+    assert(ok_address(m, p));
+    assert(sz == m->topsize);
+    assert(sz > 0);
+    assert(sz == ((sp->base + sp->size) - (char*)p) - TOP_FOOT_SIZE);
+    assert(pinuse(p));
+    assert(!next_pinuse(p));
+}
+
 
 /* Check properties of (inuse) mmapped chunks */
 static void do_check_mmapped_chunk(mstate m, mchunkptr p) {
@@ -2644,6 +2691,7 @@ static void do_check_malloced_chunk(mstate m, void* mem, size_t s) {
 }
 
 /* Check a tree and its subtrees.  */
+/*
 static void do_check_tree(mstate m, tchunkptr t) {
   tchunkptr head = 0;
   tchunkptr u = t;
@@ -2656,7 +2704,7 @@ static void do_check_tree(mstate m, tchunkptr t) {
   assert(tsize >= minsize_for_tree_index(idx));
   assert((idx == NTREEBINS-1) || (tsize < minsize_for_tree_index((idx+1))));
 
-  do { /* traverse through chain of same-sized nodes */
+  do {  traverse through chain of same-sized nodes 
     do_check_any_chunk(m, ((mchunkptr)u));
     assert(u->index == tindex);
     assert(chunksize(u) == tsize);
@@ -2669,7 +2717,7 @@ static void do_check_tree(mstate m, tchunkptr t) {
       assert(u->child[1] == 0);
     }
     else {
-      assert(head == 0); /* only one node on chain has parent */
+      assert(head == 0);  only one node on chain has parent 
       head = u;
       assert(u->parent != u);
       assert (u->parent->child[0] == u ||
@@ -2693,6 +2741,76 @@ static void do_check_tree(mstate m, tchunkptr t) {
   } while (u != t);
   assert(head != 0);
 }
+*/
+
+static void do_check_tree(mstate m, tchunkptr t) {
+    if (t == NULL) {
+        fprintf(stderr, "Error: NULL pointer passed to do_check_tree\n");
+        return;
+    }
+
+    tchunkptr head = NULL;
+    tchunkptr u = t;
+
+    bindex_t tindex = t->index;
+    size_t tsize = chunksize(t);
+
+    bindex_t idx;
+    compute_tree_index(tsize, idx);
+
+    assert(tindex == idx);
+    assert(tsize >= MIN_LARGE_SIZE);
+    assert(tsize >= minsize_for_tree_index(idx));
+    assert((idx == NTREEBINS - 1) || (tsize < minsize_for_tree_index(idx + 1)));
+
+    do {
+        assert(u != NULL);
+        do_check_any_chunk(m, (mchunkptr)u);
+
+        assert(u->index == tindex);
+        assert(chunksize(u) == tsize);
+        assert(!cinuse(u));
+        assert(!next_pinuse(u));
+
+        assert(u->fd != NULL && u->fd->bk == u);
+        assert(u->bk != NULL && u->bk->fd == u);
+
+        if (u->parent == NULL) {
+            assert(u->child[0] == NULL);
+            assert(u->child[1] == NULL);
+        } else {
+            assert(head == NULL); // only one node on chain has parent
+            head = u;
+            assert(u->parent != u);
+            assert(
+                u->parent->child[0] == u ||
+                u->parent->child[1] == u ||
+                *((tbinptr*)(u->parent)) == u
+            );
+
+            if (u->child[0] != NULL) {
+                assert(u->child[0]->parent == u);
+                assert(u->child[0] != u);
+                do_check_tree(m, u->child[0]);
+            }
+
+            if (u->child[1] != NULL) {
+                assert(u->child[1]->parent == u);
+                assert(u->child[1] != u);
+                do_check_tree(m, u->child[1]);
+            }
+
+            if (u->child[0] != NULL && u->child[1] != NULL) {
+                assert(chunksize(u->child[0]) < chunksize(u->child[1]));
+            }
+        }
+
+        u = u->fd;
+    } while (u != NULL && u != t);
+
+    assert(head != NULL);
+}
+
 
 /*  Check all the chunks in a treebin.  */
 static void do_check_treebin(mstate m, bindex_t i) {
@@ -3672,7 +3790,8 @@ static int sys_trim(mstate m, size_t pad) {
 /* allocate a large request from the best fitting chunk in a treebin */
 static void* tmalloc_large(mstate m, size_t nb) {
   tchunkptr v = 0;
-  size_t rsize = -nb; /* Unsigned negation */
+  //size_t rsize = -nb; /* Unsigned negation */
+  size_t rsize = 0; 
   tchunkptr t;
   bindex_t idx;
   compute_tree_index(nb, idx);
@@ -3782,7 +3901,7 @@ static void* tmalloc_small(mstate m, size_t nb) {
 }
 
 /* --------------------------- realloc support --------------------------- */
-
+/*
 static void* internal_realloc(mstate m, void* oldmem, size_t bytes) {
   if (bytes >= MAX_REQUEST) {
     MALLOC_FAILURE_ACTION;
@@ -3795,14 +3914,14 @@ static void* internal_realloc(mstate m, void* oldmem, size_t bytes) {
     mchunkptr newp = 0;
     void* extra = 0;
 
-    /* Try to either shrink or extend into top. Else malloc-copy-free */
+     Try to either shrink or extend into top. Else malloc-copy-free 
 
     if (RTCHECK(ok_address(m, oldp) && ok_cinuse(oldp) &&
                 ok_next(oldp, next) && ok_pinuse(next))) {
       size_t nb = request2size(bytes);
       if (is_mmapped(oldp))
         newp = mmap_resize(m, oldp, nb);
-      else if (oldsize >= nb) { /* already big enough */
+      else if (oldsize >= nb) {  already big enough 
         size_t rsize = oldsize - nb;
         newp = oldp;
         if (rsize >= MIN_CHUNK_SIZE) {
@@ -3813,7 +3932,7 @@ static void* internal_realloc(mstate m, void* oldmem, size_t bytes) {
         }
       }
       else if (next == m->top && oldsize + m->topsize > nb) {
-        /* Expand into top */
+         Expand into top 
         size_t newsize = oldsize + m->topsize;
         size_t newtopsize = newsize - nb;
         mchunkptr newtop = chunk_plus_offset(oldp, nb);
@@ -3851,6 +3970,79 @@ static void* internal_realloc(mstate m, void* oldmem, size_t bytes) {
   }
   return 0;
 }
+*/
+
+static void* internal_realloc(mstate m, void* oldmem, size_t bytes) {
+    if (bytes >= MAX_REQUEST) {
+        MALLOC_FAILURE_ACTION;
+        return 0;
+    }
+
+    if (PREACTION(m)) {
+        return 0;
+    }
+
+    mchunkptr oldp = mem2chunk(oldmem);
+    size_t oldsize = chunksize(oldp);
+    mchunkptr next = chunk_plus_offset(oldp, oldsize);
+    mchunkptr newp = 0;
+    void* extra = 0;
+
+    /* Try to either shrink or extend into top. Else malloc-copy-free */
+    if (!RTCHECK(ok_address(m, oldp) && ok_cinuse(oldp) &&
+                 ok_next(oldp, next) && ok_pinuse(next))) {
+        USAGE_ERROR_ACTION(m, oldmem);
+        POSTACTION(m);
+        return 0;
+    }
+
+    size_t nb = request2size(bytes);
+
+    if (is_mmapped(oldp)) {
+        newp = mmap_resize(m, oldp, nb);
+    }
+    else if (oldsize >= nb) { /* already big enough */
+        size_t rsize = oldsize - nb;
+        newp = oldp;
+        if (rsize >= MIN_CHUNK_SIZE) {
+            mchunkptr remainder = chunk_plus_offset(newp, nb);
+            set_inuse(m, newp, nb);
+            set_inuse(m, remainder, rsize);
+            extra = chunk2mem(remainder);
+        }
+    }
+    else if (next == m->top && oldsize + m->topsize > nb) {
+        /* Expand into top */
+        size_t newsize = oldsize + m->topsize;
+        size_t newtopsize = newsize - nb;
+        mchunkptr newtop = chunk_plus_offset(oldp, nb);
+        set_inuse(m, oldp, nb);
+        newtop->head = newtopsize | PINUSE_BIT;
+        m->top = newtop;
+        m->topsize = newtopsize;
+        newp = oldp;
+    }
+
+    POSTACTION(m);
+
+    if (newp != 0) {
+        if (extra != 0) {
+            internal_free(m, extra);
+        }
+        check_inuse_chunk(m, newp);
+        return chunk2mem(newp);
+    }
+
+    /* Fallback: allocate, copy, and free old */
+    void* newmem = internal_malloc(m, bytes);
+    if (newmem != 0) {
+        size_t oc = oldsize - overhead_for(oldp);
+        memcpy(newmem, oldmem, (oc < bytes) ? oc : bytes);
+        internal_free(m, oldmem);
+    }
+    return newmem;
+}
+
 
 /* --------------------------- memalign support -------------------------- */
 
@@ -3941,6 +4133,7 @@ static void* internal_memalign(mstate m, size_t alignment, size_t bytes) {
 
 /* ------------------------ comalloc/coalloc support --------------------- */
 
+#if 0
 static void** ialloc(mstate m,
                      size_t n_elements,
                      size_t* sizes,
@@ -4067,6 +4260,119 @@ static void** ialloc(mstate m,
   return marray;
 }
 
+#endif 
+
+
+
+static void** ialloc(mstate m,
+                     size_t n_elements,
+                     size_t* sizes,
+                     int opts,
+                     void* chunks[]) {
+  size_t    element_size = 0;
+  size_t    contents_size = 0;
+  size_t    array_size = 0;
+  void*     mem = 0;
+  mchunkptr p;
+  size_t    remainder_size;
+  void**    marray;
+  mchunkptr array_chunk;
+  flag_t    was_enabled;
+  size_t    size;
+  size_t    i;
+
+  /* Early check: PREACTION must succeed */
+  if (PREACTION(m)) {
+    return 0;
+  }
+
+  /* Compute array length or return early if zero elements */
+  if (chunks != 0) {
+    if (n_elements == 0) {
+      POSTACTION(m);
+      return chunks;
+    }
+    marray = chunks;
+  } else {
+    if (n_elements == 0) {
+      void** empty = (void**)internal_malloc(m, 0);
+      POSTACTION(m);
+      return empty;
+    }
+    array_size = request2size(n_elements * sizeof(void*));
+    marray = 0;
+  }
+
+  /* Compute total content size */
+  if (opts & 0x1) {
+    element_size = request2size(*sizes);
+    contents_size = n_elements * element_size;
+  } else {
+    for (i = 0; i != n_elements; ++i)
+      contents_size += request2size(sizes[i]);
+  }
+
+  size = contents_size + array_size;
+
+  /* Allocate aggregate space */
+  was_enabled = use_mmap(m);
+  disable_mmap(m);
+  mem = internal_malloc(m, size - CHUNK_OVERHEAD);
+  if (was_enabled)
+    enable_mmap(m);
+  if (mem == 0) {
+    POSTACTION(m);
+    return 0;
+  }
+
+  p = mem2chunk(mem);
+  remainder_size = chunksize(p);
+  assert(!is_mmapped(p));
+
+  if (opts & 0x2) {
+    memset(mem, 0, remainder_size - SIZE_T_SIZE - array_size);
+  }
+
+  /* Allocate pointer array from chunk tail if not provided */
+  if (marray == 0) {
+    array_chunk = chunk_plus_offset(p, contents_size);
+    size_t array_chunk_size = remainder_size - contents_size;
+    marray = (void**)chunk2mem(array_chunk);
+    set_size_and_pinuse_of_inuse_chunk(m, array_chunk, array_chunk_size);
+    remainder_size = contents_size;
+  }
+
+  /* Split elements */
+  for (i = 0; i < n_elements; ++i) {
+    marray[i] = chunk2mem(p);
+    if (i != n_elements - 1) {
+      size = (element_size != 0) ? element_size : request2size(sizes[i]);
+      remainder_size -= size;
+      set_size_and_pinuse_of_inuse_chunk(m, p, size);
+      p = chunk_plus_offset(p, size);
+    } else {
+      set_size_and_pinuse_of_inuse_chunk(m, p, remainder_size);
+    }
+  }
+
+#if DEBUG
+  if (chunks == 0) {
+    if (element_size != 0)
+      assert(remainder_size == element_size);
+    else
+      assert(remainder_size == request2size(sizes[i]));
+    check_inuse_chunk(m, mem2chunk(marray));
+  }
+  for (i = 0; i < n_elements; ++i) {
+    check_inuse_chunk(m, mem2chunk(marray[i]));
+  }
+#endif
+
+  POSTACTION(m);
+  return marray;
+}
+
+
 
 /* -------------------------- public routines ---------------------------- */
 /* ----------------------------- user mspaces ---------------------------- */
@@ -4096,10 +4402,12 @@ static mstate init_user_mstate(char* tbase, size_t tsize) {
   return m;
 }
 
+/*
+
 mspace create_mspace(size_t capacity, int locked) {
   mstate m = 0;
   size_t msize = pad_request(sizeof(struct malloc_state));
-  init_mparams(); /* Ensure pagesize etc initialized */
+  init_mparams(); // Ensure pagesize etc initialized * /
 
   if (capacity < (size_t) -(msize + TOP_FOOT_SIZE + mparams.page_size)) {
     size_t rs = ((capacity == 0)? mparams.granularity :
@@ -4114,11 +4422,38 @@ mspace create_mspace(size_t capacity, int locked) {
   }
   return (mspace)m;
 }
+*/
 
-mspace create_mspace_with_base(void* base, size_t capacity, int locked) {
+mspace create_mspace(size_t capacity, int locked) {
   mstate m = 0;
   size_t msize = pad_request(sizeof(struct malloc_state));
   init_mparams(); /* Ensure pagesize etc initialized */
+
+  /* Check for overflow safely */
+  if (capacity > msize + TOP_FOOT_SIZE &&
+      capacity < (SIZE_MAX - (msize + TOP_FOOT_SIZE + mparams.page_size))) {
+
+    size_t rs = (capacity == 0)
+                  ? mparams.granularity
+                  : (capacity + TOP_FOOT_SIZE + msize);
+
+    size_t tsize = granularity_align(rs);
+    char* tbase = (char*)(CALL_MMAP(tsize));
+
+    if (tbase != CMFAIL) {
+      m = init_user_mstate(tbase, tsize);
+      m->seg.sflags = IS_MMAPPED_BIT;
+      set_lock(m, locked);
+    }
+  }
+
+  return (mspace)m;
+}
+/*
+mspace create_mspace_with_base(void* base, size_t capacity, int locked) {
+  mstate m = 0;
+  size_t msize = pad_request(sizeof(struct malloc_state));
+  init_mparams(); // Ensure pagesize etc initialized 
 
   if (capacity > msize + TOP_FOOT_SIZE &&
       capacity < (size_t) -(msize + TOP_FOOT_SIZE + mparams.page_size)) {
@@ -4126,6 +4461,24 @@ mspace create_mspace_with_base(void* base, size_t capacity, int locked) {
     m->seg.sflags = EXTERN_BIT;
     set_lock(m, locked);
   }
+  return (mspace)m;
+}
+*/
+
+mspace create_mspace_with_base(void* base, size_t capacity, int locked) {
+  mstate m = 0;
+  size_t msize = pad_request(sizeof(struct malloc_state));
+  init_mparams(); /* Ensure pagesize etc initialized */
+
+  /* Corrected logic to avoid unary minus on unsigned values */
+  if (capacity > msize + TOP_FOOT_SIZE &&
+      capacity < SIZE_MAX - (msize + TOP_FOOT_SIZE + mparams.page_size)) {
+    
+    m = init_user_mstate((char*)base, capacity);
+    m->seg.sflags = EXTERN_BIT;
+    set_lock(m, locked);
+  }
+  
   return (mspace)m;
 }
 
@@ -4155,7 +4508,7 @@ size_t destroy_mspace(mspace msp) {
   versions. This is not so nice but better than the alternatives.
 */
 
-
+#if 0
 void* mspace_malloc(mspace msp, size_t bytes) {
   mstate ms = (mstate)msp;
   if (!ok_magic(ms)) {
@@ -4269,6 +4622,128 @@ void* mspace_malloc(mspace msp, size_t bytes) {
 
   return 0;
 }
+#endif
+
+void* mspace_malloc(mspace msp, size_t bytes) {
+  mstate ms = (mstate)msp;
+  if (!ok_magic(ms)) {
+    USAGE_ERROR_ACTION(ms, ms);
+    return 0;
+  }
+  
+  if (!PREACTION(ms)) {
+    void* mem;
+    size_t nb;
+    
+    if (bytes <= MAX_SMALL_REQUEST) {
+      bindex_t idx;
+      binmap_t smallbits;
+      nb = (bytes < MIN_REQUEST) ? MIN_CHUNK_SIZE : pad_request(bytes);
+      idx = small_index(nb);
+      smallbits = ms->smallmap >> idx;
+
+      if ((smallbits & 0x3U) != 0) { /* Remainderless fit to a smallbin. */
+        mchunkptr b, p;
+        idx += ~smallbits & 1;       /* Uses next bin if idx empty */
+        b = smallbin_at(ms, idx);
+        p = b->fd;
+        assert(chunksize(p) == small_index2size(idx));
+        unlink_first_small_chunk(ms, b, p, idx);
+        set_inuse_and_pinuse(ms, p, small_index2size(idx));
+        mem = chunk2mem(p);
+        check_malloced_chunk(ms, mem, nb);
+        POSTACTION(ms);
+        return mem;
+      }
+
+      else if (nb > ms->dvsize) {
+        if (smallbits != 0) { /* Use chunk in next nonempty smallbin */
+          mchunkptr b, p, r;
+          size_t rsize;
+          bindex_t i;
+          binmap_t leftbits = (smallbits << idx) & left_bits(idx2bit(idx));
+          binmap_t leastbit = least_bit(leftbits);
+          compute_bit2idx(leastbit, i);
+          b = smallbin_at(ms, i);
+          p = b->fd;
+          assert(chunksize(p) == small_index2size(i));
+          unlink_first_small_chunk(ms, b, p, i);
+          rsize = small_index2size(i) - nb;
+          if (SIZE_T_SIZE != 4 && rsize < MIN_CHUNK_SIZE)
+            set_inuse_and_pinuse(ms, p, small_index2size(i));
+          else {
+            set_size_and_pinuse_of_inuse_chunk(ms, p, nb);
+            r = chunk_plus_offset(p, nb);
+            set_size_and_pinuse_of_free_chunk(r, rsize);
+            replace_dv(ms, r, rsize);
+          }
+          mem = chunk2mem(p);
+          check_malloced_chunk(ms, mem, nb);
+          POSTACTION(ms);
+          return mem;
+        }
+
+        else if (ms->treemap != 0 && (mem = tmalloc_small(ms, nb)) != 0) {
+          check_malloced_chunk(ms, mem, nb);
+          POSTACTION(ms);
+          return mem;
+        }
+      }
+    }
+    else if (bytes >= MAX_REQUEST) {
+      nb = MAX_SIZE_T; /* Too big to allocate. Force failure (in sys alloc) */
+    }
+    else {
+      nb = pad_request(bytes);
+      if (ms->treemap != 0 && (mem = tmalloc_large(ms, nb)) != 0) {
+        check_malloced_chunk(ms, mem, nb);
+        POSTACTION(ms);
+        return mem;
+      }
+    }
+
+    if (nb <= ms->dvsize) {
+      size_t rsize = ms->dvsize - nb;
+      mchunkptr p = ms->dv;
+      if (rsize >= MIN_CHUNK_SIZE) { /* split dv */
+        mchunkptr r = ms->dv = chunk_plus_offset(p, nb);
+        ms->dvsize = rsize;
+        set_size_and_pinuse_of_free_chunk(r, rsize);
+        set_size_and_pinuse_of_inuse_chunk(ms, p, nb);
+      }
+      else { /* exhaust dv */
+        size_t dvs = ms->dvsize;
+        ms->dvsize = 0;
+        ms->dv = 0;
+        set_inuse_and_pinuse(ms, p, dvs);
+      }
+      mem = chunk2mem(p);
+      check_malloced_chunk(ms, mem, nb);
+      POSTACTION(ms);
+      return mem;
+    }
+
+    else if (nb < ms->topsize) { /* Split top */
+      size_t rsize = ms->topsize -= nb;
+      mchunkptr p = ms->top;
+      mchunkptr r = ms->top = chunk_plus_offset(p, nb);
+      r->head = rsize | PINUSE_BIT;
+      set_size_and_pinuse_of_inuse_chunk(ms, p, nb);
+      mem = chunk2mem(p);
+      check_top_chunk(ms, ms->top);
+      check_malloced_chunk(ms, mem, nb);
+      POSTACTION(ms);
+      return mem;
+    }
+
+    mem = sys_alloc(ms, nb);
+    POSTACTION(ms);
+    return mem;
+  }
+
+  return 0;
+}
+
 
 void mspace_free(mspace msp, void* mem) {
   if (mem != 0) {
@@ -4361,6 +4836,7 @@ void mspace_free(mspace msp, void* mem) {
   }
 }
 
+/*
 void* mspace_calloc(mspace msp, size_t n_elements, size_t elem_size) {
   void* mem;
   size_t req = 0;
@@ -4373,14 +4849,40 @@ void* mspace_calloc(mspace msp, size_t n_elements, size_t elem_size) {
     req = n_elements * elem_size;
     if (((n_elements | elem_size) & ~(size_t)0xffff) &&
         (req / n_elements != elem_size))
-      req = MAX_SIZE_T; /* force downstream failure on overflow */
+      req = MAX_SIZE_T;  force downstream failure on overflow 
   }
   mem = internal_malloc(ms, req);
   if (mem != 0 && calloc_must_clear(mem2chunk(mem)))
     memset(mem, 0, req);
   return mem;
 }
+*/
 
+void* mspace_calloc(mspace msp, size_t n_elements, size_t elem_size) {
+  void* mem = 0;
+  size_t req = 0;
+  mstate ms = (mstate)msp;
+
+  if (!ok_magic(ms)) {
+    USAGE_ERROR_ACTION(ms, ms);
+    return 0;
+  } else {
+    if (n_elements != 0) {
+      req = n_elements * elem_size;
+      if (((n_elements | elem_size) & ~(size_t)0xffff) &&
+          (req / n_elements != elem_size))
+        req = MAX_SIZE_T;
+    }
+
+    mem = internal_malloc(ms, req);
+    if (mem != 0 && calloc_must_clear(mem2chunk(mem)))
+      memset(mem, 0, req);
+
+    return mem;
+  }
+}
+
+#if 0
 void* mspace_realloc(mspace msp, void* oldmem, size_t bytes) {
   if (oldmem == 0)
     return mspace_malloc(msp, bytes);
@@ -4404,7 +4906,37 @@ void* mspace_realloc(mspace msp, void* oldmem, size_t bytes) {
     return internal_realloc(ms, oldmem, bytes);
   }
 }
+#endif 
 
+void* mspace_realloc(mspace msp, void* oldmem, size_t bytes) {
+  if (oldmem == 0)
+    return mspace_malloc(msp, bytes);
+
+#ifdef REALLOC_ZERO_BYTES_FREES
+  if (bytes == 0) {
+    mspace_free(msp, oldmem);
+    return 0;
+  }
+#endif
+
+  mstate ms;
+#if FOOTERS
+  mchunkptr p  = mem2chunk(oldmem);
+  ms = get_mstate_for(p);
+#else
+  ms = (mstate)msp;
+#endif
+
+  if (!ok_magic(ms)) {
+    USAGE_ERROR_ACTION(ms, ms);
+    return 0;
+  } else {
+    return internal_realloc(ms, oldmem, bytes);
+  }
+}
+
+
+/*
 void* mspace_memalign(mspace msp, size_t alignment, size_t bytes) {
   mstate ms = (mstate)msp;
   if (!ok_magic(ms)) {
@@ -4413,10 +4945,22 @@ void* mspace_memalign(mspace msp, size_t alignment, size_t bytes) {
   }
   return internal_memalign(ms, alignment, bytes);
 }
+*/
+void* mspace_memalign(mspace msp, size_t alignment, size_t bytes) {
+  mstate ms = (mstate)msp;
+  if (!ok_magic(ms)) {
+    USAGE_ERROR_ACTION(ms, ms);
+    return 0;
+  } else {
+    return internal_memalign(ms, alignment, bytes);
+  }
+}
 
+
+/*
 void** mspace_independent_calloc(mspace msp, size_t n_elements,
                                  size_t elem_size, void* chunks[]) {
-  size_t sz = elem_size; /* serves as 1-element array */
+  size_t sz = elem_size;  serves as 1-element array 
   mstate ms = (mstate)msp;
   if (!ok_magic(ms)) {
     USAGE_ERROR_ACTION(ms,ms);
@@ -4424,7 +4968,21 @@ void** mspace_independent_calloc(mspace msp, size_t n_elements,
   }
   return ialloc(ms, n_elements, &sz, 3, chunks);
 }
+*/
 
+void** mspace_independent_calloc(mspace msp, size_t n_elements,
+                                 size_t elem_size, void* chunks[]) {
+  size_t sz = elem_size;
+  mstate ms = (mstate)msp;
+  if (!ok_magic(ms)) {
+    USAGE_ERROR_ACTION(ms, ms);
+    return 0;
+  } else {
+    return ialloc(ms, n_elements, &sz, 3, chunks);
+  }
+}
+
+/*
 void** mspace_independent_comalloc(mspace msp, size_t n_elements,
                                    size_t sizes[], void* chunks[]) {
   mstate ms = (mstate)msp;
@@ -4433,6 +4991,18 @@ void** mspace_independent_comalloc(mspace msp, size_t n_elements,
     return 0;
   }
   return ialloc(ms, n_elements, sizes, 0, chunks);
+}
+*/
+
+void** mspace_independent_comalloc(mspace msp, size_t n_elements,
+                                   size_t sizes[], void* chunks[]) {
+  mstate ms = (mstate)msp;
+  if (!ok_magic(ms)) {
+    USAGE_ERROR_ACTION(ms, ms);
+    return 0;
+  } else {
+    return ialloc(ms, n_elements, sizes, 0, chunks);
+  }
 }
 
 int mspace_trim(mspace msp, size_t pad) {

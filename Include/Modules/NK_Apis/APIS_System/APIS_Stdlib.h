@@ -99,8 +99,8 @@ _BitSchedule_Result(NK_UInt32 *stBit,NK_Int nSize);
 NK_API NK_Int
 _TRangeSchedule_Result(stStrTimeSch *pstTRange);
 
-#define NK_STRNCAT(dst, src, size) strncat(dst, src, size - strlen(dst))
-#define NK_STRNCPY(dst, src, size) strncpy(dst, src, size - 1)
+#define NK_STRNCAT(dst, src, size) snprintf(dst, size, "%s%s", dst, src);
+#define NK_STRNCPY(dst, src, size) strlcpy(dst, src, size);
 
 NK_API NK_Int
 APIS_Rssi2Csq(NK_Int nRssi);

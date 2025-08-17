@@ -221,10 +221,10 @@ void NK_MAIN_Dump(void *ctx, void *buf, int size)
 		{
 			char szbuf[256] = "";
 			NK_JOB_MGNT_Dump(thiz->pstTaskLisk[i], szbuf, sizeof(szbuf));
-			snprintf(tmp + strlen(tmp), sizeof(tmp) - strlen(tmp), "%s", szbuf);
+			snprintf(tmp + strnlen(tmp, sizeof(tmp)), sizeof(tmp) - strnlen(tmp, sizeof(tmp)), "%s", szbuf);
 			if (i < MAX_TASK_PRIORITY - 1)
 			{
-				snprintf(tmp + strlen(tmp),sizeof(tmp) - strlen(tmp),  "; ");
+				snprintf(tmp + strnlen(tmp, sizeof(tmp)),sizeof(tmp) - strnlen(tmp, sizeof(tmp)),  "; ");
 			}
 		}
 	}
@@ -238,7 +238,7 @@ void NK_MAIN_Dump(void *ctx, void *buf, int size)
 	}
 	else
 	{
-		printf("mainmodel:\n%s\n size(%zu)\n", mainmodelfmt, strlen(mainmodelfmt));
+		printf("mainmodel:\n%s\n size(%zu)\n", mainmodelfmt, strnlen(mainmodelfmt, sizeof(mainmodelfmt)));
 	}
 }
 

@@ -10,6 +10,54 @@
 
 #include "ieee802_11_defs.h"
 #include "common.h"
+#define TEMP_MAX_LEN 128
+
+
+static int my_safe_snprintf(char *buf, size_t size, const char *fmt, va_list args) {
+    size_t pos = 0;
+
+    while (*fmt && pos < size - 1) {
+        if (*fmt == '%' && *(fmt + 1)) {
+            fmt++;
+            if (*fmt == 's') {
+                const char *str = va_arg(args, const char *);
+                while (*str && pos < size - 1) {
+                    buf[pos++] = *str++;
+                }
+            } else if (*fmt == 'd') {
+                int val = va_arg(args, int);
+                char temp[16];
+                int len = 0;
+
+                // Convert integer to string
+                if (val < 0) {
+                    if (pos < size - 1) buf[pos++] = '-';
+                    val = -val;
+                }
+
+                do {
+                    temp[len++] = '0' + (val % 10);
+                    val /= 10;
+                } while (val && len < 15);
+
+                while (len-- && pos < size - 1) {
+                    buf[pos++] = temp[len];
+                }
+            } else {
+                // Unsupported specifier: treat as literal
+                if (pos < size - 1) buf[pos++] = '%';
+                if (pos < size - 1) buf[pos++] = *fmt;
+            }
+        } else {
+            buf[pos++] = *fmt;
+        }
+        fmt++;
+    }
+
+    buf[pos] = '\0';
+    return pos;
+}
+
 
 
 static int hex2num(char c)
@@ -263,19 +311,14 @@ int wpa_scnprintf(char *buf, size_t size, const char *fmt, ...)
 	va_list ap;
 	int ret;
 
-	if (!size)
-		return 0;
+    if (!size)
+        return 0;
 
-	va_start(ap, fmt);
-	ret = vsnprintf(buf, size, fmt, ap);
-	va_end(ap);
+    va_start(ap, fmt);
+    ret = my_safe_snprintf(buf, size, fmt, ap);
+    va_end(ap);
 
-	if (ret < 0)
-		return 0;
-	if ((size_t) ret >= size)
-		return size - 1;
-
-	return ret;
+    return ret;
 }
 
 
@@ -451,7 +494,7 @@ TCHAR * wpa_strdup_tchar(const char *str)
 {
 #ifdef UNICODE
 	TCHAR *buf;
-	buf = os_malloc((strlen(str) + 1) * sizeof(TCHAR));
+	buf = os_malloc((strnlen(str, TEMP_MAX_LEN) + 1) * sizeof(TCHAR));
 	if (buf == NULL)
 		return NULL;
 	wsprintf(buf, L"%S", str);
@@ -787,19 +830,36 @@ int freq_range_list_parse(struct wpa_freq_range_list *res, const char *value)
 			return -1;
 		}
 		freq = n;
-		freq[count].min = atoi(pos);
+		// Parse min frequency
+		char *endptr;
+		long val_min = strtol(pos, &endptr, 10);
+		if (endptr == pos) {
+			// No digits were found
+			os_free(freq);
+			return -1;
+		}
+		freq[count].min = (int)val_min;
+	
 		pos2 = os_strchr(pos, '-');
 		pos3 = os_strchr(pos, ',');
+	
 		if (pos2 && (!pos3 || pos2 < pos3)) {
 			pos2++;
-			freq[count].max = atoi(pos2);
-		} else
+			long val_max = strtol(pos2, &endptr, 10);
+			if (endptr == pos2) {
+				os_free(freq);
+				return -1;
+			}
+			freq[count].max = (int)val_max;
+		} else {
 			freq[count].max = freq[count].min;
+		}
 		pos = pos3;
 		if (pos)
 			pos++;
 		count++;
 	}
+	
 
 	os_free(res->range);
 	res->range = freq;

@@ -30,6 +30,9 @@ typedef enum{
 #define MCU_UPG_TRANSMIT_TIMEOUT_SEC    (5)
 #define NK_PING_TRY (8)
 
+#define TEMP_MAX_LEN 128
+#define MAX_PING_SERVER_LEN 128
+
 #define DEFAULTAPNKEY 	"$.APNList.ADefault"
 #define MCCMNCLEN 				(5)
 #define ICCID_MATCH_LEN 		(10)
@@ -1039,7 +1042,7 @@ static NK_Int _sign(NK_Char *szMsg, NK_Char *pOut)
 	{
 		return -1;
 	}
-	NK_MD5_HASH_BUF(szMsg, strlen(szMsg), 1, pOut);
+	NK_MD5_HASH_BUF(szMsg, strnlen(szMsg, TEMP_MAX_LEN), 1, pOut);
 	return 0;
 }
 
@@ -1054,22 +1057,22 @@ NK_Int _Report_Mcc(NK_Char *szCountryMcc, NK_Char *szCommonid, NK_Char *szIccid,
 	NK_Char szPlain[4096] = {0}, szSign[1024] = {0}, szCloudCard[2] ={0}, szUrl[128] = {0};
 	stCURLPARAM stCurlParam;
 	memset(&stCurlParam, 0, sizeof(stCurlParam));
-	if (strlen(szCountryMcc) + strlen(szCommonid) + strlen(szIccid) >= sizeof(szPlain) - 128)
+	if (strnlen(szCountryMcc, TEMP_MAX_LEN) + strnlen(szCommonid, TEMP_MAX_LEN) + strnlen(szIccid, TEMP_MAX_LEN) >= sizeof(szPlain) - 128)
 	{
 		return -1;
 	}
 	//sign
 	snprintf(szCloudCard, sizeof(szCloudCard), "%d", nCloudcard);
-	snprintf(szPlain + strlen(szPlain), sizeof(szPlain) - strlen(szPlain), "cloudCard");
-	snprintf(szPlain + strlen(szPlain), sizeof(szPlain) - strlen(szPlain), "%s", szCloudCard);
-	snprintf(szPlain + strlen(szPlain), sizeof(szPlain) - strlen(szPlain), "countryMcc");
-	snprintf(szPlain + strlen(szPlain), sizeof(szPlain) - strlen(szPlain), "%s", szCountryMcc);
-	snprintf(szPlain + strlen(szPlain), sizeof(szPlain) - strlen(szPlain), "commonid");
-	snprintf(szPlain + strlen(szPlain), sizeof(szPlain) - strlen(szPlain), "%s", szCommonid);
-	snprintf(szPlain + strlen(szPlain), sizeof(szPlain) - strlen(szPlain), "ext");
-	snprintf(szPlain + strlen(szPlain), sizeof(szPlain) - strlen(szPlain), "iccid");
-	snprintf(szPlain + strlen(szPlain), sizeof(szPlain) - strlen(szPlain), "%s", szIccid);
-	snprintf(szPlain + strlen(szPlain), sizeof(szPlain) - strlen(szPlain), NK_REPORTMCC_KEYVALUE);
+	snprintf(szPlain + strnlen(szPlain, sizeof(szPlain)), sizeof(szPlain) - strnlen(szPlain, sizeof(szPlain)), "cloudCard");
+	snprintf(szPlain + strnlen(szPlain, sizeof(szPlain)), sizeof(szPlain) - strnlen(szPlain, sizeof(szPlain)), "%s", szCloudCard);
+	snprintf(szPlain + strnlen(szPlain, sizeof(szPlain)), sizeof(szPlain) - strnlen(szPlain, sizeof(szPlain)), "countryMcc");
+	snprintf(szPlain + strnlen(szPlain, sizeof(szPlain)), sizeof(szPlain) - strnlen(szPlain, sizeof(szPlain)), "%s", szCountryMcc);
+	snprintf(szPlain + strnlen(szPlain, sizeof(szPlain)), sizeof(szPlain) - strnlen(szPlain, sizeof(szPlain)), "commonid");
+	snprintf(szPlain + strnlen(szPlain, sizeof(szPlain)), sizeof(szPlain) - strnlen(szPlain, sizeof(szPlain)), "%s", szCommonid);
+	snprintf(szPlain + strnlen(szPlain, sizeof(szPlain)), sizeof(szPlain) - strnlen(szPlain, sizeof(szPlain)), "ext");
+	snprintf(szPlain + strnlen(szPlain, sizeof(szPlain)), sizeof(szPlain) - strnlen(szPlain, sizeof(szPlain)), "iccid");
+	snprintf(szPlain + strnlen(szPlain, sizeof(szPlain)), sizeof(szPlain) - strnlen(szPlain, sizeof(szPlain)), "%s", szIccid);
+	snprintf(szPlain + strnlen(szPlain, sizeof(szPlain)), sizeof(szPlain) - strnlen(szPlain, sizeof(szPlain)), NK_REPORTMCC_KEYVALUE);
 	_sign(szPlain, szSign);
 	//formpost
 	char *strings[] ={CONCATENATE("sign", szSign),
@@ -1093,10 +1096,218 @@ NK_Int _Report_Mcc(NK_Char *szCountryMcc, NK_Char *szCommonid, NK_Char *szIccid,
 	return _Report_Check(pBuf, bNeedUpload);
 }
 
+static NK_Int _gsm_CheckReport()
+{
+#ifdef SUPPORT_BATIPC
+    return 0;//FIXME. mcc
+#endif
+	pstNET_GSM thiz = &s_mGsm;
+	if(!thiz->bInit || !_gsm_P2pOnlne())
+	{
+		return -1;
+	}
+	if(EN_SYS_STATUS_PRODUCT_CHECK_ON == NK_CONFIG_GetStatus(SYS_STATUS_TYPE_PRODUCT_CHECK_STATUS) ||
+		EN_SYS_STATUS_PAIR_DEVICE_TYPE_PRODUCT == NK_CONFIG_GetStatus(SYS_STATUS_TYPE_PRODUCT_CHECK_STATUS))
+	{
+		return -1;
+	}
+	static NK_UInt32 nTimeReportErr = 0, nTimeReportLast = 0;
+	static NK_Boolean bReportFailed = NK_FALSE;
+	static NK_Boolean bFirst = NK_TRUE;
+	NK_Int nTimes = 3;
+	NK_Char szReportBuf[1024] = {0}, szRpInfo[32] = {0}, szCountryMcc[8] = {0};
+	stGSMPARAM stGsm;
+	memset(&stGsm, 0, sizeof(stGSMPARAM));
+	if ((-1 == NK_METADATA_GetString("$.Network.GSM.CountryMCC", stGsm.szCountryMcc, sizeof(stGsm.szCountryMcc), ""))
+		|| !NK_GsmApi_GetCountryMcc(szCountryMcc, sizeof(szCountryMcc)))
+	{
+		NK_DEBUG("GetCountryMcc Fail !");
+		return -1;
+	}
+
+	/*4*/
+	if(bReportFailed && NK_GetClockSec() - nTimeReportErr < GSM_ONEDAY_INTERVAL/6)
+	{
+		return 0;
+	}
+	/*4*/
+	nTimeReportErr = NK_GetClockSec();
+	bReportFailed = NK_FALSE;
+	stGsm.bNeedUpload = NK_METADATA_GetBoolean("$.Network.GSM.UploadICCID", NK_FALSE);
+
+	if(thiz->bEsim)
+	{
+		/*4*/
+		if((NK_GetClockSec() - nTimeReportLast < GSM_ONEDAY_INTERVAL/6) && !bFirst)
+		{
+			return 0;
+		}
+		nTimeReportLast = NK_GetClockSec();//
+
+		if(0 == strncmp(stGsm.szCountryMcc, szCountryMcc, 3))
+		{
+			return 0;
+		}
+
+		NK_GsmApi_GetImei(szRpInfo, sizeof(szRpInfo));
+		if(strnlen(szRpInfo, sizeof(szRpInfo)) <= 0)
+		{
+			return -1;
+		}
+		snprintf(stGsm.szCountryMcc, sizeof(stGsm.szCountryMcc), "%s", szCountryMcc);
+	}
+	else
+	{
+		NK_GsmApi_GetCcid(szRpInfo, sizeof(szRpInfo));
+		if(strnlen(szRpInfo, sizeof(szRpInfo)) <= 0)
+		{
+			return -1;
+		}
+		//ICCID
+		NK_METADATA_GetString("$.Network.GSM.ICCID", stGsm.szCCID, sizeof(stGsm.szCCID), "");
+		if(0 == strncmp(stGsm.szCCID, szRpInfo, strnlen(szRpInfo, sizeof(szRpInfo))))
+		{
+			if(NK_FALSE == stGsm.bNeedUpload)
+			{
+				return 0;
+			}
+			else
+			{
+				/*24*/
+				if((NK_GetClockSec() - nTimeReportLast < GSM_ONEDAY_INTERVAL) && !bFirst)
+				{
+					return 0;
+				}
+				nTimeReportLast = NK_GetClockSec();//
+			}
+		}
+		snprintf(stGsm.szCCID, sizeof(stGsm.szCCID), "%s", szRpInfo);
+	}
+	bFirst = NK_FALSE;//
+	//
+	while(nTimes--)
+	{
+		memset(szReportBuf, 0, sizeof(szReportBuf));
+		if(0 == _Report_Mcc(szCountryMcc, thiz->szCommonid, szRpInfo, thiz->bEsim, &stGsm.bNeedUpload, szReportBuf, sizeof(szReportBuf)))
+		{
+			bReportFailed = NK_FALSE;
+			NK_METADATA_UpdateString("$.Network.GSM.CountryMCC", stGsm.szCountryMcc);
+			NK_METADATA_UpdateBoolean("$.Network.GSM.UploadICCID", stGsm.bNeedUpload);
+			if (stGsm.szCCID[0] != '\0')
+			{
+				NK_METADATA_UpdateString("$.Network.GSM.ICCID", stGsm.szCCID);
+			}
+			NK_METADATA_CheckAndSave();
+			break;
+		}
+		sleep(10);
+		bReportFailed = NK_TRUE; //
+	}
+
+	return 0;
+}
+
+static NK_Int _gsm_CheckOther()
+{
+	pstNET_GSM thiz = &s_mGsm;
+	if(!thiz->bInit || NK_GsmSerial_IsOpen() < 0)
+	{
+		return -1;
+	}
+	static NK_Int nRmmodCnt = 5, s_CheckIntvSec = 8;
+	static NK_UInt32 nTimeP2pErr = 0;
+	static NK_Boolean bRebootStatus = NK_FALSE;
+	static NK_UInt64 u64LastSec = 0;
+	NK_UInt64 u64CurSec = NK_Clock();
+
+	if(u64CurSec - u64LastSec >= s_CheckIntvSec || 0 == u64LastSec)
+	{
+		NK_Int is_tdd = NK_FALSE;
+		sleep(3);//3sAT,cpup2p,p2p
+		if(1 == NK_GsmApi_IsTDD(&is_tdd))
+		{
+			if(EN_GSM_CAT_TYPE_CAT1 == NK_GsmApi_GetCatType())
+			{
+				thiz->bIsTDD = is_tdd;
+			}
+			s_CheckIntvSec = 60;
+		}
+		if(0 == u64LastSec)
+		{
+			//sim
+			NK_GsmApi_GetOperatorId();
+		}
+		u64LastSec = u64CurSec;
+	}
+
+	//24
+	if(NK_GetClockSec() >= GSM_ONEDAY_INTERVAL && !bRebootStatus)
+	{
+		_gsm_RebootStatus(NK_TRUE, NK_FALSE);
+		bRebootStatus = NK_TRUE;
+	}
+	//24
+	if(thiz->nStatus ==  EN_GSM_STATUS_LINKERR)
+	{
+	#ifndef SUPPORT_GSM_OPEN
+		if(!thiz->bEsim)
+		{
+			NK_INFO("### nRmmodCnt:%d ###", nRmmodCnt);
+			nTimeP2pErr = NK_GetClockSec();
+			if(NK_FALSE == _gsm_RebootStatus(NK_FALSE, NK_FALSE) && nRmmodCnt <= 0 && (0 != access("/mnt/tf/debug.ini", F_OK)))
+			{
+				_gsm_RebootStatus(NK_TRUE, NK_TRUE);
+				_gsm_SetbPrompt(NK_FALSE);
+				NK_INFO("### Net Error, Reboot System ###\n");
+				NK_SYSTEM_Reboot(EN_REBOOT_MODULE_GSM_NET, NK_TRUE);
+			}
+			else
+			{
+				nRmmodCnt--;
+				int nCtl = 0;
+				_gsm_ctl(NK_TRUE, nCtl);
+				_gsm_SetRecoverNet(NK_FALSE, EN_GSM_NONEED_SETIPTYPE);
+				_gsm_UpdateStatus(NK_TRUE, EN_GSM_STATUS_REBOOTING);
+				NK_GsmApi_Reboot();
+				NK_GsmSerial_Close();
+				_gsm_rmmodko();
+				//NK_GsmApi_WaitUsbPoint();
+				_gsm_WaitUsb();
+				APIS_SOFTPROBE_UpdateKeyValue(NK_SOFTPROBE_GSM, NK_SOFTPROBE_NETWORK_4G_RECOVER, NK_SYSTEM_Time());
+				APIS_SOFTPROBE_UpdateKey(NK_SOFTPROBE_GSM, NK_SOFTPROBE_4G_NET_ERR, "");
+			}
+		}
+	#endif
+	}
+	else
+	{
+		if(thiz->nStatus != EN_GSM_STATUS_LINKING)
+		{
+			return 0;
+		}
+		nRmmodCnt = 5;
+		//P2PIOTDaemon
+		if(NK_GetClockSec() - nTimeP2pErr >= 300)
+		{
+			nTimeP2pErr = NK_GetClockSec();
+			if(NK_FALSE == _gsm_P2pOnlne())
+			{
+				if(1 == _gsm_P2pEnabled() && NK_TRUE == _gsm_bAuxiliary())
+				{
+					_gsm_RestartIot();
+				}
+			}
+		}
+	}
+	return 0;
+}
+
 //R01A05M04105
+/*
 static NK_Int _gsm_Get4GVersion(NK_Char* szVersion)
 {
-	if(strlen(szVersion) < 6)
+	char *endptr;
+	if(strnlen(szVersion, TEMP_MAX_LEN) < 6)
 	{
 		return -1;
 	}
@@ -1123,22 +1334,148 @@ static NK_Int _gsm_Get4GVersion(NK_Char* szVersion)
 				if(pStrEnd - pStrBgn <= nSize)
 				{
 					memcpy(sz4GVersion+nSizeBetweenRA, pStrBgn, pStrEnd - pStrBgn);
-					return atoi(sz4GVersion);
+					long val = strtol(sz4GVersion, &endptr, 10);
+					return (int)val;
 				}
 			}
 			else
 			{
 				//M
-				if((strlen(szVersion) - nSizeBetweenRA - 2) <= nSize)
+				if((strnlen(szVersion, TEMP_MAX_LEN) - nSizeBetweenRA - 2) <= nSize)
 				{
-					memcpy(sz4GVersion+nSizeBetweenRA, pStrBgn, strlen(szVersion) - nSizeBetweenRA - 2);
-					return atoi(sz4GVersion);
+					memcpy(sz4GVersion+nSizeBetweenRA, pStrBgn, strnlen(szVersion, TEMP_MAX_LEN) - nSizeBetweenRA - 2);
+					long val = strtol(sz4GVersion, &endptr, 10);
+					return (int)val;
 				}
 			}
 		}
 	}
 	return -1;
 }
+*/
+
+static NK_Int _gsm_Get4GVersion(NK_Char* szVersion)
+{
+    // Input validation
+    if (szVersion == NULL) {
+        return -1;
+    }
+
+    // Check minimum length requirement
+    if (strnlen(szVersion, TEMP_MAX_LEN) < 6) {
+        return -1;
+    }
+
+    NK_Char sz4GVersion[16] = {0};
+    NK_Int totalCopied = 0;
+    const NK_Int maxSize = sizeof(sz4GVersion) - 1;  // leave space for null terminator
+    char *endptr = NULL;
+    long versionNumber = 0;
+
+    NK_Char *pStrBgn = strstr(szVersion, "R");
+    if (pStrBgn == NULL) {
+        return -1;
+    }
+
+    pStrBgn += 1;  // Skip past 'R'
+    NK_Char *pStrEnd = strstr(pStrBgn, "A");
+    if (pStrEnd == NULL) {
+        return -1;
+    }
+
+    // Extract first part (between 'R' and 'A')
+    NK_Int partSize = pStrEnd - pStrBgn;
+    if (partSize <= 0 || partSize > maxSize) {
+        return -1;  // Invalid size or overflow risk
+    }
+
+    memcpy(sz4GVersion, pStrBgn, partSize);
+    totalCopied = partSize;
+    sz4GVersion[totalCopied] = '\0';  // Ensure null termination
+
+    // Extract second part (after 'A')
+    pStrBgn = pStrEnd + 1;  // Skip past 'A'
+    pStrEnd = strstr(pStrBgn, "M");
+    
+    partSize = (pStrEnd != NULL) ? (pStrEnd - pStrBgn) : strnlen(pStrBgn, maxSize - totalCopied);
+    
+    if (partSize <= 0 || (totalCopied + partSize) > maxSize) {
+        return -1;  // Invalid size or overflow risk
+    }
+
+    memcpy(sz4GVersion + totalCopied, pStrBgn, partSize);
+    totalCopied += partSize;
+    sz4GVersion[totalCopied] = '\0';  // Final null termination
+
+    // Safe conversion to number
+    versionNumber = strtol(sz4GVersion, &endptr, 10);
+    
+    // Check for conversion errors
+    if (endptr == sz4GVersion || *endptr != '\0') {
+        return -1;  // Conversion failed
+    }
+
+    // Check for overflow (assuming NK_Int is 32-bit)
+    if (versionNumber < INT_MIN || versionNumber > INT_MAX) {
+        return -1;
+    }
+
+    return (NK_Int)versionNumber;
+}
+
+// static NK_Int _gsm_Get4GVersion(NK_Char* szVersion)
+// {
+//     if (strnlen(szVersion, TEMP_MAX_LEN) < 6) {
+//         return -1;
+//     }
+
+//     NK_Char sz4GVersion[16] = {0};
+//     NK_Int totalCopied = 0;
+//     NK_Int maxSize = sizeof(sz4GVersion) - 1;  // leave space for null terminator
+
+//     NK_Char *pStrBgn = strstr(szVersion, "R");
+//     if (pStrBgn) {
+//         pStrBgn += 1;
+//         NK_Char *pStrEnd = strstr(pStrBgn, "A");
+//         if (pStrEnd) {
+//             NK_Int partSize = pStrEnd - pStrBgn;
+//             if (partSize > 0 && partSize <= maxSize) {
+//                 memcpy(sz4GVersion, pStrBgn, partSize);
+//                 totalCopied += partSize;
+//                 maxSize -= partSize;
+//             } else {
+//                 return -1;  // overflow risk
+//             }
+
+//             pStrBgn = pStrEnd + 1;
+//             pStrEnd = strstr(pStrBgn, "M");
+//             if (pStrEnd) {
+//                 partSize = pStrEnd - pStrBgn;
+//                 if (partSize > 0 && partSize <= maxSize) {
+//                     memcpy(sz4GVersion + totalCopied, pStrBgn, partSize);
+//                     totalCopied += partSize;
+//                 } else {
+//                     return -1;  // overflow risk
+//                 }
+//             } else {
+//                 partSize = strnlen(pStrBgn, sizeof(pStrBgn));
+//                 if (partSize > 0 && partSize <= maxSize) {
+//                     memcpy(sz4GVersion + totalCopied, pStrBgn, partSize);
+//                     totalCopied += partSize;
+//                 } else {
+//                     return -1;  // overflow risk
+//                 }
+//             }
+
+//             sz4GVersion[totalCopied] = '\0';  // ensure null termination
+//             return atoi(sz4GVersion);
+//         }
+//     }
+
+//     return -1;
+// }
+
+
 
 static NK_Int _gsm_SetDETLevel(NK_Boolean bEnable,NK_Boolean bLevel)
 {
@@ -1198,13 +1535,48 @@ static NK_Int _gsm_CloseAutoCutSlot()
 }
 
 //UMA LTE_2023.08.14_2003
-NK_Boolean IfSupportDualSim(const char *szVersion) {
-	int inputYear, inputMonth, inputDay, inputHour, inputMinute, nNumGet = 0;
-	if (NULL == szVersion || 0 >= strlen(szVersion))
+NK_Boolean IfSupportDualSim(const char *szVersion) 
+{
+	int inputYear = 0, inputMonth = 0, inputDay = 0, inputHour = 0, inputMinute = 0, nNumGet = 0;
+	if (NULL == szVersion || 0 >= strnlen(szVersion, TEMP_MAX_LEN))
 	{
 		return NK_FALSE;
 	}
-	nNumGet = sscanf(szVersion, "LTE_%d.%d.%d_%2d%2d", &inputYear, &inputMonth, &inputDay, &inputHour, &inputMinute);
+	
+	char versionCopy[TEMP_MAX_LEN];
+	char *token, *saveptr = NULL;
+
+	// Make a modifiable copy
+	snprintf(versionCopy, sizeof(versionCopy), "%s", szVersion);
+
+	// Skip "LTE_"
+	token = strtok_r(versionCopy, "_", &saveptr);
+	if (token == NULL) goto parse_fail;
+
+	// Parse date part "YYYY.MM.DD"
+	token = strtok_r(NULL, "_", &saveptr);
+	if (token == NULL) goto parse_fail;
+
+	char *dateSaveptr = NULL;
+	char *dateToken = strtok_r(token, ".", &dateSaveptr);
+	if (dateToken) { inputYear = strtol(dateToken, NULL, 10); nNumGet++; }
+	dateToken = strtok_r(NULL, ".", &dateSaveptr);
+	if (dateToken) { inputMonth = strtol(dateToken, NULL, 10); nNumGet++; }
+	dateToken = strtok_r(NULL, ".", &dateSaveptr);
+	if (dateToken) { inputDay = strtol(dateToken, NULL, 10); nNumGet++; }
+
+	// Parse time part "HHMM"
+	token = strtok_r(NULL, "_", &saveptr);
+	if (token && strnlen(token, TEMP_MAX_LEN) >= 4) {
+	inputHour = (token[0] - '0') * 10 + (token[1] - '0');
+	inputMinute = (token[2] - '0') * 10 + (token[3] - '0');
+	nNumGet += 2;
+	}
+
+	if (nNumGet != 5) {
+	goto parse_fail;
+	}
+
 
 	if(5 != nNumGet)
 	{
@@ -1216,6 +1588,9 @@ NK_Boolean IfSupportDualSim(const char *szVersion) {
 				(inputMonth == 8 &&
 					(inputDay > 14 ||
 					(inputDay == 14 && inputHour >= 20)))));
+
+parse_fail:
+		return NK_FALSE;
 }
 
 static NK_Int _gsm_CheckArea_Model(NK_Char* Area_Model)
@@ -1224,7 +1599,7 @@ static NK_Int _gsm_CheckArea_Model(NK_Char* Area_Model)
 	NK_Char szDevModel[32] = {0};
 	NK_Boolean bUpdateModel = NK_FALSE;
 	NK_METADATA_GetString("$.Product.ODM.DeviceInfo.DevModel", szDevModel, sizeof(szDevModel), "");
-	if(0 >= strlen(szDevModel))
+	if(0 >= strnlen(szDevModel, sizeof(szDevModel)))
 	{
 		NK_METADATA_GetString("$.Stat.DeviceInfo.DevModel", szDevModel, sizeof(szDevModel), "");
 		if(NK_Nil == strstr(szDevModel, "-4G"))
@@ -1244,7 +1619,7 @@ static NK_Int _gsm_CheckArea_Model(NK_Char* Area_Model)
 		}
 	}
 	NK_METADATA_GetString("$.Product.ODM.DeviceInfo.DevName", szDevModel, sizeof(szDevModel), "");
-	if(0 >= strlen(szDevModel))
+	if(0 >= strnlen(szDevModel, sizeof(szDevModel)))
 	{
 		NK_METADATA_GetString("$.Stat.DeviceInfo.DevModel" , szDevModel, sizeof(szDevModel), "");
 		NK_METADATA_UpdateString("$.Stat.DeviceInfo.DevName", szDevModel);
@@ -1270,7 +1645,7 @@ static NK_Int _gsm_CheckVersion()
 	NK_GsmApi_NeedCheckpinEx(enCheckpinEX);
 	NK_Char szFactory[32] = {0}, szIdenty[32] = {0}, szVersion[64] = {0};
 	nRet = NK_GsmApi_GetInfo(szFactory, sizeof(szFactory), szIdenty, sizeof(szIdenty), szVersion, sizeof(szVersion));
-	if(nRet == 1 && strlen(szVersion) > 0)
+	if(nRet == 1 && strnlen(szVersion, sizeof(szVersion)) > 0)
 	{
 		snprintf(szGsmVersion, sizeof(szGsmVersion), "%s", szVersion);
 		if(EN_SYS_STATUS_PRODUCT_CHECK_ON != NK_CONFIG_GetStatus(SYS_STATUS_TYPE_PRODUCT_CHECK_STATUS) &&
@@ -1317,7 +1692,7 @@ static NK_Int _gsm_CheckSetInfo()
 	}
 	NK_Char szBuf[64] = {0};
 	_gsm_GetManufacturer(szBuf, sizeof(szBuf));
-	if(strlen(szBuf) > 0 && !strcmp(szBuf, "AZKING"))
+	if(strnlen(szBuf, sizeof(szBuf)) > 0 && !strcmp(szBuf, "AZKING"))
 	{
 		NK_GsmApi_SetBand(0);
 	}
@@ -1357,7 +1732,7 @@ NK_Int _gsm_GetCustomApn(NK_Char *pBuf, NK_Int nSize)
 	{
 		return -1;
 	}
-	if(strlen(thiz->stAPNCheck.stGsmApn.szAPN) > 0)
+	if(strnlen(thiz->stAPNCheck.stGsmApn.szAPN, sizeof(thiz->stAPNCheck.stGsmApn.szAPN)) > 0)
 	{
 		if(pBuf)
 		{
@@ -1472,7 +1847,7 @@ static NK_Int _gsm_OpenUdhcpc(NK_Char *szIfName, NK_Char *szStaticIp, NK_Char *s
 	NK_System(szCmd);
 	return 0;
 }
-
+/*
 static NK_Int _gsm_SetEth(NK_Char *szIfName, stGSM_ARG *pArg)
 {
 	NK_Int nRet = -1;
@@ -1574,6 +1949,118 @@ static NK_Int _gsm_SetEth(NK_Char *szIfName, stGSM_ARG *pArg)
 	//NK_System("ifconfig;route -n");
 	return nRet;
 }
+*/
+
+static NK_Int _gsm_SetEth(NK_Char *szIfName, stGSM_ARG *pArg)
+{
+    NK_Int nRet = -1;
+    NK_Boolean bIpCheck = NK_FALSE, bGwCheck = NK_FALSE, bDnsCheck = NK_FALSE;
+    NK_Char szIpaddr[24] = {0}, szGateway[24] = {0};
+    NK_Char szDns[DNS_MAX_NUMS][32] = {{0}};
+    static NK_Int s_bFirst = NK_TRUE;
+    pstNETTOOL fNetTool = GetInstNetTool();
+    if (!fNetTool)
+    {
+        NK_ERROR("GetInstNetTool fail!");
+        return -1;
+    }
+    NK_Char szCmd[128] = {0};
+    NK_Int bIfUsbNetUp = NK_FALSE;
+    NK_Int i = 0;
+
+    bIfUsbNetUp = _gsm_checkifUp(szIfName);
+    if (bIfUsbNetUp && !s_bFirst)
+    {
+        s_bFirst = NK_FALSE;
+        snprintf(szCmd, sizeof(szCmd), "ifconfig %s down", szIfName);
+        NK_System(szCmd);
+        bIfUsbNetUp = NK_FALSE;
+    }
+    if (!bIfUsbNetUp)
+    {
+        memset(szCmd, 0, sizeof(szCmd));
+        snprintf(szCmd, sizeof(szCmd), "ifconfig %s up", szIfName);
+        NK_System(szCmd);
+    }
+    if (pArg->bDhcp && (0 == _gsm_CheckTrigger())) // dhcp
+    {
+        _gsm_OpenUdhcpc(szIfName, pArg->szIpAddress, GSM_UDHCPC_CONFIG, 0);
+    }
+
+    if (NK_TRUE == NK_GsmApi_GetIfSupportClat())
+    {
+        fNetTool->setmtu(szIfName, EC800EXLATMTU);
+    }
+    else
+    {
+        fNetTool->setmtu(szIfName, 1400);
+    }
+
+    NK_UInt64 nTime = NK_Clock(), nCurClock = 0, nLastClock = NK_Clock();
+
+    do
+    {
+        nCurClock = NK_Clock();
+        if (nCurClock - nLastClock >= 2)
+        {
+            nLastClock = nCurClock;
+            NK_INFO("GSM Check Dhcp Ip...");
+        }
+
+        NK_EXPECT_VERBOSE_BREAK(EN_SYS_STATUS_UPGRADE_ON != NK_CONFIG_GetStatus(SYS_STATUS_TYPE_UPGRADE_STATUS));
+        NK_EXPECT_VERBOSE_BREAK(EN_SYS_STATUS_SYSTEM_STOP != NK_CONFIG_GetStatus(SYS_STATUS_TYPE_SYSTEM));
+
+        if (!bIpCheck)
+        {
+            if (fNetTool->getipaddr(szIfName, szIpaddr) == NK_FALSE || !strcmp(szIpaddr, "0.0.0.0"))
+            {
+                goto CHECK_IP;
+            }
+            bIpCheck = NK_TRUE;
+            NK_INFO("GSM Usb0 Ip: %s", szIpaddr);
+        }
+        if (!bGwCheck)
+        {
+            if (fNetTool->getgateway(szIfName, szGateway) == NK_FALSE || !strcmp(szGateway, "0.0.0.0"))
+            {
+                goto CHECK_IP;
+            }
+            bGwCheck = NK_TRUE;
+            NK_INFO("GSM Usb0 Gateway: %s", szGateway);
+        }
+        if (!bDnsCheck)
+        {
+            NK_Int maxDns = sizeof(szDns) / sizeof(szDns[0]);
+            NK_Int nDnsCount = maxDns;
+
+            if (NK_FALSE == fNetTool->getdns(szDns, &nDnsCount) || nDnsCount <= 0)
+            {
+                goto CHECK_IP;
+            }
+            if (nDnsCount > maxDns)
+            {
+                nDnsCount = maxDns; // clamp to avoid overflow
+            }
+
+            bDnsCheck = NK_TRUE;
+            for (i = 0; i < nDnsCount; i++)
+            {
+                NK_INFO("GSM dns %d/%d: %s", i + 1, nDnsCount, szDns[i]);
+            }
+        }
+        if (bIpCheck && bGwCheck && bDnsCheck)
+        {
+            nRet = 0;
+            break;
+        }
+    CHECK_IP:
+        usleep(200 * 1000);
+    } while (abs(NK_Clock() - nTime) < GSM_DHCP_TIMEOUT_SEC);
+
+    return nRet;
+}
+
+
 
 static NK_Int _gsm_WaitFota()
 {
@@ -1996,9 +2483,9 @@ NK_Int NET_GSM_SetApnList()
 		{
 			if(0 == i)
 			{
-						bCustomApnExist = (0 != strlen(pstAPNCheck->stGsmApn.szAPN) ||
-											0 != strlen(pstAPNCheck->stGsmApn.szUsr) ||
-												0 != strlen(pstAPNCheck->stGsmApn.szPsk));
+						bCustomApnExist = (0 != strnlen(pstAPNCheck->stGsmApn.szAPN, sizeof(pstAPNCheck->stGsmApn.szAPN)) ||
+											0 != strnlen(pstAPNCheck->stGsmApn.szUsr, sizeof(pstAPNCheck->stGsmApn.szUsr)) ||
+												0 != strnlen(pstAPNCheck->stGsmApn.szPsk, sizeof(pstAPNCheck->stGsmApn.szPsk)));
 				if(NK_TRUE == bCustomApnExist)
 				{
 					NK_memcpy((NK_PByte)&(pstAPNCheck->stAPNForSet),(NK_PByte)&(pstAPNCheck->stGsmApn),sizeof(stGSMAPN));
@@ -2140,20 +2627,20 @@ static NK_Int _gsm_GetApnForSet(stGSM_APNCheck*	pstAPNCheck, NK_Boolean* bSetAPN
 	if(EN_GSM_APNTYPE_CUSTOM == enApnType)
 	{
 		enApnType = EN_GSM_APNTYPE_CLEAN;
-		NK_Boolean bCustomApnExist = (0 != strlen(pstAPNCheck->stGsmApn.szAPN) ||
-										0 != strlen(pstAPNCheck->stGsmApn.szUsr) ||
-											0 != strlen(pstAPNCheck->stGsmApn.szPsk));
+		NK_Boolean bCustomApnExist = (0 != strnlen(pstAPNCheck->stGsmApn.szAPN, sizeof(pstAPNCheck->stGsmApn.szAPN)) ||
+										0 != strnlen(pstAPNCheck->stGsmApn.szUsr, sizeof(pstAPNCheck->stGsmApn.szUsr)) ||
+											0 != strnlen(pstAPNCheck->stGsmApn.szPsk, sizeof(pstAPNCheck->stGsmApn.szPsk)));
 		if(NK_TRUE == bCustomApnExist)
 		{
-			if(0 < strlen(pstAPNCheck->stGsmApn.szAPN))
+			if(0 < strnlen(pstAPNCheck->stGsmApn.szAPN, sizeof(pstAPNCheck->stGsmApn.szAPN)))
 			{
 				strncpy(pstAPNCheck->stAPNForSet.szAPN, pstAPNCheck->stGsmApn.szAPN, sizeof(pstAPNCheck->stAPNForSet.szAPN));
 			}
-			if(0 < strlen(pstAPNCheck->stGsmApn.szUsr))
+			if(0 < strnlen(pstAPNCheck->stGsmApn.szUsr, sizeof(pstAPNCheck->stGsmApn.szUsr)))
 			{
 				strncpy(pstAPNCheck->stAPNForSet.szUsr, pstAPNCheck->stGsmApn.szUsr, sizeof(pstAPNCheck->stAPNForSet.szUsr));
 			}
-			if(0 < strlen(pstAPNCheck->stGsmApn.szPsk))
+			if(0 < strnlen(pstAPNCheck->stGsmApn.szPsk, sizeof(pstAPNCheck->stGsmApn.szPsk)))
 			{
 				strncpy(pstAPNCheck->stAPNForSet.szPsk, pstAPNCheck->stGsmApn.szPsk, sizeof(pstAPNCheck->stAPNForSet.szPsk));
 			}
@@ -2163,9 +2650,9 @@ static NK_Int _gsm_GetApnForSet(stGSM_APNCheck*	pstAPNCheck, NK_Boolean* bSetAPN
 	if(EN_GSM_APNTYPE_CLEAN == enApnType)
 	{
 		enApnType = EN_GSM_APNTYPE_MATCH;
-		NK_Boolean bAPNEmpty = (0 == strlen(stCurAPN.szAPN) &&
-									0 == strlen(stCurAPN.szUsr) &&
-										0 == strlen(stCurAPN.szPsk));
+		NK_Boolean bAPNEmpty = (0 == strnlen(stCurAPN.szAPN, sizeof(stCurAPN.szAPN)) &&
+									0 == strnlen(stCurAPN.szUsr, sizeof(stCurAPN.szUsr)) &&
+										0 == strnlen(stCurAPN.szPsk, sizeof(stCurAPN.szPsk)));
 		if(NK_TRUE == bAPNEmpty)
 		{
 			*bSetAPN = NK_FALSE;
@@ -2212,6 +2699,115 @@ static NK_Int _gsm_CheckApnBeforeRecorvey()
 	return NK_FALSE;
 }
 
+static NK_Int _gsm_CheckRecoverNet()
+{
+	pstNET_GSM thiz = &s_mGsm;
+
+	if(!thiz->bInit || !thiz->bNeedRecoverGsm)
+	{
+		return -1;
+	}
+	NK_Int nRet = -1;
+	NK_UInt32 nFlags = 0;
+	static NK_Int nInterval = 60;
+	static NK_UInt32 nTimeRegister = 0;//
+	static NK_UInt8 n4GRecoverCnt = 0;//4G
+	if(thiz->nRecoverNetCnt == 0)
+	{
+		nInterval = 60;
+	}
+	NK_INFO("GSM Device Interval:%d RecoverCnt:%d(Clock %u:%u).", nInterval, thiz->nRecoverNetCnt, NK_GetClockSec(), nTimeRegister);
+	if(abs(NK_GetClockSec() - nTimeRegister) > nInterval || nTimeRegister == 0)
+	{
+		thiz->nRecoverNetCnt++;
+		if(thiz->nRecoverNetCnt > 0xfe)
+		{
+			thiz->nRecoverNetCnt = 0xfe;//,
+		}
+		nInterval = NK_GsmApi_GetNetActiveInterval(thiz->nRecoverNetCnt, thiz->bEsim);
+	#if defined(SUPPORT_GSM_OPEN)
+		if(0 == nTimeRegister)
+		{
+			//FIXME. 4G
+			if(0 != NK_DEVMSG_Gsm_GetMsg(NK_DEVMSG_GSM_H2D_GET_RECOVER_CNT,
+									&n4GRecoverCnt,
+									1,
+									NK_DEVMSG_WAIT_T, NK_DEVMSG_RTY_CNT))
+			{
+				NK_ERROR("get 4G RECOVER_CNT fail!");
+			}
+			else
+			{
+				NK_TRACE("get 4G recoverCnt %d", n4GRecoverCnt);
+			}
+			thiz->nRecoverNetCnt += n4GRecoverCnt;
+			if(NK_WORKSTA_PRODUCTION_TEST == NK_CONFIG_GetStatus(SYS_STATUS_TYPE_WORKSTATUS)
+				|| NK_WORKSTA_LONG_ALIVE == NK_CONFIG_GetStatus(SYS_STATUS_TYPE_WORKSTATUS))
+			{
+				nInterval = NK_GsmApi_GetNetActiveInterval(thiz->nRecoverNetCnt, thiz->bEsim);
+			}
+		}
+	#endif
+		nTimeRegister = NK_GetClockSec();
+		_gsm_UpdateStatus(NK_TRUE, EN_GSM_STATUS_NETERR);
+		if(_gsm_checkifUp(GSM_IF_NAME))
+		{
+			NK_System("kill -9 `pidof udhcpc`");
+			NK_System("ifconfig usb0 down");
+		}
+		_gsm_CheckApnBeforeRecorvey();
+		if((0 == thiz->nRecoverNetCnt%2 || NK_TRUE == thiz->bRecoverSim)//sim
+				&& NK_GsmApi_IsRecoveryNetNeedRebootGsm())
+		{
+		#ifdef TODO_4G_ONLY
+			return 0;
+		#endif
+			_gsm_UpdateStatus(NK_TRUE, EN_GSM_STATUS_REBOOTING);
+		#if defined(SUPPORT_GSM_OPEN)
+			_gsm_recover_reboot_handle();
+		#else
+			if(0 != thiz->nRecoverNetCnt%6)
+			{
+				NK_GsmApi_Reboot();
+				NK_GsmSerial_Close();
+			}
+			else
+			{
+				NK_GsmApi_PowerOff();//
+				NK_GsmSerial_Close();
+				/*  */
+				_gsm_rmmodko();
+				/* GSM  */
+				NK_SYSTEM_RebootWifiPower(2000);//wifi4G
+			}
+
+			nRet = 1;
+			_gsm_WaitUsb();
+		#endif
+		}
+		else
+		{
+			if(!thiz->bEsim)
+			{
+				NK_TRACE("cfun recover");
+				NK_GsmApi_Cgdcont(NK_FALSE, NK_Nil, NK_Nil, 0, NK_Nil, 0, NK_Nil, 0);
+				NK_GsmApi_GetIpAddress(NK_Nil, 0, NK_Nil, 0);
+				NK_GsmApi_Dial(NK_FALSE);
+				NK_GsmApi_NetActivate();
+			#if defined(SUPPORT_GSM_OPEN)
+				NK_DEVMSG_Gsm_SendMsg(NK_DEVMSG_GSM_H2D_DATA_CALL, NK_Nil, 0, NK_FALSE, NK_FALSE, 0, 0);
+			#endif
+				NK_GsmApi_Dial(NK_TRUE);
+				nRet = 0;
+			}
+		}
+		APIS_SOFTPROBE_UpdateKeyValue(NK_SOFTPROBE_GSM, NK_SOFTPROBE_NETWORK_4G_RECOVER, NK_SYSTEM_Time());
+		APIS_SOFTPROBE_UpdateKey(NK_SOFTPROBE_GSM, NK_SOFTPROBE_4G_NET_ERR, "");
+		thiz->bNeedRecoverGsm = NK_FALSE;
+	}
+	return nRet;
+}
+
 static NK_Int
 _gsm_HTTPClient_Request(NK_PChar method,
 		NK_Size timeout,
@@ -2252,9 +2848,26 @@ _gsm_HTTPClient_Request(NK_PChar method,
 	}
 	else
 	{
-		unsigned int a[4];
-		sscanf(hostIP, "%u.%u.%u.%u", &a[0], &a[1], &a[2], &a[3]);
-		snprintf(hostField, sizeof(hostField), "%u-%u-%u-%u.%s", a[0], a[1], a[2], a[3], "url2");
+		unsigned int a[4] = {0};
+		int idx = 0;
+		char ipCopy[64];
+		char *token = NULL, *saveptr = NULL;
+
+		// Make a modifiable copy of hostIP
+		snprintf(ipCopy, sizeof(ipCopy), "%s", hostIP);
+
+		token = strtok_r(ipCopy, ".", &saveptr);
+		while (token != NULL && idx < 4) 
+		{
+    		a[idx++] = (unsigned int)strtoul(token, NULL, 10);
+    		token = strtok_r(NULL, ".", &saveptr);	
+		}
+
+		if (idx == 4) 
+		{
+    		snprintf(hostField, sizeof(hostField), "%u-%u-%u-%u.%s", a[0], a[1], a[2], a[3], "url2");
+		}
+
 	}
 	NK_HTTP_HEAD_FIELD_HOST(RequestHeadField, hostField);
 
@@ -2289,9 +2902,11 @@ _gsm_HTTPClient_Request(NK_PChar method,
 	NK_PChar size = NK_Nil;
 	size = recvHeadField->getOption(recvHeadField, "Content-Length", "0");
 
-	if(strcmp(size, "0")){
-		*upgradeSize = atoi(size);
-	}
+	if (strcmp(size, "0")) 
+	{
+		char *endptr;
+		*upgradeSize = (int)strtol(size, &endptr, 10);
+	}	
 
 //Success_NK_HTTPClient_Request:
 	///
@@ -3062,21 +3677,21 @@ NK_Int _gsm_GetCTWingParam(pstGSM_DiagnoseReport pstDiagnoseReport)
 	pstMQTTCFG->nVersion = TnVersion;
 
 	NK_METADATA_GetString("$.Stat.DeviceInfo.DevSerialId", strDevSerialId, sizeof(strDevSerialId), "");
-	if(ID_DEF_BYTE != strlen(strDevSerialId))
+	if(ID_DEF_BYTE != strnlen(strDevSerialId, sizeof(strDevSerialId)))
 	{
 		NK_ERROR("szClientID Failed!\n");
 		return NK_FALSE;
 	}
 	snprintf(pstMQTTCFG->szClientID, sizeof(pstMQTTCFG->szClientID), "%s%s",
 									szProductID, strDevSerialId + ID_JUMP_BYTE);
-	if(0 == strlen(pstMQTTCFG->szClientID))
+	if(0 == strnlen(pstMQTTCFG->szClientID, sizeof(pstMQTTCFG->szClientID)))
 	{
 		NK_ERROR("szClientID Failed!\n");
 		return NK_FALSE;
 	}
 
 	snprintf(pstMQTTCFG->szPassword, sizeof(pstMQTTCFG->szPassword), "%s", szPassword);
-	if(0 == strlen(pstMQTTCFG->szPassword))
+	if(0 == strnlen(pstMQTTCFG->szPassword, sizeof(pstMQTTCFG->szPassword)))
 	{
 		NK_ERROR("szPassword Failed!\n");
 		return NK_FALSE;
@@ -3084,7 +3699,7 @@ NK_Int _gsm_GetCTWingParam(pstGSM_DiagnoseReport pstDiagnoseReport)
 
 	pstGSM_MQTTConnect pstMQTTConnect = &pstDiagnoseReport->stMQTTConnect;
 	snprintf(pstMQTTConnect->szServer, sizeof(pstMQTTConnect->szServer), "%s", szServer);
-	if(0 == strlen(pstMQTTConnect->szServer))
+	if(0 == strnlen(pstMQTTConnect->szServer, sizeof(pstMQTTConnect->szServer)))
 	{
 		NK_ERROR("szServer Failed!\n");
 		return NK_FALSE;
@@ -3272,9 +3887,37 @@ static NK_Void *_gsm_check_proc(void *arg)
 			nCtl = _gsm_ctl(NK_FALSE, 0);
 			_gsm_ctl(NK_TRUE, GSM_HASCHECK(nCtl, EN_GSM_CHECK_UPDATESTATUS));
 		}
+		//FOTA
+		if(GSM_ISCHECK(nCtl, EN_GSM_CHECK_FOTA))
+		{
+			if(_gsm_CheckFota() == 0)
+			{
+				nCtl = 0;
+				_gsm_ctl(NK_TRUE, nCtl);
+				goto WHILE_LOOP;
+			}
+			nCtl = _gsm_ctl(NK_FALSE, 0);
+			_gsm_ctl(NK_TRUE, GSM_HASCHECK(nCtl, EN_GSM_CHECK_FOTA));
+		}
 		//
 		if(GSM_ISCHECK(nCtl, EN_GSM_CHECK_RECOVERNET))
 		{
+			NK_Int nPreRecoverSec = NK_Clock();
+			NK_Int nR = _gsm_CheckRecoverNet();
+			if(nR >= 0)
+			{
+				nNetErrSec = NK_Clock();
+				nCtl = 0;
+				_gsm_ctl(NK_TRUE, nCtl);
+				goto WHILE_LOOP;
+			}
+			//cfun20s,
+			else if(thiz->nRecoverNetCnt > 0 && NK_FALSE == bCheckedSys && nPreRecoverSec - nNetErrSec >= 20)
+			{
+				NK_CommonAt_LP_GetAppVersion();
+				NK_GsmApi_Check_Sys_BeforeReboot();
+				bCheckedSys = NK_TRUE;
+			}
 			nCtl = _gsm_ctl(NK_FALSE, 0);
 			_gsm_ctl(NK_TRUE, GSM_HASCHECK(nCtl, EN_GSM_CHECK_RECOVERNET));
 		}
@@ -3489,12 +4132,17 @@ static NK_Void *_gsm_check_proc(void *arg)
 		//
 		if(GSM_ISCHECK(nCtl, EN_GSM_CHECK_OTHER))
 		{
+			_gsm_CheckOther();
 			nCtl = _gsm_ctl(NK_FALSE, 0);
 			_gsm_ctl(NK_TRUE, GSM_HASCHECK(nCtl, EN_GSM_CHECK_OTHER));
 		}
 		//
 		if(GSM_ISCHECK(nCtl, EN_GSM_CHECK_REPORT))
 		{
+			if(_gsm_CheckReport() < 0)
+			{
+				goto WHILE_LOOP;//
+			}
 			nCtl = _gsm_ctl(NK_FALSE, 0);
 			_gsm_ctl(NK_TRUE, GSM_HASCHECK(nCtl, EN_GSM_CHECK_REPORT));
 		}
@@ -3532,7 +4180,7 @@ static int _gsm_APN_init(stGSMAPN* pstGsmApn)
 	}
 	memcpy(&thiz->stAPNCheck.stGsmApn, pstGsmApn, sizeof(thiz->stAPNCheck.stGsmApn));
 #ifndef SUPPORT_BATIPC
-	if(strlen(thiz->stAPNCheck.stGsmApn.szAPN) > 0)
+	if(strnlen(thiz->stAPNCheck.stGsmApn.szAPN, sizeof(thiz->stAPNCheck.stGsmApn.szAPN)) > 0)
 	{
 		thiz->bSetApn = NK_TRUE;
 	}
@@ -3572,7 +4220,7 @@ NK_Int NET_GSM_Init(NK_PVoid lParam, NK_Boolean bAudio, enGSMVENDER nVendor, enG
 			snprintf(thiz->szCommonid, sizeof(thiz->szCommonid), "%s", stDevInfo.strDevSerialId);
 		}
 		//
-		if(strlen(stNetInfo.stGsm.strPingSevrer[0]) <= 0 || !stNetInfo.stGsm.bEnableGsm)
+		if(strnlen(stNetInfo.stGsm.strPingSevrer[0], MAX_PING_SERVER_LEN) <= 0 || !stNetInfo.stGsm.bEnableGsm)
 		{
 			NK_WARN("Default Param Is NULL, Reset it!");
 			NK_UInt32 net = 0;
@@ -3775,7 +4423,7 @@ static NK_Int _NET_GSM_GetParam(NK_Int nChn, NK_Int enGsmType, NK_PVoid lParam, 
 				}
 				stGSMPARAM stParam;
 				memset(&stParam, 0, sizeof(stGSMPARAM));
-				if(strlen(szGsmVersion) > 0)
+				if(strnlen(szGsmVersion, sizeof(szGsmVersion)) > 0)
 				{
 					snprintf(stParam.szVersion, sizeof(stParam.szVersion), "%s", szGsmVersion);
 					memcpy(lParam, &stParam, sizeof(stParam));
@@ -3815,7 +4463,7 @@ static NK_Int _NET_GSM_GetParam(NK_Int nChn, NK_Int enGsmType, NK_PVoid lParam, 
 					NK_GsmApi_GetInfo(stParam.szFactory, sizeof(stParam.szFactory), stParam.szIdenity, sizeof(stParam.szIdenity),
 					stParam.szVersion, sizeof(stParam.szVersion));
 					NK_GsmApi_GetCcid(stParam.szCCID, sizeof(stParam.szCCID));
-					if(strlen(thiz->szIMEI) > 0)
+					if(strnlen(thiz->szIMEI, sizeof(thiz->szIMEI)) > 0)
 					{
 						snprintf(stParam.szIMEI, sizeof(stParam.szIMEI), "%s", thiz->szIMEI);
 					}

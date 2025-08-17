@@ -106,6 +106,7 @@ int NetRecv(int fd, char *pRecvBuf, unsigned int *pLen,  unsigned int nNeedReadL
 }
 #if 1 // active ack
 //active ack*pLensizeof struct buf_info
+/*
 int NetTimeRecv(int fd, char *pBuf, unsigned int *pLen,  unsigned int nNeedReadLen, unsigned int time_out)
 {
 	int ret;
@@ -240,7 +241,112 @@ int NetTimeRecv(int fd, char *pBuf, unsigned int *pLen,  unsigned int nNeedReadL
 
 	return 300;
 }
+*/
 
+int NetTimeRecv(int fd, char *pBuf, unsigned int *pLen, unsigned int nNeedReadLen, unsigned int time_out)
+{
+    int ret;
+    int len;
+    fd_set fd_rs;
+    int maxfd;
+    struct timeval timeout = {1, 3};  // Default, will be overwritten
+    struct buf_info stBufInfo;
+    unsigned int nMaxLen = sizeof(struct buf_info);
+    unsigned int u32CrcLen;
+    unsigned int u32Crc;
+    unsigned int nCount = 0;
+
+#ifndef DAEMON_SERVER_MAIN
+    static unsigned int u32SrvTimeBase = 0;
+#endif
+
+    if (fd < 0 || nNeedReadLen <= 0 || nNeedReadLen > nMaxLen) {
+        return 10;
+    }
+
+    timeout.tv_sec = time_out;
+    timeout.tv_usec = 10000;  // 10ms
+
+    while (1) {
+        FD_ZERO(&fd_rs);
+        maxfd = fd;
+        FD_SET(maxfd, &fd_rs);
+
+        ret = select(maxfd + 1, &fd_rs, NULL, NULL, &timeout);
+        switch (ret) {
+            case -1: // Error
+            case 0:  // Timeout
+                return NET_RECV_TIMEOUT;
+
+            default: // Data available
+                nCount++;
+                if (FD_ISSET(fd, &fd_rs)) {
+                    len = 0;
+                    ret = ioctl(fd, FIONREAD, &len);
+                    if (ret != 0) {
+                        len = sizeof(struct buf_info);  // fallback
+                    }
+
+                    if (ret == 0 && len == 0) {
+                        if (nCount > 10 && fd > 0) {
+                            close(fd);
+                            return NET_SOCKET_ERROR;
+                        }
+                        break;
+                    }
+
+                    if (len > 0) {
+                        if (len > nNeedReadLen) {
+                            len = nNeedReadLen;
+                        }
+
+                        ret = read(fd, &stBufInfo, len);
+                        if (ret < 0) {
+                            close(fd);
+                            return NET_SOCKET_ERROR;
+                        }
+
+                        if (ret == len && len >= nNeedReadLen) {
+                            if (CMD_MAGIC_NUM == stBufInfo.nMagic) {
+                                u32CrcLen = sizeof(stBufInfo.u8Buf);
+                                u32Crc = GetCrc((char *)&stBufInfo.u8Buf, u32CrcLen);
+                                if (u32Crc == stBufInfo.u32Crc) {
+                                    memcpy(pBuf, &stBufInfo, sizeof(struct buf_info));
+                                    *pLen = len;
+
+#ifndef DAEMON_SERVER_MAIN
+                                    if (!u32SrvTimeBase) {
+                                        u32SrvTimeBase = stBufInfo.nSrvTimeBase;
+                                    }
+                                    if (u32SrvTimeBase != stBufInfo.nSrvTimeBase) {
+                                        u32SrvTimeBase = stBufInfo.nSrvTimeBase;
+                                        printf("%s() recv srv time not OK!\n", __FUNCTION__);
+                                        return NET_SOCKET_ERROR;
+                                    }
+#endif
+                                    return NET_RECV_OK;
+                                }
+                            }
+                            return 100; // CRC or magic check failed
+                        }
+
+                        return 200; // read incomplete
+                    }
+                }
+
+                if (nCount > 100) {
+                    close(fd);
+                    return NET_SOCKET_ERROR;
+                }
+                break;
+        }
+    }
+
+    // Removed: return 300; // This is unreachable
+}
+
+
+/*
 int NetTimeRecvResult(int fd, char *pRetBuf, unsigned int *pRetLen,  unsigned int nMaxLen, unsigned int time_out)
 {
 	int ret;
@@ -341,6 +447,86 @@ int NetTimeRecvResult(int fd, char *pRetBuf, unsigned int *pRetLen,  unsigned in
 	
 	return 0;
 }
+*/
+
+
+int NetTimeRecvResult(int fd, char *pRetBuf, unsigned int *pRetLen, unsigned int nMaxLen, unsigned int time_out)
+{
+    int ret;
+    struct buf_info stBufInfo;
+    unsigned int u32TotalLen = 0;
+    unsigned int nLen = 0;
+    unsigned int nCount = 0;
+    unsigned int nAck = 0;
+    char *pBuf = pRetBuf;
+    int nRetry = 0;
+
+    if (fd < 0 || nMaxLen <= 0 || pRetBuf == NULL || pRetLen == NULL) {
+        return 10;
+    }
+
+    *pRetLen = 0;
+
+    while (1) {
+        memset((char *)&stBufInfo, 0, sizeof(stBufInfo));
+
+        ret = NetTimeRecv(fd, (char *)&stBufInfo, &nLen, sizeof(struct buf_info), time_out);
+        if (ret == NET_RECV_OK) {
+            if (stBufInfo.nType == JPROCESS_POPEN_CMD) {
+                if (nAck == 0) {
+                    nAck = stBufInfo.nAckCnt;
+                } else if ((nAck + 2) != stBufInfo.nAckCnt) {
+                    ret = SendEnd(fd, nAck + 1);
+                    if (ret < 0) {
+                        return ret;
+                    }
+                    if (nRetry++ < NET_RETRY) {
+                        printf("%s() nAck = %u, stBufInfo.nAckCnt = %u\n", __FUNCTION__, nAck, stBufInfo.nAckCnt);
+                        continue;
+                    }
+                    return NET_RECV_BREAK;
+                }
+
+                if (stBufInfo.nLen > 0) {
+                    if (u32TotalLen + stBufInfo.nLen < nMaxLen) {
+                        memcpy(pBuf + u32TotalLen, stBufInfo.u8Buf, stBufInfo.nLen);
+                        u32TotalLen += stBufInfo.nLen;
+                        *pRetLen = u32TotalLen;
+
+                        ret = SendAck(fd, stBufInfo.nAckCnt + 1);
+                        if (ret != 0) {
+                            return ret;
+                        }
+                    } else {
+                        unsigned int copyLen = nMaxLen - u32TotalLen;
+                        memcpy(pBuf + u32TotalLen, stBufInfo.u8Buf, copyLen);
+                        u32TotalLen += copyLen;
+                        *pRetLen = u32TotalLen;
+                        SendEnd(fd, stBufInfo.nAckCnt + 1);
+                        return NET_RECV_OK;
+                    }
+
+                    if (stBufInfo.nLen < sizeof(stBufInfo.u8Buf) - 1) {
+                        return NET_RECV_OK;
+                    }
+                }
+
+                nAck = stBufInfo.nAckCnt;
+            } else if (stBufInfo.nType == JPROCESS_CMD_END) {
+                if ((nAck + 2) != stBufInfo.nAckCnt) {
+                    return NET_RECV_OK;
+                }
+                return NET_RECV_BREAK;
+            }
+        } else {
+            printf("%s() error! ret=%d\n", __FUNCTION__, ret);
+            return ret;
+        }
+    }
+
+    // Removed: return 0;  // This is unreachable
+}
+
 #endif
 
 int SendAck(int fd, unsigned int u32Ack)
@@ -399,7 +585,8 @@ int SendEnd(int fd, unsigned int u32Ack)
 	return ret;
 }
 
-unsigned int GetSrvTimeBase(int init)//
+/*
+ unsigned int GetSrvTimeBase(int init)//
 {
 	int ret;
 	struct timespec sys_time = {0, 0};
@@ -424,6 +611,32 @@ unsigned int GetSrvTimeBase(int init)//
 
 	return nSrvTimeBaseSec;
 }
+*/
+
+unsigned int GetSrvTimeBase(int init)
+{
+    struct timespec sys_time = {0, 0};
+    static unsigned int nSrvTimeBaseSec = 0;
+
+    if (!init) {
+        return nSrvTimeBaseSec;
+    }
+
+    if (clock_gettime(CLOCK_MONOTONIC, &sys_time) != 0) {
+        // Fallback if clock_gettime fails (set to 0 or some safe default)
+        nSrvTimeBaseSec = 0;
+    } else {
+        nSrvTimeBaseSec = (unsigned int)sys_time.tv_sec;
+    }
+
+    // Ensure nonzero base if needed
+    if (nSrvTimeBaseSec == 0) {
+        nSrvTimeBaseSec = 1;  // Use a safe fallback value, NOT the address of a local variable
+    }
+
+    return nSrvTimeBaseSec;
+}
+
 
 int SendMsg(int fd, unsigned int nType, unsigned int u32Ack, char *pBuf, unsigned int nBufLen)
 {
@@ -1420,9 +1633,9 @@ RESET:
 		}
 	}
 	
-	printf("OUT\n");
+//	printf("OUT\n");
 
-	return 0;
+//	return 0;
 }
 
 int main(int argc, const char *argv[])

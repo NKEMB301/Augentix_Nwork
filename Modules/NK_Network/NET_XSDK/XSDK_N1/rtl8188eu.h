@@ -73,7 +73,7 @@ RTL8188EU_SCAN_WIFI_HOTSPOTS(NK_PChar if_name, NK_WiFiHotSpot *HotSpots, NK_Size
 	/**
 	 *  survey_info 
 	 */
-	do {
+	 {
 		NK_Char each_info[1024];
 		NK_PChar line_begin = NK_Nil;
 		NK_PChar line_end = NK_Nil;
@@ -125,7 +125,7 @@ RTL8188EU_SCAN_WIFI_HOTSPOTS(NK_PChar if_name, NK_WiFiHotSpot *HotSpots, NK_Size
 				}
 			}
 		}
-	} while (0);
+	} 
 
 	/**
 	 * 

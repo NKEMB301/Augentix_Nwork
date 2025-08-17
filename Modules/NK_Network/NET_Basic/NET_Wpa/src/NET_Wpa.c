@@ -6,10 +6,9 @@
 
 #define kNET_WLAN_WPA_SUPPLICANT_NAME "wpa_supplicant"
 #define kNET_WLAN_WPA_UNIX_SOCKET "/tmp/wpa_skt"
+#define TEMP_MAX_LEN 256 
 
-
-
-
+/*
 static int net_wpa_send_cmd_to_wpa(char *wl_interface_name,
                                    const char *send_cmd,
                                    char *res_buf, size_t res_buf_sz, ssize_t open_timeout_ms)
@@ -49,7 +48,7 @@ static int net_wpa_send_cmd_to_wpa(char *wl_interface_name,
     size_t tmp_buf_len = res_buf_sz;
 
     ret = wpa_ctrl_request(h_wpa_ctrl,
-                           send_cmd, strlen(send_cmd),
+                           send_cmd, strnlen(send_cmd, TEMP_MAX_LEN),
                            res_buf, &tmp_buf_len,
                            NULL);
     if (0 == ret) {
@@ -84,6 +83,73 @@ FAIL_RETURN:
     ret = -1;
     goto FUNC_RETURN;
 }
+*/
+
+static int net_wpa_send_cmd_to_wpa(char *wl_interface_name,
+                                   const char *send_cmd,
+                                   char *res_buf, size_t res_buf_sz,
+                                   ssize_t open_timeout_ms) {
+    struct wpa_ctrl *h_wpa_ctrl = NULL;
+    const char *path_to_ctrl_socket = kNET_WLAN_WPA_UNIX_SOCKET;
+    int ret = -1;  // Initialize ret to error by default
+
+    if (wl_interface_name == NULL) {
+        NK_ERROR("interface name can't be NULL!");
+        return -1;
+    }
+
+    char socket_path[128] = {0};
+    snprintf(socket_path, sizeof(socket_path), "%s/%s", path_to_ctrl_socket, wl_interface_name);
+
+    // Try to open WPA control socket with optional timeout
+    do {
+        h_wpa_ctrl = wpa_ctrl_open(socket_path);
+        if (h_wpa_ctrl != NULL) {
+            break;
+        }
+        if (open_timeout_ms <= 0) {
+            NK_ERROR("wpa_ctrl_open failed! path: %s", socket_path);
+            goto FAIL_RETURN;
+        }
+        usleep(1000000);  // sleep 1 sec
+        open_timeout_ms -= 1000;
+    } while (1);
+
+    // Send command
+    size_t tmp_buf_len = res_buf_sz;
+    ret = wpa_ctrl_request(h_wpa_ctrl, send_cmd, strnlen(send_cmd, TEMP_MAX_LEN),
+                           res_buf, &tmp_buf_len, NULL);
+
+    if (ret == 0) {
+        // Ensure null-termination
+        if (tmp_buf_len >= res_buf_sz) {
+            tmp_buf_len = res_buf_sz - 1;
+        }
+        res_buf[tmp_buf_len] = '\0';
+
+        int prev = (tmp_buf_len > 0) ? res_buf[tmp_buf_len - 1] : -1;
+        int curr = res_buf[tmp_buf_len];
+        int next = (tmp_buf_len + 1 < res_buf_sz) ? res_buf[tmp_buf_len + 1] : -1;
+
+        NK_INFO("res of %s: %s, last 3 char: %d %d %d, rep len: %zu",
+                send_cmd, res_buf, prev, curr, next, tmp_buf_len);
+        ret = 0;
+    } else if (ret == -2) {
+        NK_ERROR("wpa_ctrl_request timeout");
+        ret = -1;
+    } else {
+        NK_ERROR("wpa_ctrl_request failed! ret: %d", ret);
+        ret = -1;
+    }
+
+FAIL_RETURN:
+    if (h_wpa_ctrl != NULL) {
+        wpa_ctrl_close(h_wpa_ctrl);
+    }
+
+    return ret;
+}
+
 
 static int wpa_cmd_ping(char *wl_interface_name)
 {
@@ -223,10 +289,10 @@ static int wpa_cmd_status_wait_ok(char *wl_interface_name, ssize_t timeout_ms)
     size_t wpa_cmd_buf_sz = sizeof(wpa_cmd_buf);
 
     const char *wpa_state_str = "wpa_state=";
-    size_t wpa_state_str_len = strlen(wpa_state_str);
+    size_t wpa_state_str_len = strnlen(wpa_state_str, TEMP_MAX_LEN);
 
     const char *completed_str = "COMPLETED";
-    size_t completed_str_len = strlen(completed_str);
+    size_t completed_str_len = strnlen(completed_str, TEMP_MAX_LEN);
 
     char *wpa_state_in_res = NULL;
 

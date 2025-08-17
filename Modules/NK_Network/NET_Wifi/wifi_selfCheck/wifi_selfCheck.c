@@ -5,6 +5,8 @@
 #include <linux/if.h>
 
 #define WIFI_ICMP_INTERVAL (60)
+#define P_MAX_LEN 256
+#define SCMAC_MAX_LEN 256
 
 typedef enum
 {
@@ -106,7 +108,7 @@ static NK_Int usb1_wifi_mod_get_idProduct(NK_Char *_idProduct, int _size)
 		while(fgets(szBuf, sizeof(szBuf), fp))
 		{
 			p = strstr(szBuf, "ID");
-			if(p && strlen(p) >= 4)
+			if(p && strnlen(p, P_MAX_LEN) >= 4)
 			{
 				char *tmp;
 				strtok_r(p, "\n", &tmp);
@@ -166,10 +168,10 @@ NK_Int NK_WIFI_Hotspot_Scan(char *ether, lpNK_WIFI_HotSpot essid_list, int max_n
 					char outbuf[256] = {0};
 					memset(outbuf, 0, sizeof(outbuf));
 					//
-					if(strlen(pBgn) > 0 && (pBgn[0] != '\n'))
+					if(strnlen(pBgn, P_MAX_LEN) > 0 && (pBgn[0] != '\n'))
 					{
 						snprintf(outbuf, sizeof(outbuf), "%s", pBgn);
-						NK_Url_Decode(outbuf, strlen(outbuf));
+						NK_Url_Decode(outbuf, strnlen(outbuf, sizeof(outbuf)));
 						snprintf(essid_list[nRet].essid, sizeof(essid_list[nRet].essid), "%s", outbuf);
 					}
 				}
@@ -181,7 +183,11 @@ NK_Int NK_WIFI_Hotspot_Scan(char *ether, lpNK_WIFI_HotSpot essid_list, int max_n
 			{
 				char szbuf[32] = {0}, outbuf[32] = {0};
 				snprintf(szbuf, sizeof(szbuf), "%s", p+10);
-				sscanf(szbuf, "%31[^ ]", outbuf);
+				size_t len = strcspn(szbuf, " ");
+				if (len > sizeof(outbuf) - 1) len = sizeof(outbuf) - 1;
+				strncpy(outbuf, szbuf, len);
+				outbuf[len] = '\0';
+
 				essid_list[nRet].channel = NK_WIFI_FreqToChannel(atof(outbuf)*1000);
 			}
 			//Encryption key:
@@ -195,12 +201,13 @@ NK_Int NK_WIFI_Hotspot_Scan(char *ether, lpNK_WIFI_HotSpot essid_list, int max_n
 			{
 				snprintf(essid_list[nRet].encrypt, sizeof(essid_list[nRet].encrypt), "%s", "[ESS]");
 			}
-			//Signal
+			// Signal
 			memset(szBuf, 0, sizeof(szBuf));
 			fgets(szBuf, sizeof(szBuf), pFile);
-			if((p = strstr(szBuf, "Signal:")) != NULL)
+			if ((p = strstr(szBuf, "Signal:")) != NULL)
 			{
-				sscanf(p+7, "%d dBm", &essid_list[nRet].dBm);
+    			char *signalStr = p + 7; // Move pointer past "Signal:"
+    			essid_list[nRet].dBm = (int)strtol(signalStr, NULL, 10);	
 			}
 
 			nRet++;
@@ -218,29 +225,40 @@ NK_Int NK_WIFI_Hotspot_Scan(char *ether, lpNK_WIFI_HotSpot essid_list, int max_n
 
 static NK_Int NK_WIFI_Efuse_SetMac(NK_Char *szIfName, NK_Char *szMac, NK_Int nSize)
 {
-	if(!szIfName || !szMac || strlen(szMac) <= 0)
-	{
-		return -1;
-	}
-	if(!strcmp(szMac, "00:00:00:00:00:00"))
-	{
-		printf("\033[31m \n [ERROR] [%s:%d]:Error Mac!\n \033[0m", __func__, __LINE__);
-		return -1;
-	}
-	NK_Char szCmd[64] = {0}, szMacStr[32] = {0};
-	NK_Int nMacVal[6] = {0}, nRet = 0;
-	nRet = sscanf(szMac, "%02X:%02X:%02X:%02X:%02X:%02X",
-						&nMacVal[0], &nMacVal[1], &nMacVal[2], &nMacVal[3], &nMacVal[4], &nMacVal[5]);
-	if(nRet != 6)
-	{
-		return -1;
-	}
-	snprintf(szMacStr, sizeof(szMacStr), "%02X%02X%02X%02X%02X%02X",
-						nMacVal[0], nMacVal[1], nMacVal[2], nMacVal[3], nMacVal[4], nMacVal[5]);
-	snprintf(szCmd, sizeof(szCmd), "rtwpriv %s efuse_set mac,%s", szIfName, szMacStr);
-	WIFISELF_System(szCmd);
-	return 0;
+    if(!szIfName || !szMac || strnlen(szMac, SCMAC_MAX_LEN) <= 0)
+    {
+        return -1;
+    }
+    if(!strcmp(szMac, "00:00:00:00:00:00"))
+    {
+        printf("\033[31m \n [ERROR] [%s:%d]:Error Mac!\n \033[0m", __func__, __LINE__);
+        return -1;
+    }
+    NK_Char szCmd[64] = {0}, szMacStr[32] = {0};
+    NK_Int nMacVal[6] = {0};
+    
+    // Manual parsing instead of sscanf
+    const char *p = szMac;
+    char *endptr;
+    for (int i = 0; i < 6; i++)
+    {
+        if (!p || *p == '\0') return -1;
+
+        nMacVal[i] = (int)strtol(p, &endptr, 16);
+        if (endptr == p || (i < 5 && *endptr != ':') || (i == 5 && (*endptr != '\0' && *endptr != '\n'))) {
+            // Parsing failed or format incorrect
+            return -1;
+        }
+        p = endptr + 1;
+    }
+
+    snprintf(szMacStr, sizeof(szMacStr), "%02X%02X%02X%02X%02X%02X",
+                        nMacVal[0], nMacVal[1], nMacVal[2], nMacVal[3], nMacVal[4], nMacVal[5]);
+    snprintf(szCmd, sizeof(szCmd), "rtwpriv %s efuse_set mac,%s", szIfName, szMacStr);
+    WIFISELF_System(szCmd);
+    return 0;
 }
+
 
 static NK_Int NK_WIFI_Efuse_GetMac(NK_Char *szIfName, NK_Char *szMac, NK_Int nSize)
 {
@@ -259,7 +277,7 @@ static NK_Int NK_WIFI_Efuse_GetMac(NK_Char *szIfName, NK_Char *szMac, NK_Int nSi
 		if(strstr(szBuf, "efuse_get"))
 		{
 			p = strstr(strstr(szBuf, "efuse_get"), ":");
-			if(p && strlen(p) > 0)
+			if(p && strnlen(p, P_MAX_LEN) > 0)
 			{
 				char *tmp;
 				strtok_r(p, "\n", &tmp);
@@ -277,64 +295,92 @@ static NK_Int NK_WIFI_Efuse_GetMac(NK_Char *szIfName, NK_Char *szMac, NK_Int nSi
 #define RDATOOLS_DIR   "/tmp/ipc_test/wifi_tools_anyka/rda_tools"
 static NK_Int NK_WIFI_Config_SetMac(NK_Char *szIfName, NK_Char *szMac, NK_Int nSize)
 {
-	if(!szIfName || !szMac || strlen(szMac) <= 0)
-	{
-		return -1;
-	}
-	if(!strcmp(szMac, "00:00:00:00:00:00"))
-	{
-		printf("\033[31m \n [ERROR] [%s:%d]:Error Mac!\n \033[0m", __func__, __LINE__);
-		return -1;
-	}
-	NK_Char szCmd[128] = {0};
-	NK_Int nMacVal[6] = {0}, nRet = 0;
-	nRet = sscanf(szMac, "%02X:%02X:%02X:%02X:%02X:%02X",
-						&nMacVal[0], &nMacVal[1], &nMacVal[2], &nMacVal[3], &nMacVal[4], &nMacVal[5]);
-	if(nRet != 6)
-	{
-		return -1;
-	}
-	//snprintf(szCmd, sizeof(szCmd), "%s %s set_macaddr %s",RDATOOLS_DIR, szIfName, szMac);
-	snprintf(szCmd, sizeof(szCmd), "echo %s > %s", szMac, WIFIMAC_DIR);
-	WIFISELF_System(szCmd);
-	return 0;
+    if(!szIfName || !szMac || strnlen(szMac, SCMAC_MAX_LEN) <= 0)
+    {
+        return -1;
+    }
+    if(!strcmp(szMac, "00:00:00:00:00:00"))
+    {
+        printf("\033[31m \n [ERROR] [%s:%d]:Error Mac!\n \033[0m", __func__, __LINE__);
+        return -1;
+    }
+    NK_Char szCmd[128] = {0};
+    NK_Int nMacVal[6] = {0};
+
+    // Manual parsing of MAC address instead of sscanf
+    const char *p = szMac;
+    char *endptr;
+    for (int i = 0; i < 6; i++)
+    {
+        if (!p || *p == '\0')
+            return -1;
+
+        nMacVal[i] = (int)strtol(p, &endptr, 16);
+        if (endptr == p || (i < 5 && *endptr != ':') || (i == 5 && (*endptr != '\0' && *endptr != '\n')))
+        {
+            // Parsing failed or format is incorrect
+            return -1;
+        }
+        p = endptr + 1;
+    }
+
+    //snprintf(szCmd, sizeof(szCmd), "%s %s set_macaddr %s",RDATOOLS_DIR, szIfName, szMac);
+    snprintf(szCmd, sizeof(szCmd), "echo %s > %s", szMac, WIFIMAC_DIR);
+    WIFISELF_System(szCmd);
+    return 0;
 }
+
 
 static NK_Int NK_WIFI_Config_GetMac(NK_Char *szIfName, NK_Char *szMac, NK_Int nSize)
 {
-	if(access(WIFIMAC_DIR, F_OK))
-	{
-		return -1;
-	}
-	FILE *fp = NK_Nil;
-	NK_Char *p = NK_Nil;
-	NK_Char szBuf[64] = {0}, szCmd[64] = {0};
-	NK_Int nMacVal[6] = {0}, nRet = 0;
-	snprintf(szCmd, sizeof(szCmd), "cat %s", WIFIMAC_DIR);
-	fp = popen(szCmd, "r");
-	if(!fp)
-	{
-		printf("\033[31m \n [ERROR] [%s:%d]:%s.\n \033[0m",__func__,__LINE__, szCmd);
-		return -1;
-	}
-	while(fgets(szBuf, sizeof(szBuf), fp))
-	{
-		nRet = sscanf(szBuf, "%02X:%02X:%02X:%02X:%02X:%02X",
-							&nMacVal[0], &nMacVal[1], &nMacVal[2], &nMacVal[3], &nMacVal[4], &nMacVal[5]);
-		if(nRet != 6)
-		{
-			pclose(fp);
-			return -1;
-		}
-	}
-	pclose(fp);
-	if(szMac)
-	{
-		snprintf(szMac, nSize, "%02X:%02X:%02X:%02X:%02X:%02X",
-						nMacVal[0], nMacVal[1], nMacVal[2], nMacVal[3], nMacVal[4], nMacVal[5]);
-	}
-	return 0;
+    if(access(WIFIMAC_DIR, F_OK))
+    {
+        return -1;
+    }
+    FILE *fp = NK_Nil;
+    NK_Char szBuf[64] = {0};
+    NK_Int nMacVal[6] = {0};
+    int nRet = 0;
+
+    snprintf(szBuf, sizeof(szBuf), "cat %s", WIFIMAC_DIR);
+    fp = popen(szBuf, "r");
+    if(!fp)
+    {
+        printf("\033[31m \n [ERROR] [%s:%d]:%s.\n \033[0m",__func__,__LINE__, szBuf);
+        return -1;
+    }
+    while(fgets(szBuf, sizeof(szBuf), fp))
+    {
+        const char *p = szBuf;
+        char *endptr;
+        int i;
+        for(i = 0; i < 6; i++)
+        {
+            nMacVal[i] = (int)strtol(p, &endptr, 16);
+            if(endptr == p || (i < 5 && *endptr != ':') || (i == 5 && (*endptr != '\0' && *endptr != '\n')))
+            {
+                pclose(fp);
+                return -1;
+            }
+            p = endptr + 1;
+        }
+        nRet = 6;
+    }
+    pclose(fp);
+
+    if(nRet != 6)
+    {
+        return -1;
+    }
+
+    if(szMac)
+    {
+        snprintf(szMac, nSize, "%02X:%02X:%02X:%02X:%02X:%02X",
+                 nMacVal[0], nMacVal[1], nMacVal[2], nMacVal[3], nMacVal[4], nMacVal[5]);
+    }
+    return 0;
 }
+
 
 NK_Int NK_WIFI_FreqToChannel(NK_Int nFreq)
 {
@@ -363,36 +409,65 @@ NK_Int NK_WIFI_FreqToChannel(NK_Int nFreq)
 
 NK_Int NK_WIFI_Get_Sta_Rssi(NK_Char *szIfName, NK_Int *nRssi)
 {
-	pstWIFI_LINK_STATUS thiz = &s_mWifiStat;
-	NK_Char szPath[128] = {0};
-	NK_Char szBuf[512] = {0};
-	FILE *fp = NK_Nil;
-	if(strlen(thiz->szWifiChip) > 0)
-	{
-		snprintf(szPath, sizeof(szPath), "/proc/net/%s/%s/rx_signal", thiz->szWifiChip, szIfName);
-	}
-	else
-	{
-		snprintf(szPath, sizeof(szPath), "/proc/net/rtl8188fu/%s/rx_signal",szIfName);
-	}
-	fp = fopen(szPath, "rb");
-	if(NK_Nil == fp)
-	{
-		printf("\033[31m \n [ERROR] [%s:%d]:Open %s Failed.\n \033[0m",__func__,__LINE__, szPath);
-		return -1;
-	}
-	if (nRssi && fread(szBuf, 1, sizeof(szBuf), fp) > 0)
-	{
-		if (sscanf(szBuf, "rssi:%d", nRssi) > 0)
-		{
-			//printf("\033[32m [INFO] [%s:%d]:nRssi:%d.\n \033[0m",__func__,__LINE__, *nRssi);
-			fclose(fp);
-			return 0;
-		}
-	}
-	fclose(fp);
-	return -1;
+    pstWIFI_LINK_STATUS thiz = &s_mWifiStat;
+    NK_Char szPath[128] = {0};
+    NK_Char szBuf[512] = {0};
+    FILE *fp = NK_Nil;
+    if(strnlen(thiz->szWifiChip, sizeof(thiz->szWifiChip)) > 0)
+    {
+        snprintf(szPath, sizeof(szPath), "/proc/net/%s/%s/rx_signal", thiz->szWifiChip, szIfName);
+    }
+    else
+    {
+        snprintf(szPath, sizeof(szPath), "/proc/net/rtl8188fu/%s/rx_signal", szIfName);
+    }
+    fp = fopen(szPath, "rb");
+    if(NK_Nil == fp)
+    {
+        printf("\033[31m \n [ERROR] [%s:%d]:Open %s Failed.\n \033[0m", __func__, __LINE__, szPath);
+        return -1;
+    }
+    if (nRssi && fread(szBuf, 1, sizeof(szBuf) - 1, fp) > 0)
+    {
+        // Null-terminate buffer just in case
+        szBuf[sizeof(szBuf) - 1] = '\0';
+
+        // Find "rssi:" substring
+        char *p = strstr(szBuf, "rssi:");
+        if (p)
+        {
+            p += 5; // Move pointer past "rssi:"
+            // Parse integer manually
+            while (*p == ' ' || *p == '\t') p++; // skip spaces
+
+            int value = 0, sign = 1;
+            if (*p == '-')
+            {
+                sign = -1;
+                p++;
+            }
+            else if (*p == '+')
+            {
+                p++;
+            }
+            if (*p >= '0' && *p <= '9')
+            {
+                value = 0;
+                while (*p >= '0' && *p <= '9')
+                {
+                    value = value * 10 + (*p - '0');
+                    p++;
+                }
+                *nRssi = value * sign;
+                fclose(fp);
+                return 0;
+            }
+        }
+    }
+    fclose(fp);
+    return -1;
 }
+
 
 /**
  * @brief  ap
@@ -1152,14 +1227,14 @@ NK_Boolean NETWORK_WIFI_Get_Mac(NK_Char *szIfName, NK_Char *szMac, NK_Int nSize)
 
 	if(fNetTool)
 	{
-		if(0 == strlen(strMac) || !strcmp(strMac, "00:00:00:00:00:00"))
+		if(0 == strnlen(strMac, sizeof(strMac)) || !strcmp(strMac, "00:00:00:00:00:00"))
 		{
 			if(!fNetTool->checkifup("wlan0"))
 			{
 				NK_System("ifconfig wlan0 up");
 			}
 			if(NK_TRUE == fNetTool->gethwaddr("wlan0", szTmp) &&
-							strlen(szTmp) > 0 && strcmp(szTmp, "00:00:00:00:00:00"))
+							strnlen(szTmp, sizeof(szTmp)) > 0 && strcmp(szTmp, "00:00:00:00:00:00"))
 			{
 				snprintf(strMac, nSize, "%s", szTmp);
 				snprintf(szMac, nSize, "%s", szTmp);
@@ -1177,7 +1252,7 @@ NK_Boolean NETWORK_WIFI_Get_Mac(NK_Char *szIfName, NK_Char *szMac, NK_Int nSize)
 			snprintf(szMac, nSize, "%s", strMac);
 		}
 	}
-	return (strlen(szMac) > 0)? NK_TRUE:NK_FALSE;
+	return (strnlen(szMac, SCMAC_MAX_LEN) > 0)? NK_TRUE:NK_FALSE;
 }
 
 /**
@@ -1272,7 +1347,7 @@ int NETWORK_WIFI_StaConnect(char *szIfName, const char *szEssid, const char *szP
 	}
 
 	//gbk essid
-	NK_TextEnc_Utf8ToGbk((NK_PChar)szEssid, strlen(szEssid), szEssidGbk, 128);
+	NK_TextEnc_Utf8ToGbk((NK_PChar)szEssid, strnlen(szEssid, SCMAC_MAX_LEN), szEssidGbk, 128);
 
 	thiz->Api->fnDhcpcSwitch(pstNetParam->bEnableDHCP);
 
@@ -1382,7 +1457,7 @@ NK_Int NETWORK_WIFI_Set_ModulationGain(NK_Char *szIfName)
 	{
 		return -1;
 	}
-	return thiz->Api->fnSetModulationGain(szIfName ? szIfName : "wlan0", "23,0", strlen("23,0"));
+	return thiz->Api->fnSetModulationGain(szIfName ? szIfName : "wlan0", "23,0", strnlen("23,0", sizeof("23,0")));
 }
 
 /*
@@ -1747,7 +1822,7 @@ static NK_Int NETWORK_WIFI_Api_Init()
 static NK_Int WIFI_Reset_Funtion(void)
 {
 	pstWIFI_LINK_STATUS thiz = &s_mWifiStat;
-	pthread_mutex_unlock(&thiz->lock);
+	//pthread_mutex_unlock(&thiz->lock);
 	APIS_SOFTPROBE_UpdateKey(NK_SOFTPROBE_WIFI, NK_SOFTPROBE_WIFI_RESET, "");
 	WIFISELF_Reboot(1);
 	return 0;
@@ -1785,158 +1860,305 @@ static NK_Int PHY_Switch(NK_Boolean bPhy)
 	return 0;
 }
 
+//  static void* _adapter_monitor_loop(void *arg)
+// {
+// 	pstWIFI_LINK_STATUS thiz = &s_mWifiStat;
+// 	NK_UInt32 nTimeCheckStatus = 0;//USB
+// 	NK_Int nNetWorkMode = EN_NETWORK_MODE_TYPE_AUTO;
+// 	NK_Int nErrCnt = 0, nStatus = 0, nUsbErrCnt = 0;
+// 	NK_Int nPhyStatus = 0, nLastPhyStatus = 0, nNetEthStatus = 0,nWifiLinkStatus = 0, nEmptyIPTimes = 0;
+// 	NK_Int pPhySwitch = EN_APIS_BOARD_NORMAL;
+// 	NK_Boolean bPhySwitch = NK_FALSE, bDisConnectFlag = NK_FALSE;
+// 	NK_Int nDeviceType = 0,nPingECount = 0,nTryTimes = 0;//ICMP
+// 	NK_UInt32 nTimeCheckBleStatus = 0;
+// 	HTHREAD phThread = (HTHREAD)arg;
+// 	if(NK_Nil == phThread)
+// 	{
+// 		return NK_Nil;
+// 	}
+// 	NK_PVoid pUserCtx = APIS_THR_GetUserCtx(phThread);
+// 	if(pUserCtx == NK_Nil)
+// 	{
+// 		APIS_THR_Cancel(phThread);
+// 		return NK_Nil;
+// 	}
+// 	APIS_THR_SetName("wifi_check");
+// 	WIFISELF_IoStatus(EN_IO_TYPE_PHYSWITCH_OP, NK_FALSE, &pPhySwitch);
+// 	bPhySwitch = *(NK_Int *)pUserCtx;
+// 	if(bPhySwitch)
+// 	{
+// 		nLastPhyStatus = 1;
+// 	}
+
+// 	/*  */
+// 	WIFISELF_GetCallback(EN_GET_DEVICE_MODEL_TYPE,&nDeviceType,sizeof(nDeviceType));
+
+// 	sleep(8);
+// 	thiz->nDisconnectCnt = -1;
+// 	while(APIS_THR_Triger(phThread))
+// 	{
+// 		thiz->nInterrupts++;
+// 		pthread_mutex_lock(&thiz->lock);
+// 		if(!thiz->bThflag)
+// 		{
+// 			nNetEthStatus = NK_CONFIG_GetStatus(SYS_STATUS_TYPE_NETWORK_STATUS);
+// 			nPhyStatus = WIFISELF_IoStatus(EN_IO_TYPE_PHYSTATUS, NK_FALSE, NK_Nil);
+// 			if(abs(NK_GetClockSec() - nTimeCheckStatus) >= 1)
+// 			{
+// 				nTimeCheckStatus = NK_GetClockSec();
+// 				if(pPhySwitch && ((nPhyStatus != nLastPhyStatus) ||
+// 								(nNetWorkMode != thiz->nNetWorkMode)))
+// 				{
+// 					if(EN_NETWORK_MODE_TYPE_WIRED == thiz->nNetWorkMode)
+// 					{
+// 						nPhyStatus = NK_TRUE;
+// 					}
+// 					else if(EN_NETWORK_MODE_TYPE_WIRELESS == thiz->nNetWorkMode)
+// 					{
+// 						nPhyStatus = NK_FALSE;
+// 					}
+// 					//wifi
+// 					if(nPhyStatus)
+// 					{
+// 						if(!bPhySwitch)
+// 						{
+// 							PHY_Switch(NK_TRUE);
+// 							bPhySwitch = NK_TRUE;
+// 							printf("\033[31m \n [INFO] [%s:%d]:Switch Wired.\n \033[0m",__func__,__LINE__);
+// 						}
+// 					}
+// 					else
+// 					{
+// 						if(bPhySwitch)
+// 						{
+// 							PHY_Switch(NK_FALSE);
+// 							bPhySwitch = NK_FALSE;
+// 							sleep(1);
+// 							thiz->nTimeCheckError = NK_GetClockSec();
+// 							printf("\033[31m \n [INFO] [%s:%d]:Switch Wifi.\n \033[0m",__func__,__LINE__);
+// 						}
+// 					}
+// 					nPhyStatus = WIFISELF_IoStatus(EN_IO_TYPE_PHYSTATUS, NK_FALSE, NK_Nil);
+// 					nLastPhyStatus = nPhyStatus;
+// 					nNetWorkMode = thiz->nNetWorkMode;
+// 				}
+// 			}
+// 			if(abs(NK_GetClockSec() - thiz->nTimeCheckError) >= 10)
+// 			{
+// 				thiz->nTimeCheckError = NK_GetClockSec();
+// 				if((!bPhySwitch) && (EN_SYS_STATUS_NETWORK_LINK_RUNNING != nNetEthStatus
+// 									|| (EN_SYS_STATUS_NETWORK_LINK_RUNNING == nNetEthStatus
+// 										&& EN_WIRELESSMODE_AP != thiz->nWirelessMode
+// 										&& EN_WIRELESSMODE_BLEANDAP != thiz->nWirelessMode
+// 										&& EN_WIFI_VENDER_TYPE_NONE != thiz->nVenderType)))
+// 				{
+// 					//WIFI
+// 					if(EN_WIRELESSMODE_BLE != thiz->nWirelessMode)
+// 					{
+// 						nStatus = EN_DEV_ERROR_LEVEL_NONE;
+// 						NK_Char szWifiEth[24] = {"wlan0"};
+// 						if(thiz->nWirelessMode == EN_WIRELESSMODE_REP)
+// 						{
+// 							snprintf(szWifiEth, sizeof(szWifiEth), "br0");
+// 						}
+// 						if(EN_WIRELESSMODE_AP == thiz->nWirelessMode &&
+// 								EN_WIFI_VENDER_TYPE_HI3881 == thiz->nVenderType)
+// 						{
+// 							snprintf(szWifiEth, sizeof(szWifiEth), "wlan1");
+// 						}
+// 						NETWORK_WIFI_Get_Dev_Status("wlan0", szWifiEth, &nStatus);
+// 						if(nStatus == EN_DEV_ERROR_LEVEL_HIGH)
+// 						{
+// 							thiz->bStatus = NK_TRUE;
+// 							thiz->nDisconnectCnt = -1;
+// 							printf("\033[31m \n [ERROR] [%s:%d]:EN_DEV_ERROR_LEVEL_HIGH.\n \033[0m",__func__,__LINE__);
+// 							WIFI_Reset_Funtion();
+// 						}
+// 						else if(nStatus == EN_DEV_ERROR_LEVEL_LOW)
+// 						{
+// 							thiz->bStatus = NK_TRUE;
+// 							printf("\033[31m \n [ERROR] [%s:%d]:EN_DEV_ERROR_LEVEL_LOW.\n \033[0m",__func__,__LINE__);
+// 							if(nErrCnt++ >= 4)
+// 							{
+// 								thiz->nDisconnectCnt = -1;
+// 								WIFI_Reset_Funtion();
+// 							}
+// 						}
+// 						else if(nStatus == EN_DEV_ERROR_LEVEL_NOIP)
+// 						{
+// 							nEmptyIPTimes++;
+// 							if(nEmptyIPTimes > 2) //3IP
+// 							{
+// 								nEmptyIPTimes = 0;
+// 								thiz->bStatus = NK_TRUE;
+// 								sleep(2);
+// 								thiz->bStatus = NK_FALSE;
+// 							}
+// 						}
+// 						else
+// 						{
+// 							nErrCnt = 0;
+// 							nEmptyIPTimes = 0;
+// 							thiz->bStatus = NK_FALSE;
+// 						}
+// 					}
+// 				}
+// 			}
+// 		}
+// END_LOOP:
+// 		pthread_mutex_unlock(&thiz->lock);
+// 		sleep(1);
+// 	}
+// 	APIS_THR_Cancel(phThread);
+// 	return NULL;
+// }
+
 static void* _adapter_monitor_loop(void *arg)
 {
-	pstWIFI_LINK_STATUS thiz = &s_mWifiStat;
-	NK_UInt32 nTimeCheckStatus = 0;//USB
-	NK_Int nNetWorkMode = EN_NETWORK_MODE_TYPE_AUTO;
-	NK_Int nErrCnt = 0, nStatus = 0, nUsbErrCnt = 0;
-	NK_Int nPhyStatus = 0, nLastPhyStatus = 0, nNetEthStatus = 0,nWifiLinkStatus = 0, nEmptyIPTimes = 0;
-	NK_Int pPhySwitch = EN_APIS_BOARD_NORMAL;
-	NK_Boolean bPhySwitch = NK_FALSE, bDisConnectFlag = NK_FALSE;
-	NK_Int nDeviceType = 0,nPingECount = 0,nTryTimes = 0;//ICMP
-	NK_UInt32 nTimeCheckBleStatus = 0;
-	HTHREAD phThread = (HTHREAD)arg;
-	if(NK_Nil == phThread)
-	{
-		return NK_Nil;
-	}
-	NK_PVoid pUserCtx = APIS_THR_GetUserCtx(phThread);
-	if(pUserCtx == NK_Nil)
-	{
-		APIS_THR_Cancel(phThread);
-		return NK_Nil;
-	}
-	APIS_THR_SetName("wifi_check");
-	WIFISELF_IoStatus(EN_IO_TYPE_PHYSWITCH_OP, NK_FALSE, &pPhySwitch);
-	bPhySwitch = *(NK_Int *)pUserCtx;
-	if(bPhySwitch)
-	{
-		nLastPhyStatus = 1;
-	}
+    pstWIFI_LINK_STATUS thiz = &s_mWifiStat;
+    NK_UInt32 nTimeCheckStatus = 0;
+    NK_Int nNetWorkMode = EN_NETWORK_MODE_TYPE_AUTO;
+    NK_Int nErrCnt = 0, nStatus = 0, nUsbErrCnt = 0;
+    NK_Int nPhyStatus = 0, nLastPhyStatus = 0, nNetEthStatus = 0, nWifiLinkStatus = 0, nEmptyIPTimes = 0;
+    NK_Int pPhySwitch = EN_APIS_BOARD_NORMAL;
+    NK_Boolean bPhySwitch = NK_FALSE, bDisConnectFlag = NK_FALSE;
+    NK_Int nDeviceType = 0, nPingECount = 0, nTryTimes = 0;
+    NK_UInt32 nTimeCheckBleStatus = 0;
 
-	/*  */
-	WIFISELF_GetCallback(EN_GET_DEVICE_MODEL_TYPE,&nDeviceType,sizeof(nDeviceType));
+    HTHREAD phThread = (HTHREAD)arg;
+    if (NK_Nil == phThread) {
+        return NK_Nil;
+    }
 
-	sleep(8);
-	thiz->nDisconnectCnt = -1;
-	while(APIS_THR_Triger(phThread))
-	{
-		thiz->nInterrupts++;
-		pthread_mutex_lock(&thiz->lock);
-		if(!thiz->bThflag)
-		{
-			nNetEthStatus = NK_CONFIG_GetStatus(SYS_STATUS_TYPE_NETWORK_STATUS);
-			nPhyStatus = WIFISELF_IoStatus(EN_IO_TYPE_PHYSTATUS, NK_FALSE, NK_Nil);
-			if(abs(NK_GetClockSec() - nTimeCheckStatus) >= 1)
-			{
-				nTimeCheckStatus = NK_GetClockSec();
-				if(pPhySwitch && ((nPhyStatus != nLastPhyStatus) ||
-								(nNetWorkMode != thiz->nNetWorkMode)))
-				{
-					if(EN_NETWORK_MODE_TYPE_WIRED == thiz->nNetWorkMode)
-					{
-						nPhyStatus = NK_TRUE;
-					}
-					else if(EN_NETWORK_MODE_TYPE_WIRELESS == thiz->nNetWorkMode)
-					{
-						nPhyStatus = NK_FALSE;
-					}
-					//wifi
-					if(nPhyStatus)
-					{
-						if(!bPhySwitch)
-						{
-							PHY_Switch(NK_TRUE);
-							bPhySwitch = NK_TRUE;
-							printf("\033[31m \n [INFO] [%s:%d]:Switch Wired.\n \033[0m",__func__,__LINE__);
-						}
-					}
-					else
-					{
-						if(bPhySwitch)
-						{
-							PHY_Switch(NK_FALSE);
-							bPhySwitch = NK_FALSE;
-							sleep(1);
-							thiz->nTimeCheckError = NK_GetClockSec();
-							printf("\033[31m \n [INFO] [%s:%d]:Switch Wifi.\n \033[0m",__func__,__LINE__);
-						}
-					}
-					nPhyStatus = WIFISELF_IoStatus(EN_IO_TYPE_PHYSTATUS, NK_FALSE, NK_Nil);
-					nLastPhyStatus = nPhyStatus;
-					nNetWorkMode = thiz->nNetWorkMode;
-				}
-			}
-			if(abs(NK_GetClockSec() - thiz->nTimeCheckError) >= 10)
-			{
-				thiz->nTimeCheckError = NK_GetClockSec();
-				if((!bPhySwitch) && (EN_SYS_STATUS_NETWORK_LINK_RUNNING != nNetEthStatus
-									|| (EN_SYS_STATUS_NETWORK_LINK_RUNNING == nNetEthStatus
-										&& EN_WIRELESSMODE_AP != thiz->nWirelessMode
-										&& EN_WIRELESSMODE_BLEANDAP != thiz->nWirelessMode
-										&& EN_WIFI_VENDER_TYPE_NONE != thiz->nVenderType)))
-				{
-					//WIFI
-					if(EN_WIRELESSMODE_BLE != thiz->nWirelessMode)
-					{
-						nStatus = EN_DEV_ERROR_LEVEL_NONE;
-						NK_Char szWifiEth[24] = {"wlan0"};
-						if(thiz->nWirelessMode == EN_WIRELESSMODE_REP)
-						{
-							snprintf(szWifiEth, sizeof(szWifiEth), "br0");
-						}
-						if(EN_WIRELESSMODE_AP == thiz->nWirelessMode &&
-								EN_WIFI_VENDER_TYPE_HI3881 == thiz->nVenderType)
-						{
-							snprintf(szWifiEth, sizeof(szWifiEth), "wlan1");
-						}
-						NETWORK_WIFI_Get_Dev_Status("wlan0", szWifiEth, &nStatus);
-						if(nStatus == EN_DEV_ERROR_LEVEL_HIGH)
-						{
-							thiz->bStatus = NK_TRUE;
-							thiz->nDisconnectCnt = -1;
-							printf("\033[31m \n [ERROR] [%s:%d]:EN_DEV_ERROR_LEVEL_HIGH.\n \033[0m",__func__,__LINE__);
-							WIFI_Reset_Funtion();
-						}
-						else if(nStatus == EN_DEV_ERROR_LEVEL_LOW)
-						{
-							thiz->bStatus = NK_TRUE;
-							printf("\033[31m \n [ERROR] [%s:%d]:EN_DEV_ERROR_LEVEL_LOW.\n \033[0m",__func__,__LINE__);
-							if(nErrCnt++ >= 4)
-							{
-								thiz->nDisconnectCnt = -1;
-								WIFI_Reset_Funtion();
-							}
-						}
-						else if(nStatus == EN_DEV_ERROR_LEVEL_NOIP)
-						{
-							nEmptyIPTimes++;
-							if(nEmptyIPTimes > 2) //3IP
-							{
-								nEmptyIPTimes = 0;
-								thiz->bStatus = NK_TRUE;
-								sleep(2);
-								thiz->bStatus = NK_FALSE;
-							}
-						}
-						else
-						{
-							nErrCnt = 0;
-							nEmptyIPTimes = 0;
-							thiz->bStatus = NK_FALSE;
-						}
-					}
-				}
-			}
-		}
-END_LOOP:
-		pthread_mutex_unlock(&thiz->lock);
-		sleep(1);
-	}
-	APIS_THR_Cancel(phThread);
-	return NULL;
+    NK_PVoid pUserCtx = APIS_THR_GetUserCtx(phThread);
+    if (pUserCtx == NK_Nil) {
+        APIS_THR_Cancel(phThread);
+        return NK_Nil;
+    }
+
+    APIS_THR_SetName("wifi_check");
+
+    WIFISELF_IoStatus(EN_IO_TYPE_PHYSWITCH_OP, NK_FALSE, &pPhySwitch);
+    bPhySwitch = *(NK_Int *)pUserCtx;
+    if (bPhySwitch) {
+        nLastPhyStatus = 1;
+    }
+
+    WIFISELF_GetCallback(EN_GET_DEVICE_MODEL_TYPE, &nDeviceType, sizeof(nDeviceType));
+
+    sleep(8);
+    thiz->nDisconnectCnt = -1;
+
+    while (APIS_THR_Triger(phThread)) {
+        thiz->nInterrupts++;
+
+        NK_Bool bLocked = NK_FALSE;
+        if (pthread_mutex_lock(&thiz->lock) == 0) {
+            bLocked = NK_TRUE;
+
+            if (!thiz->bThflag) {
+                nNetEthStatus = NK_CONFIG_GetStatus(SYS_STATUS_TYPE_NETWORK_STATUS);
+                nPhyStatus = WIFISELF_IoStatus(EN_IO_TYPE_PHYSTATUS, NK_FALSE, NK_Nil);
+
+                if (abs(NK_GetClockSec() - nTimeCheckStatus) >= 1) {
+                    nTimeCheckStatus = NK_GetClockSec();
+
+                    if (pPhySwitch && ((nPhyStatus != nLastPhyStatus) ||
+                                       (nNetWorkMode != thiz->nNetWorkMode))) {
+                        if (EN_NETWORK_MODE_TYPE_WIRED == thiz->nNetWorkMode) {
+                            nPhyStatus = NK_TRUE;
+                        } else if (EN_NETWORK_MODE_TYPE_WIRELESS == thiz->nNetWorkMode) {
+                            nPhyStatus = NK_FALSE;
+                        }
+
+                        if (nPhyStatus) {
+                            if (!bPhySwitch) {
+                                PHY_Switch(NK_TRUE);
+                                bPhySwitch = NK_TRUE;
+                                printf("\033[31m \n [INFO] [%s:%d]:Switch Wired.\n \033[0m", __func__, __LINE__);
+                            }
+                        } else {
+                            if (bPhySwitch) {
+                                PHY_Switch(NK_FALSE);
+                                bPhySwitch = NK_FALSE;
+                                sleep(1);
+                                thiz->nTimeCheckError = NK_GetClockSec();
+                                printf("\033[31m \n [INFO] [%s:%d]:Switch Wifi.\n \033[0m", __func__, __LINE__);
+                            }
+                        }
+
+                        nPhyStatus = WIFISELF_IoStatus(EN_IO_TYPE_PHYSTATUS, NK_FALSE, NK_Nil);
+                        nLastPhyStatus = nPhyStatus;
+                        nNetWorkMode = thiz->nNetWorkMode;
+                    }
+                }
+
+                if (abs(NK_GetClockSec() - thiz->nTimeCheckError) >= 10) {
+                    thiz->nTimeCheckError = NK_GetClockSec();
+
+                    if ((!bPhySwitch) && (EN_SYS_STATUS_NETWORK_LINK_RUNNING != nNetEthStatus ||
+                        (EN_SYS_STATUS_NETWORK_LINK_RUNNING == nNetEthStatus &&
+                         EN_WIRELESSMODE_AP != thiz->nWirelessMode &&
+                         EN_WIRELESSMODE_BLEANDAP != thiz->nWirelessMode &&
+                         EN_WIFI_VENDER_TYPE_NONE != thiz->nVenderType))) {
+
+                        if (EN_WIRELESSMODE_BLE != thiz->nWirelessMode) {
+                            nStatus = EN_DEV_ERROR_LEVEL_NONE;
+                            NK_Char szWifiEth[24] = {"wlan0"};
+
+                            if (thiz->nWirelessMode == EN_WIRELESSMODE_REP) {
+                                snprintf(szWifiEth, sizeof(szWifiEth), "br0");
+                            }
+
+                            if (thiz->nWirelessMode == EN_WIRELESSMODE_AP &&
+                                thiz->nVenderType == EN_WIFI_VENDER_TYPE_HI3881) {
+                                snprintf(szWifiEth, sizeof(szWifiEth), "wlan1");
+                            }
+
+                            NETWORK_WIFI_Get_Dev_Status("wlan0", szWifiEth, &nStatus);
+
+                            if (nStatus == EN_DEV_ERROR_LEVEL_HIGH) {
+                                thiz->bStatus = NK_TRUE;
+                                thiz->nDisconnectCnt = -1;
+                                printf("\033[31m \n [ERROR] [%s:%d]:EN_DEV_ERROR_LEVEL_HIGH.\n \033[0m", __func__, __LINE__);
+                                WIFI_Reset_Funtion();
+                            } else if (nStatus == EN_DEV_ERROR_LEVEL_LOW) {
+                                thiz->bStatus = NK_TRUE;
+                                printf("\033[31m \n [ERROR] [%s:%d]:EN_DEV_ERROR_LEVEL_LOW.\n \033[0m", __func__, __LINE__);
+                                if (nErrCnt++ >= 4) {
+                                    thiz->nDisconnectCnt = -1;
+                                    WIFI_Reset_Funtion();
+                                }
+                            } else if (nStatus == EN_DEV_ERROR_LEVEL_NOIP) {
+                                nEmptyIPTimes++;
+                                if (nEmptyIPTimes > 2) {
+                                    nEmptyIPTimes = 0;
+                                    thiz->bStatus = NK_TRUE;
+                                    sleep(2);
+                                    thiz->bStatus = NK_FALSE;
+                                }
+                            } else {
+                                nErrCnt = 0;
+                                nEmptyIPTimes = 0;
+                                thiz->bStatus = NK_FALSE;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        if (bLocked) {
+            pthread_mutex_unlock(&thiz->lock);
+        }
+
+        sleep(1);
+    }
+
+    APIS_THR_Cancel(phThread);
+    return NULL;
 }
+
 
 /**
  * @brief  Wifi
@@ -2114,7 +2336,7 @@ NK_Boolean NETWORK_WIFI_If_Exist(NK_Char *szIfName)
 			EN_WIFI_VENDER_TYPE_ATBM6441 != thiz->nVenderType &&
 			EN_WIFI_VENDER_TYPE_NONE != thiz->nVenderType)
 	{
-		if(strlen(thiz->szWifiChip) > 0)
+		if(strnlen(thiz->szWifiChip, sizeof(thiz->szWifiChip)) > 0)
 		{
 			bExist = NK_TRUE;
 		}
@@ -2147,7 +2369,7 @@ NK_Int NETWORK_WIFI_Get_Chip(NK_Char *pChip, NK_Int nSize)
 	if(pChip && nSize > 0)
 	{
 		iRet = 0;
-		if(0 == strlen(thiz->szWifiChip))
+		if(0 == strnlen(thiz->szWifiChip, sizeof(thiz->szWifiChip)))
 		{
 			if(!thiz->Api || !thiz->Api->fnGetChipId)
 			{
@@ -2170,7 +2392,7 @@ NK_Int NETWORK_WIFI_Get_Version(NK_Char *version, NK_Int version_len)
 	if(version && version_len > 0)
 	{
 		iRet = 0;
-		if(0 == strlen(thiz->szVersion))
+		if(0 == strnlen(thiz->szVersion, sizeof(thiz->szVersion)))
 		{
 			if(!thiz->Api || !thiz->Api->fnGetVersion)
 			{
@@ -2249,7 +2471,7 @@ static NK_Int _get_efuse_map(NK_Char *map, NK_Int _size)
 			if(strstr(buf, "efuse_get"))
 			{
 				p = strstr(strstr(buf, "efuse_get"), ":");
-				if(p && strlen(p) >= 2)
+				if(p && strnlen(p, P_MAX_LEN) >= 2)
 				{
 					char *tmp;
 					strtok_r(p, "\n", &tmp);
@@ -2367,7 +2589,7 @@ static NK_Int NETWORK_WIFI_Module_SetMAC(NK_PChar ifName, NK_PChar szMac)
 		NK_Char szCurMac[64] = {0};
 		if(fNetTool->gethwaddr(ifName, szCurMac))
 		{
-			if(strncmp(szCurMac, szMac, strlen(szMac)) == 0)
+			if(strncmp(szCurMac, szMac, strnlen(szMac, SCMAC_MAX_LEN)) == 0)
 			{
 				break;
 			}
@@ -2386,54 +2608,85 @@ static NK_Int NETWORK_WIFI_Module_SetMAC(NK_PChar ifName, NK_PChar szMac)
  **/
 static NK_Int NETWORK_WIFI_Module_Insmod()
 {
-	pstWIFI_LINK_STATUS thiz = &s_mWifiStat;
-	static NK_Boolean bFist = NK_TRUE;
-	NK_Int nRet = -1, i = 0, ii = 0;
-	FILE *fp = NK_Nil;
-	NK_Char szIdProduct[32] = {0}, szCmd[256] = {0};
-	NK_Boolean bFind = NK_FALSE;
-	thiz->nVenderType = EN_WIFI_VENDER_TYPE_NONE;
-	if(1)
-	{
-		usb1_wifi_mod_get_idProduct(szIdProduct, sizeof(szIdProduct));
-		if(strstr(szIdProduct, "f179"))
-		{
-			NK_Char szMac[64] = {0};
-			NK_Int nMacVal[6] = {0};
-			NK_Int nRetMac = 0;
-			if(0 == NK_WIFI_Config_GetMac(NK_Nil, szMac, sizeof(szMac)) && strlen(szMac) > 0)
-			{
-				nRetMac = sscanf(szMac, "%02X:%02X:%02X:%02X:%02X:%02X",
-									&nMacVal[0], &nMacVal[1], &nMacVal[2], &nMacVal[3], &nMacVal[4], &nMacVal[5]);
-			}
-			thiz->nVenderType = EN_WIFI_VENDER_TYPE_RTL8188FTV;
-			bFind = NK_TRUE;
-			snprintf(thiz->szWifiChip, sizeof(thiz->szWifiChip), "%s", RTL8188FU);
-			if(!thiz->nWorkMode && !thiz->bSetMac)
-			{
-				snprintf(szCmd, sizeof(szCmd), "insmod %s%s", DRIVERPATH, RTL8188FUKO);
-			}
-			else if(thiz->nWorkMode && !thiz->bSetMac)
-			{
-				snprintf(szCmd, sizeof(szCmd), "insmod %s%s rtw_odmbandflag=1", DRIVERPATH, RTL8188FUKO);
-			}
-			else if(!thiz->nWorkMode && thiz->bSetMac)
-			{
-				snprintf(szCmd, sizeof(szCmd), "insmod %s%s rtw_fix_addr_old=1", DRIVERPATH, RTL8188FUKO);
-			}
-			else
-			{
-				snprintf(szCmd, sizeof(szCmd), "insmod %s%s rtw_odmbandflag=1 rtw_fix_addr_old=1", DRIVERPATH, RTL8188FUKO);
-			}
-			snprintf(thiz->szDriverName, sizeof(thiz->szDriverName), "%s", RTL8188FUKO);
-			if(nRetMac == 6)
-			{
-				snprintf(szMac, sizeof(szMac), " WifiMac=0x%02X,0x%02X,0x%02X,0x%02X,0x%02X,0x%02X", nMacVal[0], nMacVal[1], nMacVal[2], nMacVal[3], nMacVal[4], nMacVal[5]);
-				NK_STRNCAT(szCmd, szMac, sizeof(szCmd) - 1);
-			}
-			WIFISELF_System(szCmd);
-			sleep(1);
-		}
+    pstWIFI_LINK_STATUS thiz = &s_mWifiStat;
+    static NK_Boolean bFist = NK_TRUE;
+    NK_Int nRet = -1, i = 0, ii = 0;
+    FILE *fp = NK_Nil;
+    NK_Char szIdProduct[32] = {0}, szCmd[256] = {0};
+    NK_Boolean bFind = NK_FALSE;
+    thiz->nVenderType = EN_WIFI_VENDER_TYPE_NONE;
+
+    if(1)
+    {
+        usb1_wifi_mod_get_idProduct(szIdProduct, sizeof(szIdProduct));
+        if(strstr(szIdProduct, "f179"))
+        {
+            NK_Char szMac[64] = {0};
+            NK_Int nMacVal[6] = {0};
+            NK_Boolean bValidMac = NK_FALSE;
+            
+            if(0 == NK_WIFI_Config_GetMac(NK_Nil, szMac, sizeof(szMac)) && strnlen(szMac, sizeof(szMac)) > 0)
+            {
+                // Manual MAC address parsing
+                char *ptr = szMac;
+                bValidMac = NK_TRUE;
+                
+                for (int i = 0; i < 6; i++) {
+                    // Check for colon separators (except after last byte)
+                    if (i < 5 && ptr[2] != ':') {
+                        bValidMac = NK_FALSE;
+                        break;
+                    }
+                    
+                    // Convert two hex chars to byte
+                    char byte_str[3] = {ptr[0], ptr[1], '\0'};
+                    char *endptr;
+                    long byte = strtol(byte_str, &endptr, 16);
+                    
+                    // Validate conversion
+                    if (endptr == byte_str || *endptr != '\0' || byte < 0 || byte > 0xFF) {
+                        bValidMac = NK_FALSE;
+                        break;
+                    }
+                    
+                    nMacVal[i] = (NK_Int)byte;
+                    ptr += (i < 5) ? 3 : 2; // Move past colon for all but last byte
+                }
+            }
+
+            thiz->nVenderType = EN_WIFI_VENDER_TYPE_RTL8188FTV;
+            bFind = NK_TRUE;
+            snprintf(thiz->szWifiChip, sizeof(thiz->szWifiChip), "%s", RTL8188FU);
+            
+            if(!thiz->nWorkMode && !thiz->bSetMac)
+            {
+                snprintf(szCmd, sizeof(szCmd), "insmod %s%s", DRIVERPATH, RTL8188FUKO);
+            }
+            else if(thiz->nWorkMode && !thiz->bSetMac)
+            {
+                snprintf(szCmd, sizeof(szCmd), "insmod %s%s rtw_odmbandflag=1", DRIVERPATH, RTL8188FUKO);
+            }
+            else if(!thiz->nWorkMode && thiz->bSetMac)
+            {
+                snprintf(szCmd, sizeof(szCmd), "insmod %s%s rtw_fix_addr_old=1", DRIVERPATH, RTL8188FUKO);
+            }
+            else
+            {
+                snprintf(szCmd, sizeof(szCmd), "insmod %s%s rtw_odmbandflag=1 rtw_fix_addr_old=1", DRIVERPATH, RTL8188FUKO);
+            }
+            
+            snprintf(thiz->szDriverName, sizeof(thiz->szDriverName), "%s", RTL8188FUKO);
+            
+            if(bValidMac)
+            {
+                snprintf(szMac, sizeof(szMac), " WifiMac=0x%02X,0x%02X,0x%02X,0x%02X,0x%02X,0x%02X", 
+                        nMacVal[0], nMacVal[1], nMacVal[2], nMacVal[3], nMacVal[4], nMacVal[5]);
+                NK_STRNCAT(szCmd, szMac, sizeof(szCmd) - 1);
+            }
+            
+            WIFISELF_System(szCmd);
+            sleep(1);
+        }
 
 		if(bFind)
 		{
@@ -2586,7 +2839,7 @@ NK_Void NETWORK_WIFI_Module_Rmmod()
 {
 	pstWIFI_LINK_STATUS thiz = &s_mWifiStat;
 	NK_Char szCmd[128] = {0};
-	if(strlen(thiz->szWifiChip) > 0)
+	if(strnlen(thiz->szWifiChip, sizeof(thiz->szWifiChip))	> 0)
 	{
 		if(EN_WIFI_VENDER_TYPE_AIC8800D80 == thiz->nVenderType ||
 			EN_WIFI_VENDER_TYPE_AIC8800DC == thiz->nVenderType)
@@ -2715,7 +2968,7 @@ NK_Int NETWORK_WIFI_Module_Restart(NK_Boolean bReInitMode, lpNK_WIFI_INIT_PARM p
 	WIFISELF_System("echo 2 > /proc/sys/net/ipv4/conf/all/arp_announce;echo 1 > /proc/sys/net/ipv4/conf/all/arp_ignore");
 	WIFISELF_System("echo 1 > /proc/sys/net/ipv4/conf/eth0/arp_ignore;echo 1 > /proc/sys/net/ipv4/conf/wlan0/arp_ignore;echo 1 > /proc/sys/net/ipv4/conf/wlan1/arp_ignore");
 	//thiz->bThflag = NK_FALSE;
-	pthread_mutex_unlock(&thiz->lock);
 	pthread_mutex_unlock(&thiz->lock_Ex);
+	pthread_mutex_unlock(&thiz->lock);
 	return nRet;
 }

@@ -1,6 +1,8 @@
 
 #include "tfcard_export.h"
 
+#define TEMP_MAX_LEN 256
+
 typedef enum enTFPLAYSTATUS_
 {
 	TF_PLAY_START = (0x0),
@@ -57,7 +59,7 @@ typedef struct tagPLAYINFO {
  NK_Boolean TFPLAY_HasFile(NK_PChar path)
  {
 	 NK_Boolean hasFile = NK_FALSE;
-	 if(NK_Nil == path || strlen(path) <= 0)
+	 if(NK_Nil == path || strnlen(path, TEMP_MAX_LEN) <= 0)
 	 {
 		 return NK_FALSE;
 	 }
@@ -300,7 +302,7 @@ ERROR:
 	APIS_SOFTPROBE_UpdateKey(NK_SOFTPROBE_RECORD, NK_SOFTPROBE_RECORD_READ_FAIL, "");
 	return EN_TFSDK_PLAY_READ_ERR_FAIL;
 }
-
+/*
 enRECORDTYPE TFPLAY_GetFileMode(NK_Int nModeFile)
 {
 	if('T' == nModeFile)
@@ -325,6 +327,23 @@ enRECORDTYPE TFPLAY_GetFileMode(NK_Int nModeFile)
 	}
 	return EN_RECORD_TYPE_NONE;
 }
+*/
+
+enRECORDTYPE TFPLAY_GetFileMode(NK_Int nModeFile)
+{
+    if ('T' == nModeFile)
+        return EN_RECORD_TYPE_TIMER;
+    if ('M' == nModeFile)
+        return EN_RECORD_TYPE_MOTION;
+    if ('A' == nModeFile)
+        return EN_RECORD_TYPE_ALARM;
+    if ('R' == nModeFile)
+        return EN_RECORD_TYPE_MANUAL;
+
+    // No need to check 'U' explicitly
+    return EN_RECORD_TYPE_NONE;
+}
+
 
 ////sorting  
 NK_Int TFPLAY_Search(pstTFPLAYSEARCH pstPlaySearch, fPLAYSEARCHCB fFunch,NK_Int maxLimitCnt)

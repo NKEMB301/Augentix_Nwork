@@ -23,6 +23,7 @@ url
 
 #define MAX_SECTION 50
 #define MAX_NAME 50
+#define TEMP_MAX_LEN 128 
 
 /* Used by ini_parse_string() to keep track of string parsing state. */
 typedef struct {
@@ -33,7 +34,7 @@ typedef struct {
 /* Strip whitespace chars off end of given string, in place. Return s. */
 static char *rstrip(char *s)
 {
-	char *p = s + strlen(s);
+	char *p = s + strnlen(s, TEMP_MAX_LEN);
 	while (p > s && isspace((unsigned char)(*--p)))
 		*p = '\0';
 	return s;
@@ -234,6 +235,6 @@ int ini_parse_string(const char *string, ini_handler handler, void *user)
 	ini_parse_string_ctx ctx;
 
 	ctx.ptr = string;
-	ctx.num_left = strlen(string);
+	ctx.num_left = strnlen(string, TEMP_MAX_LEN);
 	return ini_parse_stream((ini_reader)ini_reader_string, &ctx, handler, user);
 }

@@ -1,6 +1,8 @@
 
 #include "NK_Export.h"
 
+//#define TEMP_MAX_LEN 256
+
 static const NK_UInt8 base64_table[65] =
 	"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 /**

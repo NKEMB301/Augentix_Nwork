@@ -15,6 +15,8 @@
 #ifdef WPA_TRACE
 #define WPABUF_MAGIC 0x51a974e3
 
+static int my_safe_snprintf(char *buf, size_t size, const char *fmt, va_list args);
+
 struct wpabuf_trace {
 	unsigned int magic;
 } __attribute__((aligned(8)));
@@ -41,6 +43,52 @@ static void wpabuf_overflow(const struct wpabuf *buf, size_t len)
 		   (unsigned long) len);
 	wpa_trace_show("wpabuf overflow");
 	abort();
+}
+
+
+static int my_safe_snprintf(char *buf, size_t size, const char *fmt, va_list args) {
+    size_t pos = 0;
+
+    while (*fmt && pos < size - 1) {
+        if (*fmt == '%' && *(fmt + 1)) {
+            fmt++;
+            if (*fmt == 's') {
+                const char *str = va_arg(args, const char *);
+                while (*str && pos < size - 1) {
+                    buf[pos++] = *str++;
+                }
+            } else if (*fmt == 'd') {
+                int val = va_arg(args, int);
+                char temp[16];
+                int len = 0;
+
+                // Convert integer to string
+                if (val < 0) {
+                    if (pos < size - 1) buf[pos++] = '-';
+                    val = -val;
+                }
+
+                do {
+                    temp[len++] = '0' + (val % 10);
+                    val /= 10;
+                } while (val && len < 15);
+
+                while (len-- && pos < size - 1) {
+                    buf[pos++] = temp[len];
+                }
+            } else {
+                // Unsupported specifier: treat as literal
+                if (pos < size - 1) buf[pos++] = '%';
+                if (pos < size - 1) buf[pos++] = *fmt;
+            }
+        } else {
+            buf[pos++] = *fmt;
+        }
+        fmt++;
+    }
+
+    buf[pos] = '\0';
+    return pos;
 }
 
 
@@ -304,7 +352,7 @@ void wpabuf_printf(struct wpabuf *buf, char *fmt, ...)
 	int res;
 
 	va_start(ap, fmt);
-	res = vsnprintf(tmp, buf->size - buf->used, fmt, ap);
+	res = my_safe_snprintf(tmp, buf->size - buf->used, fmt, ap);
 	va_end(ap);
 	if (res < 0 || (size_t) res >= buf->size - buf->used)
 		wpabuf_overflow(buf, res);

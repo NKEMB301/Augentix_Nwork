@@ -1,5 +1,7 @@
 #include "NK_Export.h"
 
+#define TEMP_MAX_LEN 256
+
 NK_Int NK_METADATA_ReadNetwork_ex(NK_PVoid pConfig, NK_Int nSize)
 {
 	if(!pConfig)
@@ -159,7 +161,7 @@ NK_Int NK_METADATA_ReadNetwork_ex(NK_PVoid pConfig, NK_Int nSize)
 					NK_METADATA_GetMultiString(szJosnPath, szTmp, sizeof(szTmp), "11111111", bProductTest);
 					nOutputLen = sizeof(pstWifi[i]._AccessPoint.passphrase);
 #if (defined(AUGENTIX))
-					if(NK_FALSE == NK_AESAPI_DecryptData_Aes256Base64((NK_Byte *)szTmp, strlen(szTmp), (NK_Byte *)pstWifi[i]._AccessPoint.passphrase, &nOutputLen))
+					if(NK_FALSE == NK_AESAPI_DecryptData_Aes256Base64((NK_Byte *)szTmp, strnlen(szTmp, sizeof(szTmp)), (NK_Byte *)pstWifi[i]._AccessPoint.passphrase, &nOutputLen))
 					{
 						snprintf(pstWifi[i]._AccessPoint.passphrase, sizeof(pstWifi[i]._AccessPoint.passphrase), "%s", szTmp);
 						memset(szTmp, 0, sizeof(szTmp));
@@ -181,7 +183,7 @@ NK_Int NK_METADATA_ReadNetwork_ex(NK_PVoid pConfig, NK_Int nSize)
 					NK_METADATA_GetMultiString(szJosnPath, szTmp, sizeof(szTmp), "", bProductTest);
 					nOutputLen = sizeof(pstWifi[i]._Station.passphrase);
 #if (defined(AUGENTIX))
-					if(NK_FALSE == NK_AESAPI_DecryptData_Aes256Base64((NK_Byte *)szTmp, strlen(szTmp), (NK_Byte *)pstWifi[i]._Station.passphrase, &nOutputLen))
+					if(NK_FALSE == NK_AESAPI_DecryptData_Aes256Base64((NK_Byte *)szTmp, strnlen(szTmp, sizeof(szTmp)), (NK_Byte *)pstWifi[i]._Station.passphrase, &nOutputLen))
 					{
 						snprintf(pstWifi[i]._Station.passphrase, sizeof(pstWifi[i]._Station.passphrase), "%s", szTmp);
 						memset(szTmp, 0, sizeof(szTmp));
@@ -199,7 +201,7 @@ NK_Int NK_METADATA_ReadNetwork_ex(NK_PVoid pConfig, NK_Int nSize)
 					NK_METADATA_GetMultiString(szJosnPath, szTmp, sizeof(szTmp), "", bProductTest);
 					nOutputLen = sizeof(pstWifi[i]._StationAlternative.passphrase);
 #if (defined(AUGENTIX))
-					if(NK_FALSE == NK_AESAPI_DecryptData_Aes256Base64((NK_Byte *)szTmp, strlen(szTmp), (NK_Byte *)pstWifi[i]._StationAlternative.passphrase, &nOutputLen))
+					if(NK_FALSE == NK_AESAPI_DecryptData_Aes256Base64((NK_Byte *)szTmp, strnlen(szTmp, sizeof(szTmp)), (NK_Byte *)pstWifi[i]._StationAlternative.passphrase, &nOutputLen))
 					{
 						snprintf(pstWifi[i]._StationAlternative.passphrase, sizeof(pstWifi[i]._StationAlternative.passphrase), "%s", szTmp);
 						memset(szTmp, 0, sizeof(szTmp));
@@ -482,7 +484,7 @@ NK_Int NK_METADATA_SaveNetwork_ex(NK_PVoid pConfig, NK_Int nSize)
 					memset(szTmp, 0, sizeof(szTmp));
 #if (defined(AUGENTIX))
 					if(NK_TRUE == NK_AESAPI_EncryptData_Aes256Base64((NK_Byte *)pstWifi[i]._AccessPoint.passphrase,
-													strlen(pstWifi[i]._AccessPoint.passphrase), (NK_Byte *)szTmp, &nOutputLen))
+													strnlen(pstWifi[i]._AccessPoint.passphrase, TEMP_MAX_LEN), (NK_Byte *)szTmp, &nOutputLen))
 					{
 						NK_METADATA_UpdateMultiString(szJosnPath, szTmp, bProductTest);
 					}
@@ -507,7 +509,7 @@ NK_Int NK_METADATA_SaveNetwork_ex(NK_PVoid pConfig, NK_Int nSize)
 					memset(szTmp, 0, sizeof(szTmp));
 #if (defined(AUGENTIX))
 					if(NK_TRUE == NK_AESAPI_EncryptData_Aes256Base64((NK_Byte *)pstWifi[i]._Station.passphrase,
-													strlen(pstWifi[i]._Station.passphrase), (NK_Byte *)szTmp, &nOutputLen))
+													strnlen(pstWifi[i]._Station.passphrase, TEMP_MAX_LEN), (NK_Byte *)szTmp, &nOutputLen))
 					{
 						NK_METADATA_UpdateMultiString(szJosnPath, szTmp, bProductTest);
 					}
@@ -527,7 +529,7 @@ NK_Int NK_METADATA_SaveNetwork_ex(NK_PVoid pConfig, NK_Int nSize)
 					nOutputLen = sizeof(szTmp);
 					memset(szTmp, 0, sizeof(szTmp));
 #if (defined(AUGENTIX))
-					if(NK_TRUE == NK_AESAPI_EncryptData_Aes256Base64((NK_Byte *)pstWifi[i]._StationAlternative.passphrase, strlen(pstWifi[i]._StationAlternative.passphrase), (NK_Byte *)szTmp, &nOutputLen))
+					if(NK_TRUE == NK_AESAPI_EncryptData_Aes256Base64((NK_Byte *)pstWifi[i]._StationAlternative.passphrase, strnlen(pstWifi[i]._StationAlternative.passphrase, TEMP_MAX_LEN), (NK_Byte *)szTmp, &nOutputLen))
 					{
 						NK_METADATA_UpdateMultiString(szJosnPath, szTmp, bProductTest);
 					}

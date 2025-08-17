@@ -358,7 +358,7 @@ int main(int argc,char *argv[])
 	return 0;
 }
 #else
-
+/*
 static NK_Void  RecvTimer_MsgLoop(void * lparam)
 {
 	NK_Int      MsgType  = 0;
@@ -408,6 +408,62 @@ static NK_Void  RecvTimer_MsgLoop(void * lparam)
 
 	NK_PTHREAD_EXIT;
     return ;
+}
+*/
+
+static NK_Void RecvTimer_MsgLoop(void * lparam)
+{
+    NK_Int MsgType = 0;
+    WPARAM wParam = 0;
+    WPARAM wSize = 0;
+    LPARAM lParam = 0;
+    struct timeval tv;
+    struct timeval tv1, tv2, tv3;
+    NK_Int nSub = 0;
+    NK_Int nSum = 0;
+
+    HANDCTMSG hMsg = APIS_MSG_GetHandle(MSGQEUE_STANDBY_THREAD_1);
+
+    NK_Int IDTIME1 = APIS_TIMER_Create(30 * 1000, hMsg, NULL);
+    NK_Int IDTIME2 = APIS_TIMER_Create(40 * 1000, hMsg, NULL);
+    NK_Int IDTIME3 = APIS_TIMER_Create(50 * 1000, hMsg, NULL);
+
+    // ✅ Initialize timers to current time before first use
+    gettimeofday(&tv1, NULL);
+    gettimeofday(&tv2, NULL);
+    gettimeofday(&tv3, NULL);
+
+    NK_PTHREAD_DETACH;
+
+    while (APIS_MSG_RecvMsg(hMsg, &MsgType, &wParam, &wSize, &lParam, NK_TRUE))
+    {
+        if (MsgType == MSG_TIMER && wParam == IDTIME1)
+        {
+            gettimeofday(&tv, NULL);
+            nSub = (tv.tv_sec - tv1.tv_sec) * 1000 + ((tv.tv_usec - tv1.tv_usec) / 1000);
+            printf("time1 used time = %d ms\n", nSub);
+            gettimeofday(&tv1, NULL);  // update for next loop
+        }
+        else if (MsgType == MSG_TIMER && wParam == IDTIME2)
+        {
+            gettimeofday(&tv, NULL);
+            nSub = (tv.tv_sec - tv2.tv_sec) * 1000 + ((tv.tv_usec - tv2.tv_usec) / 1000);
+            printf("time2 used time = %d ms\n", nSub);
+            gettimeofday(&tv2, NULL);
+        }
+        else if (MsgType == MSG_TIMER && wParam == IDTIME3)
+        {
+            gettimeofday(&tv, NULL);
+            nSub = (tv.tv_sec - tv3.tv_sec) * 1000 + ((tv.tv_usec - tv3.tv_usec) / 1000);
+            printf("time3 used time = %d ms\n", nSub);
+            gettimeofday(&tv3, NULL);
+        }
+
+        APIS_MSG_DEFAULTMSGPROC(hMsg, MsgType);
+    }
+
+    NK_PTHREAD_EXIT;
+    return;
 }
 
 int main(int argc,char *argv[])

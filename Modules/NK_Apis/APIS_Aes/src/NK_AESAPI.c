@@ -1,6 +1,8 @@
 #include "NK_Export.h"
 #include "NK_EncryptChip.h"
 
+
+#define TEMP_MAX_LEN 256
 enEncrytChipType g_encryption_chip_type = EN_SE_CHIP_TYPE_NONE;
 
 typedef struct _NK_AES_API
@@ -325,7 +327,7 @@ NK_Boolean NK_AESAPI_EncryptData_Aes256Base64_EX(int nSlotUsed, unsigned char *i
 		return NK_FALSE;
 	}
 	free(szEncBuff);
-	*nOutDataLen = strlen((char *)outData);
+	*nOutDataLen = strnlen((char *)outData, TEMP_MAX_LEN);
 	return NK_TRUE;
 }
 

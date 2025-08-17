@@ -735,11 +735,11 @@ NK_Int EVENT_GetLightCtl(NK_Int *PwmMode,NK_Int *PwmBrightness)
 	{
 		NK_DEBUG("Get EN_CFG_CMD_SYS_ALARMCFG  Fail !");
 	}
-	if(0 == strncmp(stLightCtl.PwmMode,"auto",strlen(stLightCtl.PwmMode)))
+	if(0 == strncmp(stLightCtl.PwmMode,"auto",strnlen(stLightCtl.PwmMode, sizeof(stLightCtl.PwmMode))))
 	{
 		bBlMode = EN_LIGHT_MODE_BL_AUTO;
 	}
-	else if(0 == strncmp(stLightCtl.PwmMode,"manual",strlen(stLightCtl.PwmMode)))
+	else if(0 == strncmp(stLightCtl.PwmMode,"manual",strnlen(stLightCtl.PwmMode, sizeof(stLightCtl.PwmMode))))
 	{
 		bBlMode = EN_LIGHT_MODE_BL_MANUAL;
 	}

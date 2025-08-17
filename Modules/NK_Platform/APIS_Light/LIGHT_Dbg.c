@@ -1,4 +1,5 @@
 #include "LIGHT_Dbg.h"
+#define TEMP_MAX_LEN 256
 
 /*
       LIGHT_DBG :
@@ -71,7 +72,13 @@ static NK_Int LGHT_DBG_Get_Param_i(NK_Char * ptr , NK_Char * cmd)
 	{
 		return -1;
 	}
-	return atoi(ptr + strlen(cmd) + 1);
+	char *endptr;
+    long val = strtol(ptr + strnlen(cmd, TEMP_MAX_LEN) + 1, &endptr, 10);
+	if (*endptr != '\0') {
+        NK_ERROR("Invalid upgrade result value!");
+        return -1;
+    }
+	return (int)val;
 }
 
 static NK_Float LGHT_DBG_Get_Param_f(NK_Char * ptr , NK_Char * cmd)
@@ -80,7 +87,7 @@ static NK_Float LGHT_DBG_Get_Param_f(NK_Char * ptr , NK_Char * cmd)
 	{
 		return -1;
 	}
-	return atof(ptr + strlen(cmd) + 1);
+	return atof(ptr + strnlen(cmd, TEMP_MAX_LEN) + 1);
 }
 
 static NK_Int LGHT_DBG_Set(NK_Int argv , NK_Char ** argc)
@@ -290,23 +297,25 @@ static NK_Int LGHT_DBG_DayNight(NK_Int argv , NK_Char ** argc)
 	return 0;
 }
 
-static NK_Int LGHT_DBG_Print(NK_Int argv , NK_Char ** argc)
+static NK_Int LGHT_DBG_Print(NK_Int argc , NK_Char **argv)
 {
-	NK_Int param;
-	if(!bInit || !argc || argv < 3)
-	{
-		return -1;
-	}
-	param = atoi(argc[2]);
-	if(param == 0 || param == 1)
-	{
-		g_LightDbgParam.bDbgPrint = param;
-	}
-	else
-	{
-		return -1;
-	}
-	return 0;
+    NK_Int param;
+    char *endptr;
+
+    if (!bInit || !argv || argc < 3) {
+        return -1;
+    }
+
+    long val = strtol(argv[2], &endptr, 10);
+    param = (int)val;
+
+    if (param == 0 || param == 1) {
+        g_LightDbgParam.bDbgPrint = param;
+    } else {
+        return -1;
+    }
+
+    return 0;
 }
 
 static NK_Int LGHT_DBG_Help()

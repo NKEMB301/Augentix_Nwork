@@ -105,8 +105,32 @@ void AP_setUdhcpd(pstAPINFO tsap, char* strInterface, char *fileName)
 	int d = 0;
 	int m = 0;
 
-	sscanf(tsap->ipStart, "%d.%d.%d.%d", &a,&b,&c,&d);
-	m = atoi(tsap->ipNumber);
+	char ipCopy[32];
+	snprintf(ipCopy, sizeof(ipCopy), "%s", tsap->ipStart);
+	char *token = NULL, *saveptr = NULL;
+	int i = 0;
+	long parts[4] = {0};
+
+	token = strtok_r(ipCopy, ".", &saveptr);
+	while (token != NULL && i < 4) 
+	{
+   		parts[i++] = strtol(token, NULL, 10);
+    	token = strtok_r(NULL, ".", &saveptr);
+	}
+
+	if (i != 4) {
+   		printf("Invalid IP format in tsap->ipStart\n");
+    	return;
+	}
+
+	a = parts[0];
+	b = parts[1];
+	c = parts[2];
+	d = parts[3];
+
+	char *endptr;
+    long val = strtol(tsap->ipNumber, &endptr, 10);
+	m = (int)val;
 	d = d+m;
 
 	snprintf(ipEnd,sizeof(ipEnd),"%d.%d.%d.%d",a,b,c,d);
@@ -159,7 +183,7 @@ void AP_setHostapd(pstAPINFO tsap, char *ether, char *fileName, char *bridge)
 	}
 
 	memset(str, 0, sizeof(str));
-	if(strlen(tsap->wpa_passphrase) == 0)
+	if(strnlen(tsap->wpa_passphrase, sizeof(tsap->wpa_passphrase)) == 0)
 	{
 		snprintf(str, sizeof(str), "interface=%s\n"
 			"ctrl_interface=/tmp/hostapd\n"
@@ -224,7 +248,7 @@ void AP_setHostapd(pstAPINFO tsap, char *ether, char *fileName, char *bridge)
 									   "ctrl_interface=/tmp/hostapd\n"
 									   "ignore_broadcast_ssid=%d\n", ether, tsap->hide_essid);
 		}
-		snprintf(str + strlen(str), sizeof(str) - strlen(str),
+		snprintf(str + strnlen(str, sizeof(str)), sizeof(str) - strnlen(str, sizeof(str)),
 			"wmm_enabled=1\n"
 			//"ieee80211d=1\n"
 			"wpa_group_rekey=0\n"
@@ -235,20 +259,20 @@ void AP_setHostapd(pstAPINFO tsap, char *ether, char *fileName, char *bridge)
 
 		if(WIFI_IsAtbm())
 		{
-			snprintf(str + strlen(str), sizeof(str) - strlen(str), "driver=nl80211\n");
+			snprintf(str + strnlen(str, sizeof(str)), sizeof(str) - strnlen(str, sizeof(str)), "driver=nl80211\n");
 
 		}
 		if(WIFI_IsWIRELESS())
 		{
-			snprintf(str + strlen(str), sizeof(str) - strlen(str), "rsn_pairwise=CCMP\n");
+			snprintf(str + strnlen(str, sizeof(str)), sizeof(str) - strnlen(str, sizeof(str)), "rsn_pairwise=CCMP\n");
 
 		}
 		else
 		{
-			snprintf(str + strlen(str), sizeof(str) - strlen(str), "wpa_pairwise=TKIP CCMP\n\n");
+			snprintf(str + strnlen(str, sizeof(str)), sizeof(str) - strnlen(str, sizeof(str)), "wpa_pairwise=TKIP CCMP\n\n");
 
 		}
-		snprintf(str + strlen(str), sizeof(str) - strlen(str), "rsn_pairwise=CCMP\n");
+		snprintf(str + strnlen(str, sizeof(str)), sizeof(str) - strnlen(str, sizeof(str)), "rsn_pairwise=CCMP\n");
 		fputs(str, fp);
 		//output change data
 		fprintf(fp, "ssid=%s\nwpa_passphrase=%s\nchannel=%s\n", tsap->essid, tsap->wpa_passphrase, tsap->channel);

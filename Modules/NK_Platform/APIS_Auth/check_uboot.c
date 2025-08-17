@@ -11,19 +11,20 @@
 
 static FILE *_uboot_open(char *filename, char *mode)
 {
-	if(access(filename,F_OK) || !mode)
-	{
-		printf("\033[31m [ERROR] [%s:%d]:filename is null.\n \033[0m", __func__, __LINE__);
-		return NULL;
-	}
-	FILE * fp = NULL;
-	fp = fopen(filename, mode);
-	if(!fp)
-	{
-		printf("\033[31m [ERROR] [%s:%d]:fopen.\n \033[0m", __func__, __LINE__);
-		return NULL;
-	}
-	return fp;
+    if (!filename || !mode)
+    {
+        printf("\033[31m [ERROR] [%s:%d]: Invalid arguments.\n \033[0m", __func__, __LINE__);
+        return NULL;
+    }
+
+    FILE *fp = fopen(filename, mode);
+    if (!fp)
+    {
+        printf("\033[31m [ERROR] [%s:%d]: fopen failed for %s.\n \033[0m", __func__, __LINE__, filename);
+        return NULL;
+    }
+
+    return fp;
 }
 
 static void _uboot_close(FILE *fp)
@@ -90,7 +91,7 @@ unsigned int NK_Check_UbootCustom()
 	else
 	{
 		printf("\033[31m [ERROR] [%s:%d]:md5 source %c:%c:%c:%c.\n \033[0m", __func__, __LINE__, md5[0], md5[1], md5[2], md5[3]);
-		printf("\033[31m [ERROR] [%s:%d]:md5:%s strlen:%zu.\n \033[0m", __func__, __LINE__, szMd, strlen(szMd));
+		printf("\033[31m [ERROR] [%s:%d]:md5:%s strlen:%zu.\n \033[0m", __func__, __LINE__, szMd, strnlen(szMd, sizeof(szMd)));
 		printf("\033[31m [ERROR] [%s:%d]:check md5 error.\n \033[0m", __func__, __LINE__);
 	}
 	free(p);

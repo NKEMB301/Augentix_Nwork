@@ -1,6 +1,8 @@
 #include "netgsm_export.h"
 #include "NK_MoMagic.h"
 
+#define TEMP_MAX_SIZE 256
+
 NK_Int NK_MoMagicAt_GetInfo(NK_Char *szFactory, NK_Int nFactorySize, NK_Char *szIdenty, NK_Int nIdentySize, NK_Char *szVersion, NK_Int nVersionSize)
 {
 	NK_Int nRet = 0;
@@ -18,7 +20,7 @@ NK_Int NK_MoMagicAt_GetInfo(NK_Char *szFactory, NK_Int nFactorySize, NK_Char *sz
 		{
 			memcpy(szFactory, pStrBgn, pStrEnd - pStrBgn);
 		}
-		pStrBgn = pStrEnd + strlen(", ");
+		pStrBgn = pStrEnd + strnlen(", ", sizeof(", "));
 		pStrEnd = strstr(pStrBgn, "\r\n");
 		NK_EXPECT_VERBOSE_RETURN_VAL(NK_Nil != pStrEnd, -1);
 		if (szIdenty && pStrEnd - pStrBgn <= nIdentySize)
@@ -28,7 +30,7 @@ NK_Int NK_MoMagicAt_GetInfo(NK_Char *szFactory, NK_Int nFactorySize, NK_Char *sz
 		pStrBgn = strstr(pStrEnd, "Build Version:");
 		if (szVersion && pStrBgn)
 		{
-			NK_CommonAt_Trim(pStrBgn + strlen("Build Version:"), szVersion, nVersionSize);
+			NK_CommonAt_Trim(pStrBgn + strnlen("Build Version:", sizeof("Build Version:")), szVersion, nVersionSize);
 			NK_INFO("szVersion:%s", szVersion);
 		}
 		return 0;
@@ -56,12 +58,12 @@ NK_Int NK_MoMagicAt_TW450_GetInfo(NK_Char *szFactory, NK_Int nFactorySize, NK_Ch
 		pStrBgn = strstr(pStrEnd, "Board:");
 		if (szIdenty && pStrBgn)
 		{
-			NK_CommonAt_Trim(pStrBgn + strlen("Board:"), szIdenty, nIdentySize);
+			NK_CommonAt_Trim(pStrBgn + strnlen("Board:", sizeof("Board:")), szIdenty, nIdentySize);
 		}
 		pStrBgn = strstr(pStrEnd, "Firmware Version:");
 		if (szVersion && pStrBgn)
 		{
-			NK_CommonAt_Trim(pStrBgn + strlen("Firmware Version:"), szVersion, nVersionSize);
+			NK_CommonAt_Trim(pStrBgn + strnlen("Firmware Version:", sizeof("Firmware Version:")), szVersion, nVersionSize);
 		}
 		return 0;
 	}
@@ -85,23 +87,23 @@ NK_Int NK_MoMagicAt_ANAY_IP(NK_Int *pIptype)
 		{
 			snprintf(szTmp, sizeof(szTmp), "%s", pStr);
 			pStr = NK_Nil;
-			if ((pStr = strtok_r(szTmp, ",", &pSaveStr)) && (strlen(pSaveStr) > 0))
+			if ((pStr = strtok_r(szTmp, ",", &pSaveStr)) && (strnlen(pSaveStr, TEMP_MAX_SIZE) > 0))
 			{
 				pStr = NK_Nil;
 				if ((pStr = strtok_r(NULL, ",", &pSaveStr)))
 				{
 					nRet = 0;
-					if (strncasecmp(pStr, "\"IP\"", strlen(pStr)) == 0)
+					if (strncasecmp(pStr, "\"IP\"", strnlen(pStr, TEMP_MAX_SIZE)) == 0)
 					{
 						nType = EN_GSM_IPTYPE_IP;
 						break;
 					}
-					else if (strncasecmp(pStr, "\"IPV6\"", strlen(pStr)) == 0)
+					else if (strncasecmp(pStr, "\"IPV6\"", strnlen(pStr, TEMP_MAX_SIZE)) == 0)
 					{
 						nType = EN_GSM_IPTYPE_IPV6;
 						break;
 					}
-					else if (strncasecmp(pStr, "\"IPV4V6\"", strlen(pStr)) == 0)
+					else if (strncasecmp(pStr, "\"IPV4V6\"", strnlen(pStr, TEMP_MAX_SIZE)) == 0)
 					{
 						nType = EN_GSM_IPTYPE_IPV4V6;
 					}
@@ -122,7 +124,7 @@ NK_Int NK_MoMagicAt_ANAY_IP(NK_Int *pIptype)
 			{
 				snprintf(szTmp, sizeof(szTmp), "%s", pStr);
 				pStr = NK_Nil;
-				if ((pStr = strtok_r(szTmp, ",", &pSaveStr)) && (strlen(pSaveStr) > 0))
+				if ((pStr = strtok_r(szTmp, ",", &pSaveStr)) && (strnlen(pSaveStr, TEMP_MAX_SIZE) > 0))
 				{
 					snprintf(szTmp, sizeof(szTmp), "%s", pSaveStr);
 					pStr = NK_Nil;
@@ -135,22 +137,44 @@ NK_Int NK_MoMagicAt_ANAY_IP(NK_Int *pIptype)
 							pStr = NK_Nil;
 							if ((pStr = strtok_r(szTmp, ",", &pSaveStr)))
 							{
-								if ((4 == sscanf(pStr, "%d.%d.%d.%d", &nIp[0], &nIp[1], &nIp[2], &nIp[3])) &&
-									(nIp[0] != 0 || nIp[1] != 0 || nIp[2] != 0 || nIp[3] != 0))
+								NK_Char *ipToken = NULL;
+								NK_Char *ipSavePtr = NULL;
+								int count = 0;
+
+								ipToken = strtok_r(pStr, ".", &ipSavePtr);
+								while (ipToken != NULL && count < 4)
 								{
-									NK_INFO("%d.%d.%d.%d\n", nIp[0], nIp[1], nIp[2], nIp[3]);
-									break;
+    								nIp[count++] = (int)strtol(ipToken, NULL, 10);
+    								ipToken = strtok_r(NULL, ".", &ipSavePtr);
 								}
+
+								if (count == 4 && (nIp[0] != 0 || nIp[1] != 0 || nIp[2] != 0 || nIp[3] != 0))
+								{
+    								NK_INFO("%d.%d.%d.%d\n", nIp[0], nIp[1], nIp[2], nIp[3]);
+   								    break;
+								}
+
 							}
 						}
 						else
 						{
-							if ((4 == sscanf(pStr, "%d.%d.%d.%d", &nIp[0], &nIp[1], &nIp[2], &nIp[3])) &&
-								(nIp[0] != 0 || nIp[1] != 0 || nIp[2] != 0 || nIp[3] != 0))
+							NK_Char *ipToken = NULL;
+							NK_Char *ipSavePtr = NULL;
+							int count = 0;
+
+							ipToken = strtok_r(pStr, ".", &ipSavePtr);
+							while (ipToken != NULL && count < 4)
 							{
-								NK_INFO("%d.%d.%d.%d\n", nIp[0], nIp[1], nIp[2], nIp[3]);
-								break;
+								nIp[count++] = (int)strtol(ipToken, NULL, 10);
+    							ipToken = strtok_r(NULL, ".", &ipSavePtr);
 							}
+
+							if (count == 4 && (nIp[0] != 0 || nIp[1] != 0 || nIp[2] != 0 || nIp[3] != 0))
+							{
+    							NK_INFO("%d.%d.%d.%d\n", nIp[0], nIp[1], nIp[2], nIp[3]);
+    							break;
+							}
+
 						}
 						nType = EN_GSM_IPTYPE_IPV4V6_NOIPV4;
 					}
@@ -204,7 +228,7 @@ NK_Int NK_MoMagicAt_GetCcid(NK_Char *pBuf, NK_Int nSize)
 		pStrBgn = strstr(szBuf, "$QCICCID:");
 		if (pBuf && pStrBgn)
 		{
-			NK_CommonAt_Trim(pStrBgn + strlen("$QCICCID:"), pBuf, nSize);
+			NK_CommonAt_Trim(pStrBgn + strnlen("$QCICCID:", sizeof("$QCICCID:")), pBuf, nSize);
 			return 1;
 		}
 	}
@@ -222,7 +246,7 @@ NK_Int NK_MoMagicAt_GetApn(NK_Char *pApn, NK_Int nApnSize, NK_Char *pUsr, NK_Int
 	NK_EXPECT_VERBOSE_RETURN_VAL((nRet > 0 && strstr(szBuf, "OK")), -1);
 	pStrBgn = strstr(szBuf, "+CGDCONT:");
 	NK_EXPECT_VERBOSE_RETURN_VAL(pStrBgn, -1);
-	pStrBgn += strlen("+CGDCONT: 1,");
+	pStrBgn += strnlen("+CGDCONT: 1,", sizeof("+CGDCONT: 1,"));
 	pStrBgn = strstr(pStrBgn, ",");
 	NK_EXPECT_VERBOSE_RETURN_VAL(pStrBgn, -1);
 	pStrEnd = strstr(pStrBgn, ",");
@@ -242,7 +266,7 @@ NK_Int NK_MoMagicAt_GetApn(NK_Char *pApn, NK_Int nApnSize, NK_Char *pUsr, NK_Int
 	NK_EXPECT_VERBOSE_RETURN_VAL((nRet > 0 && strstr(szBuf, "OK")), -1);
 	pStrBgn = strstr(szBuf, "+CGAUTH:");
 	NK_EXPECT_VERBOSE_RETURN_VAL(pStrBgn, -1);
-	pStrBgn += strlen("+CGAUTH: 1,0,");
+	pStrBgn += strnlen("+CGAUTH: 1,0,", sizeof("+CGAUTH: 1,0,"));
 	pStrEnd = strstr(pStrBgn, ",");
 	NK_EXPECT_VERBOSE_RETURN_VAL(pStrEnd, -1);
 	nRet = pStrEnd - pStrBgn - 2;
@@ -254,7 +278,7 @@ NK_Int NK_MoMagicAt_GetApn(NK_Char *pApn, NK_Int nApnSize, NK_Char *pUsr, NK_Int
 			pUsr[nRet] = '\0';
 		}
 	}
-	pStrBgn = pStrEnd + strlen(",");
+	pStrBgn = pStrEnd + strnlen(",", sizeof(","));
 	pStrEnd = strstr(pStrBgn, "\r\n");
 	NK_EXPECT_VERBOSE_RETURN_VAL(pStrEnd, -1);
 	nRet = pStrEnd - pStrBgn - 2;
@@ -279,7 +303,7 @@ NK_Int NK_MoMagicAt_SetApn(NK_Boolean bSave, NK_Char *pApn, NK_Char *pUsr, NK_Ch
 	NK_EXPECT_VERBOSE_RETURN_VAL((nRet > 0 && strstr(szBuf, "OK")), -1);
 
 	memset(szCmd, 0, sizeof(szCmd));
-	if (0 < strlen(pUsr) || 0 < strlen(pPsk))
+	if (0 < strnlen(pUsr, TEMP_MAX_SIZE) || 0 < strnlen(pPsk, TEMP_MAX_SIZE))
 	{
 		snprintf(szCmd, sizeof(szCmd), "AT+CGAUTH=1,1,\"%s\",\"%s\"\r\n", pUsr, pPsk);
 	}
@@ -317,11 +341,11 @@ NK_Int NK_MoMagicAt_GetApnAndIpType(stGSMAPN *pstAPN)
 
 	pStrBgn = strstr(szBuf, "+CGDCONT:");
 	NK_EXPECT_VERBOSE_RETURN_VAL(pStrBgn, -1);
-	pStrBgn += strlen("+CGDCONT: 1,");
+	pStrBgn += strnlen("+CGDCONT: 1,", sizeof("+CGDCONT: 1,"));
 	NK_EXPECT_VERBOSE_RETURN_VAL(pStrBgn, -1);
 	pStrBgn = strstr(pStrBgn, ",");
 	NK_EXPECT_VERBOSE_RETURN_VAL(pStrBgn, -1);
-	pStrBgn += strlen(",");
+	pStrBgn += strnlen(",", sizeof(","));
 	pStrEnd = strstr(pStrBgn, ",");
 	NK_EXPECT_VERBOSE_RETURN_VAL(pStrEnd, -1);
 	nRet = pStrEnd - pStrBgn - 2;
@@ -339,7 +363,7 @@ NK_Int NK_MoMagicAt_GetApnAndIpType(stGSMAPN *pstAPN)
 	NK_EXPECT_VERBOSE_RETURN_VAL((nRet > 0 && strstr(szBuf, "OK")), -1);
 	pStrBgn = strstr(szBuf, "+CGAUTH:");
 	NK_EXPECT_VERBOSE_RETURN_VAL(pStrBgn, -1);
-	pStrBgn += strlen("+CGAUTH: 1,0,");
+	pStrBgn += strnlen("+CGAUTH: 1,0,", sizeof("+CGAUTH: 1,0,"));
 	pStrEnd = strstr(pStrBgn, ",");
 	NK_EXPECT_VERBOSE_RETURN_VAL(pStrEnd, -1);
 	nRet = pStrEnd - pStrBgn - 2;
@@ -351,7 +375,7 @@ NK_Int NK_MoMagicAt_GetApnAndIpType(stGSMAPN *pstAPN)
 			pstAPN->szUsr[nRet] = '\0';
 		}
 	}
-	pStrBgn = pStrEnd + strlen(",");
+	pStrBgn = pStrEnd + strnlen(",", sizeof(","));
 	pStrEnd = strstr(pStrBgn, "\r\n");
 	NK_EXPECT_VERBOSE_RETURN_VAL(pStrEnd, -1);
 	nRet = pStrEnd - pStrBgn - 2;
@@ -388,7 +412,7 @@ NK_Int NK_MoMagicAt_SetApnAndIpType(stGSMAPN *pstAPN)
 	NK_EXPECT_VERBOSE_RETURN_VAL((nRet > 0 && strstr(szBuf, "OK")), -1);
 
 	memset(szCmd, 0, sizeof(szCmd));
-	if (0 < strlen(pstAPN->szUsr) || 0 < strlen(pstAPN->szPsk))
+	if (0 < strnlen(pstAPN->szUsr, sizeof(pstAPN->szUsr)) || 0 < strnlen(pstAPN->szPsk, sizeof(pstAPN->szPsk)))
 	{
 		snprintf(szCmd, sizeof(szCmd), "AT+CGAUTH=1,1,\"%s\",\"%s\"\r\n", pstAPN->szUsr, pstAPN->szPsk);
 	}
@@ -452,23 +476,23 @@ NK_Int NK_MoMagicAt_GetIPType(NK_Int *pIptype)
 		{
 			snprintf(szTmp, sizeof(szTmp), "%s", pStr);
 			pStr = NK_Nil;
-			if ((pStr = strtok_r(szTmp, ",", &pSaveStr)) && (strlen(pSaveStr) > 0))
+			if ((pStr = strtok_r(szTmp, ",", &pSaveStr)) && (strnlen(pSaveStr, TEMP_MAX_SIZE) > 0))
 			{
 				pStr = NK_Nil;
 				if ((pStr = strtok_r(NULL, ",", &pSaveStr)))
 				{
 					nRet = 0;
-					if (strncasecmp(pStr, "\"IP\"", strlen(pStr)) == 0)
+					if (strncasecmp(pStr, "\"IP\"", strnlen(pStr, TEMP_MAX_SIZE)) == 0)
 					{
 						nType = EN_GSM_IPTYPE_IP;
 						break;
 					}
-					else if (strncasecmp(pStr, "\"IPV6\"", strlen(pStr)) == 0)
+					else if (strncasecmp(pStr, "\"IPV6\"", strnlen(pStr, TEMP_MAX_SIZE)) == 0)
 					{
 						nType = EN_GSM_IPTYPE_IPV6;
 						break;
 					}
-					else if (strncasecmp(pStr, "\"IPV4V6\"", strlen(pStr)) == 0)
+					else if (strncasecmp(pStr, "\"IPV4V6\"", strnlen(pStr, TEMP_MAX_SIZE)) == 0)
 					{
 						nType = EN_GSM_IPTYPE_IPV4V6;
 					}
@@ -490,7 +514,7 @@ NK_Int NK_MoMagicAt_GetIPType(NK_Int *pIptype)
 
 NK_Int NK_MoMagicAt_IsVidPidHittedFor(NK_Char *szModel)
 {
-	if (NK_Nil == szModel || 0 == strlen(szModel))
+	if (NK_Nil == szModel || 0 == strnlen(szModel, TEMP_MAX_SIZE))
 	{
 		return 0;
 	}
@@ -621,7 +645,7 @@ NK_Int NK_MoMagicAt_GetImei(NK_Char *pBuf, NK_Int nSize)
 				pStrEnd = strstr(pStrBgn, "\"\r\n");
 				if (pStrEnd)
 				{
-					pStrBgn += strlen("+CGSN: \"");
+					pStrBgn += strnlen("+CGSN: \"", sizeof("+CGSN: \""));
 					nRet = pStrEnd - pStrBgn;
 					if (pBuf && nSize > 0)
 					{
@@ -655,7 +679,7 @@ NK_Int NK_MoMagicAt_GetRSRP(NK_Int *pRsrp)
 			break;
 		}
 		pStr = strtok_r(szBuf, ":", &pSaveStr);
-		if (NK_Nil == pStr || !pSaveStr || strlen(pSaveStr) <= 0)
+		if (NK_Nil == pStr || !pSaveStr || strnlen(pSaveStr, TEMP_MAX_SIZE) <= 0)
 		{
 			break;
 		}
@@ -669,7 +693,9 @@ NK_Int NK_MoMagicAt_GetRSRP(NK_Int *pRsrp)
 		// 6 6RSRP
 		if (NK_Nil != (pStr = strtok_r(NULL, ",", &pSaveStr)))
 		{
-			nRsrp = atoi(pStr);
+			char *endptr;
+			long val = strtol(pStr, &endptr, 10);
+			nRsrp = (int)val;
 			// AT141dbm
 			if (pRsrp)
 			{

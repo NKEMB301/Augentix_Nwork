@@ -305,7 +305,7 @@ static NK_Int _gsm_CheckSetInfo()
 	NET_4GTestCb._gsm_CheckVersion();
 	NK_Char szBuf[64] = {0};
 	NET_4GTestCb._gsm_GetManufacturer(szBuf, sizeof(szBuf));
-	if(strlen(szBuf) > 0 && !strcmp(szBuf, "AZKING"))
+	if(strnlen(szBuf, sizeof(szBuf)) > 0 && !strcmp(szBuf, "AZKING"))
 	{
 		NK_GsmApi_SetBand(0);
 	}
@@ -420,7 +420,7 @@ static NK_Int _gsm_CheckAt()
 			{
 				sleep(1);
 				nRet = NET_4GTestCb._gsm_GetUsb(szDevice, sizeof(szDevice));
-				if(nRet < 0 || strlen(szDevice) <= 0)
+				if(nRet < 0 || strnlen(szDevice, sizeof(szDevice)) <= 0)
 				{
 					NK_INFO("[AT ERROR],Wait:%d",nTry);
 					//continue;
@@ -543,7 +543,7 @@ NK_Void *NET_4GTest_GSM_CheckProc(void *arg)
 				{
 					sleep(1);
 					nRet1 = NET_4GTestCb._gsm_GetUsb(szDevice, sizeof(szDevice));
-					if(nRet1 < 0 || strlen(szDevice) <= 0)
+					if(nRet1 < 0 || strnlen(szDevice, sizeof(szDevice)) <= 0)
 					{
 						NK_INFO("[SIM ERROR],Wait:%d",nTry);
 						//continue;
@@ -570,18 +570,18 @@ NK_Void *NET_4GTest_GSM_CheckProc(void *arg)
 			_gsm_UpdateStatus(NK_TRUE, EN_GSM_STATUS_NETERR);
 			pthread_mutex_lock(&s_mLock);
 			st4GTest.enSimStatus = EN_GSM_SIMSTATUS_READY;
-			if(strlen(st4GTest.szCCID) <= 0 || strlen(st4GTest.szIMEI) <= 0)
+			if(strnlen(st4GTest.szCCID, sizeof(st4GTest.szCCID)) <= 0 || strnlen(st4GTest.szIMEI, sizeof(st4GTest.szIMEI)) <= 0)
 			{
 				if(0 == NK_GsmApi_GetInfos(st4GTest.szFactory, st4GTest.szIdenity, st4GTest.szVersion,
 										 st4GTest.szIMEI, st4GTest.szCCID, st4GTest.szIMSI))
 				{
-					if(strlen(st4GTest.szFactory) <= 0)
+					if(strnlen(st4GTest.szFactory, sizeof(st4GTest.szFactory)) <= 0)
 						NK_GsmApi_GetInfo(st4GTest.szFactory, sizeof(st4GTest.szFactory),st4GTest.szIdenity, sizeof(st4GTest.szIdenity),st4GTest.szVersion,sizeof(st4GTest.szVersion));
-					if(strlen(st4GTest.szCCID) <= 0)
+					if(strnlen(st4GTest.szCCID, sizeof(st4GTest.szCCID)) <= 0)
 						NK_GsmApi_GetCcid(st4GTest.szCCID, sizeof(st4GTest.szCCID));
-					if(strlen(st4GTest.szIMEI) <= 0)
+					if(strnlen(st4GTest.szIMEI, sizeof(st4GTest.szIMEI)) <= 0)
 						NK_GsmApi_GetImei(st4GTest.szIMEI, sizeof(st4GTest.szIMEI));
-					if(strlen(st4GTest.szIMSI) <= 0)
+					if(strnlen(st4GTest.szIMSI, sizeof(st4GTest.szIMSI)) <= 0)
 						NK_GsmApi_GetImsi(st4GTest.szIMSI, sizeof(st4GTest.szIMSI));
 				}
 			}
@@ -696,7 +696,7 @@ NK_Int NET_4GTest_GSM_GetParam(NK_Int nChn, NK_Int enGsmType, NK_PVoid lParam, N
 					pthread_mutex_lock(&s_mLock);
 					stParam.nSigal = NK_GsmApi_GetSignal(NK_Nil);
 					stParam.nCreg =  NK_GsmApi_CheckCereg(NK_Nil, stParam.szLacode, stParam.szCellId, NK_Nil);
-					if(strlen(st4GTest.szIMEI) <= 0)
+					if(strnlen(st4GTest.szIMEI, sizeof(st4GTest.szIMEI)) <= 0)
 					{
 						if(0 == NK_GsmApi_GetInfos(st4GTest.szFactory, st4GTest.szIdenity, st4GTest.szVersion,
 												 st4GTest.szIMEI, st4GTest.szCCID, st4GTest.szIMSI))

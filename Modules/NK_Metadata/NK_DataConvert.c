@@ -68,15 +68,15 @@ NK_SchJsonToStruct(char *szJson, stTimeSch *pstData, NK_Int nDataSize)
         s2j_struct_get_basic_element(&stStrSch, arrObj, string, BeginTime);
         s2j_struct_get_basic_element(&stStrSch, arrObj, string, EndTime);
 
-        if (0 < strlen(stStrSch.Weekday))
+        if (0 < strnlen(stStrSch.Weekday, sizeof(stStrSch.Weekday)))
         {
             schedule_str2weekday(stStrSch.Weekday, &pstData[ii].nWeekday);
         }
-        if (0 < strlen(stStrSch.BeginTime))
+        if (0 < strnlen(stStrSch.BeginTime, sizeof(stStrSch.BeginTime)))
         {
             time_str2second(stStrSch.BeginTime, &pstData[ii].nBeginTime);
         }
-        if (0 < strlen(stStrSch.EndTime))
+        if (0 < strnlen(stStrSch.EndTime, sizeof(stStrSch.EndTime)))
         {
             time_str2second(stStrSch.EndTime, &pstData[ii].nEndTime);
         }

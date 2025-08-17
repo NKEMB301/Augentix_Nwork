@@ -10,6 +10,8 @@
 /* local includes */
 #include "inifile.h"
 
+#define MODEL_MAX_LEN 256
+
 /* Global Variables */
 
 //struct ENTRY *Entry = NULL;
@@ -33,14 +35,14 @@ struct ENTRY *MakeNewEntry (lpINI_PARSER thiz);
 
 void delblank(char *lstr)
 {
-  int i, len = strlen(lstr);
+  int i, len = strnlen(lstr, MODEL_MAX_LEN);
   char tmpstr[512];
   for(i=len-1;i>=0;i--)
     if(*(lstr+i)==' ')
       *(lstr+i)='\0';
     else
       break;
-  for(i=0;i<strlen(lstr);i++)
+  for(i=0;i<strnlen(lstr, MODEL_MAX_LEN);i++)
     if(*(lstr+i)!=' ')
       break;
   memset(tmpstr,0,512);
@@ -52,6 +54,7 @@ void delblank(char *lstr)
 
 #ifdef DONT_HAVE_STRUPR
 /* DONT_HAVE_STRUPR is set when INI_REMOVE_CR is defined */
+/*
 void strupr( char *str )
 {
     // We dont check the ptr because the original also dont do it.
@@ -64,6 +67,34 @@ void strupr( char *str )
         str++;
 	}
 }
+*/
+
+// void strupr(char *str)
+// {
+//     if (str == NULL) {
+//         return;  // Defensive: avoid NULL pointer dereference
+//     }
+
+//     char *p = str;  // Use a new pointer
+
+//     while (*p) {
+//         if (islower((unsigned char)*p)) {
+//             *p = (char)toupper((unsigned char)*p);
+//         }
+//         p++;
+//     }
+// }
+void strupr(char *str) {
+    if (str == NULL) return;
+    for (char *p = str; *p != '\0'; p++) {
+        if (islower((unsigned char)*p)) {
+            *p = (char)toupper((unsigned char)*p);
+        }
+    }
+}
+
+
+
 #endif
 #if 0
 static char asc2xdigit(char asc)
@@ -144,7 +175,7 @@ OpenIniFile (INI_CSTR_t FileName)
 		}
 
 #ifdef INI_REMOVE_CR
-      	Len = strlen(str);
+      	Len = strnlen(str, sizeof(str));
 		if ( Len > 0 )
 		{
         	if ( str[Len-1] == '\r' )
@@ -155,15 +186,40 @@ OpenIniFile (INI_CSTR_t FileName)
 #endif
 
 		delblank(str);
-		int text_len = strlen(str) + 1;
+		int text_len = strnlen(str, sizeof(str)) + 1;
 		pEntry->Text = (char *) malloc (text_len);
-		if (pEntry->Text == NULL)
+/*		if (pEntry->Text == NULL)
 		{
 			printf("Get Text Fail!\n");
 			FreeAllMem (thiz);
 			free(thiz);
 			return NULL;
+		}*/
+
+		if (pEntry->Text == NULL) 
+		{
+		printf("Get Text Fail!\n");
+
+		// //explicitly unlink and free pEntry
+		// if (thiz->cur_entry == pEntry) {
+		//     thiz->cur_entry = pEntry->pPrev;
+		// }
+		// if (pEntry->pPrev) {
+		//     pEntry->pPrev->pNext = NULL;
+		// }
+		// free(pEntry);
+
+			if (pEntry) 
+			{
+				free(pEntry);
+			}
+
+		FreeAllMem(thiz);
+		free(thiz);
+		return NULL;
 		}
+
+
 		//printf("%s\n",str);
 		snprintf(pEntry->Text, text_len, "%s", str);
 		pstr = strchr (str, ';');
@@ -276,8 +332,8 @@ write_text (lpINI_PARSER thiz, INI_CSTR_t Section, INI_CSTR_t pKey, INI_CSTR_t V
 	{
 		snprintf (Str, sizeof(Str), "%s=%s%s", List.KeyText, Value, List.Comment);
 		FreeMem (List.pKey->Text);
-		List.pKey->Text = (char *) malloc (strlen (Str) + 1);
-		snprintf(List.pKey->Text, strlen(Str) + 1, "%s", Str);
+		List.pKey->Text = (char *) malloc (strnlen (Str, sizeof(Str)) + 1);
+		snprintf(List.pKey->Text, strnlen(Str, sizeof(Str)) + 1, "%s", Str);
 	}
 	else
 	{
@@ -396,7 +452,7 @@ read_binary(lpINI_PARSER thiz, INI_CSTR_t section, INI_CSTR_t key, INI_BIN_t buf
 	}
 
 	if(text_buf == read_text(thiz, section, key, NULL, text_buf, text_len)){
-		for(i = 0; i < strlen(text_buf) - 1; ++i){
+		for(i = 0; i < strnlen(text_buf, MODEL_MAX_LEN) - 1; ++i){
 			char asc_msb = text_buf[i * 2];
 			char asc_lsb = text_buf[i * 2 + 1];
 			if(isxdigit(asc_msb) && isxdigit(asc_lsb)){
@@ -432,10 +488,22 @@ read_bool (lpINI_PARSER thiz, INI_CSTR_t section, INI_CSTR_t key, bool def_val)
 int
 read_int (lpINI_PARSER thiz, INI_CSTR_t section, INI_CSTR_t key, int def_val)
 {
-	char val[32] = {""};
-	char buf[128] = {""};
-	snprintf(val, sizeof(val), "%d", def_val);
-	return (atoi(read_text (thiz, section, key, val, buf, sizeof(buf))));
+    char val[32] = {""};
+    char buf[128] = {""};
+    char *endptr;
+    long result;
+
+    snprintf(val, sizeof(val), "%d", def_val);
+    char *str = read_text(thiz, section, key, val, buf, sizeof(buf));
+
+    result = strtol(str, &endptr, 10);
+    if (*endptr == '\0') {
+        // Successfully parsed integer
+        return (int)result;
+    } else {
+        // Parsing failed, return default
+        return def_val;
+    }
 }
 
 //=========================================================================
@@ -448,7 +516,8 @@ read_float(lpINI_PARSER thiz, INI_CSTR_t section, INI_CSTR_t key, double def_val
 	char buf[128] = {""};
 	double ret = 0;
 	snprintf (val, sizeof(val), "%1.10lE", def_val);
-	sscanf(read_text (thiz, section, key, val, buf, sizeof(buf)), "%lE", &ret);
+	// Replace sscanf with strtod
+	ret = strtod(read_text(thiz, section, key, val, buf, sizeof(buf)), NULL);
 	return ret;
 }
 
@@ -458,32 +527,46 @@ read_float(lpINI_PARSER thiz, INI_CSTR_t section, INI_CSTR_t key, double def_val
    delete_key : Deletes a pKey from the ini file.
 *========================================================================*/
 
-bool delete_key (lpINI_PARSER thiz, INI_CSTR_t Section, INI_CSTR_t pKey)
-{
-    EFIND         List;
-    struct ENTRY *pPrev;
-    struct ENTRY *pNext;
+// bool delete_key (lpINI_PARSER thiz, INI_CSTR_t Section, INI_CSTR_t pKey)
+// {
+//     EFIND         List;
+//     struct ENTRY *pPrev;
+//     struct ENTRY *pNext;
 
-    if (FindpKey (thiz, Section, pKey, &List) == TRUE)
-    {
+//     if (FindpKey (thiz, Section, pKey, &List) == TRUE)
+//     {
+//         pPrev = List.pKey->pPrev;
+//         pNext = List.pKey->pNext;
+//         if (pPrev)
+//         {
+//             pPrev->pNext=pNext;
+//         }
+//         if (pNext)
+//         {
+//             pNext->pPrev=pPrev;
+//         }
+//         FreeMem (List.pKey->Text);
+//         FreeMem (List.pKey);
+//         return TRUE;
+//     }
+//     return FALSE;
+// }
+
+bool delete_key(lpINI_PARSER thiz, INI_CSTR_t Section, INI_CSTR_t pKey) {
+    EFIND List;
+    struct ENTRY *pPrev, *pNext;
+
+    if (FindpKey(thiz, Section, pKey, &List) == TRUE && List.pKey != NULL) {
         pPrev = List.pKey->pPrev;
         pNext = List.pKey->pNext;
-        if (pPrev)
-        {
-            pPrev->pNext=pNext;
-        }
-        if (pNext)
-        {
-            pNext->pPrev=pPrev;
-        }
-        FreeMem (List.pKey->Text);
-        FreeMem (List.pKey);
+        if (pPrev) pPrev->pNext = pNext;
+        if (pNext) pNext->pPrev = pPrev;
+        FreeMem(List.pKey->Text);
+        FreeMem(List.pKey);
         return TRUE;
     }
     return FALSE;
 }
-
-
 
 /* Here we start with our helper functions */
 /*=========================================================================
@@ -532,31 +615,52 @@ FreeAllMem (lpINI_PARSER thiz)
    Return Value: NULL at an error or a pointer to the ENTRY structure
                  if succeed.
 *========================================================================*/
-struct ENTRY *
-FindSection (lpINI_PARSER thiz, INI_CSTR_t Section)
-{
-	char Sec[130];
-	char iSec[130];
-	struct ENTRY *pEntry;
-	if(NULL != Section){
-		snprintf (Sec, sizeof(Sec), "[%s]", Section);
-	}
-	strupr (Sec);
-	pEntry = thiz->entry;		/* Get a pointer to the first Entry */
-	while (pEntry != NULL)
-    {
-		if (pEntry->Type == tpSECTION)
-		{
-			snprintf (iSec, sizeof(iSec), "%s", pEntry->Text);
-			strupr (iSec);
-			if (strcmp (Sec, iSec) == 0)
-			{
-				return pEntry;
-			}
-		}
-		pEntry = pEntry->pNext;
+// struct ENTRY *
+// FindSection (lpINI_PARSER thiz, INI_CSTR_t Section)
+// {
+// 	char Sec[130];
+// 	char iSec[130];
+// 	struct ENTRY *pEntry;
+// 	if(NULL != Section){
+// 		snprintf (Sec, sizeof(Sec), "[%s]", Section);
+// 	}
+// 	strupr (Sec);
+// 	pEntry = thiz->entry;		/* Get a pointer to the first Entry */
+// 	while (pEntry != NULL)
+//     {
+// 		if (pEntry->Type == tpSECTION)
+// 		{
+// 			snprintf (iSec, sizeof(iSec), "%s", pEntry->Text);
+// 			strupr (iSec);
+// 			if (strcmp (Sec, iSec) == 0)
+// 			{
+// 				return pEntry;
+// 			}
+// 		}
+// 		pEntry = pEntry->pNext;
+//     }
+// 	return NULL;
+//}
+
+struct ENTRY *FindSection(lpINI_PARSER thiz, INI_CSTR_t Section) {
+    char Sec[130], iSec[130];
+    if (Section == NULL) return NULL;  // Early exit if NULL
+
+    snprintf(Sec, sizeof(Sec), "[%s]", Section);
+    strupr(Sec);  // Now safe: Sec is initialized
+
+    struct ENTRY *pEntry = thiz->entry;
+    while (pEntry != NULL) {
+        if (pEntry->Type == tpSECTION) {
+            snprintf(iSec, sizeof(iSec), "%s", pEntry->Text);
+            strupr(iSec);
+            if (strcmp(Sec, iSec) == 0) {
+                return pEntry;
+            }
+        }
+        pEntry = pEntry->pNext;
     }
-	return NULL;
+    return NULL;
 }
 
 /*=========================================================================
@@ -644,13 +748,13 @@ AddItem (lpINI_PARSER thiz, char Type, INI_CSTR_t Text)
 		return FALSE;
     }
 	pEntry->Type = Type;
-	pEntry->Text = (char *) malloc (strlen (Text) + 1);
+	pEntry->Text = (char *) malloc (strnlen (Text, MODEL_MAX_LEN) + 1);
 	if (pEntry->Text == NULL)
     {
 		free (pEntry);
 		return FALSE;
     }
-	snprintf (pEntry->Text, strlen (Text) + 1, "%s", Text);
+	snprintf (pEntry->Text, strnlen (Text, MODEL_MAX_LEN) + 1, "%s", Text);
 	pEntry->pNext = NULL;
 	if (thiz->cur_entry != NULL)
     {
@@ -680,13 +784,13 @@ AddItemAt (struct ENTRY * EntryAt, char Mode, INI_CSTR_t Text)
     {
 		return FALSE;
     }
-	pNewEntry->Text = (char *) malloc (strlen (Text) + 1);
+	pNewEntry->Text = (char *) malloc (strnlen (Text, MODEL_MAX_LEN) + 1);
 	if (pNewEntry->Text == NULL)
     {
 		free (pNewEntry);
 		return FALSE;
     }
-	snprintf (pNewEntry->Text, strlen (Text) + 1, "%s", Text);
+	snprintf (pNewEntry->Text, strnlen (Text, MODEL_MAX_LEN) + 1, "%s", Text);
 	if (EntryAt->pNext == NULL)	/* No following nodes. */
     {
 		EntryAt->pNext = pNewEntry;

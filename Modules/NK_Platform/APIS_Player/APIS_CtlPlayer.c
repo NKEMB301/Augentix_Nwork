@@ -449,7 +449,7 @@ NK_Int Player_CreateReader(pstPLAYERDECODEATTR pPlayerAttr)
 
 	return NK_TRUE;
 }
-
+/*
 NK_Int _Update_Date()
 {
 	struct tm *pstTm = localtime(&s_nTime);
@@ -473,6 +473,41 @@ NK_Int _Update_Date()
 	}
 
 	return NK_FALSE;
+}
+*/
+NK_Int _Update_Date() {
+    struct tm *pstTm = localtime(&s_nTime);
+    stPLAYER_HANDLE *thiz = &s_stPlayerHandle;
+
+    if (NULL == pstTm) {
+        NK_ERROR("GetSysTime localtime err\n");
+        return NK_FALSE;
+    }
+
+    pstTm->tm_sec = 0;
+
+    if (pstTm->tm_min   != thiz->stLastTime.tm_min ||
+        pstTm->tm_hour  != thiz->stLastTime.tm_hour ||
+        pstTm->tm_mday  != thiz->stLastTime.tm_mday ||
+        pstTm->tm_mon   != thiz->stLastTime.tm_mon ||
+        pstTm->tm_year  != thiz->stLastTime.tm_year ||
+        pstTm->tm_wday  != thiz->stLastTime.tm_wday ||
+        pstTm->tm_yday  != thiz->stLastTime.tm_yday ||
+        pstTm->tm_isdst != thiz->stLastTime.tm_isdst) {
+
+        // Only copy individual fields to avoid padding (or still use memcpy if safe in your system)
+        memcpy(&thiz->stLastTime, pstTm, sizeof(struct tm));
+
+        snprintf(s_szTime, sizeof(s_szTime), "%.2d:%.2d",
+                 pstTm->tm_hour, pstTm->tm_min);
+
+        snprintf(s_szDate, sizeof(s_szDate), "%.4d/%.2d/%.2d",
+                 pstTm->tm_year + 1900, pstTm->tm_mon + 1, pstTm->tm_mday);
+
+        return NK_TRUE;
+    }
+
+    return NK_FALSE;
 }
 
 #define WIFI_SIGNAL_LEVEL1 (65)
@@ -1079,123 +1114,242 @@ NK_Int PlayerCalling(pstPLAYERDECODEATTR pPlayerAttr, NK_Boolean bCameraOn)
 }
 
 #define DELAY_NODATA (500)
+// static void* Player_DecodeLoop(void * lparam)
+// {
+// 	NK_Int nIndex;
+// 	NK_Boolean bCameraOn = NK_FALSE, bDisplayData = NK_FALSE;
+// 	pstPlayerStateObj pstCurPlayerStateObj = NULL;
+// 	NK_Int nNoDataTimes = 0;
+// 	HPLAYERTHREAD phThread = (HPLAYERTHREAD)lparam;
+// 	stPLAYER_HANDLE *thiz = APIS_THR_GetUserCtx(phThread);
+// 	if(thiz == NK_Nil)
+// 	{
+// 		APIS_THR_Cancel(phThread);
+// 		return NK_Nil;
+// 	}
+// 	pstPLAYERDECODEATTR pPlayerAttr = thiz->pstPlayerAttr;
+
+// 	if (NK_Nil == phThread || NK_Nil == pPlayerAttr)
+// 	{
+// 		goto ERROR;
+// 	}
+// 	char stReThr[16] = { 0 };
+// 	snprintf(stReThr,sizeof(stReThr),"player_decode");
+// 	pPlayerAttr->enPlayerDecStatus = EN_PLAYERDECODE_RUNING;
+// 	pPlayerAttr->hAudioReader = NULL;
+// 	pPlayerAttr->hVideoReader = NULL;
+// 	APIS_THR_SetName(stReThr);
+// 	NK_PLAYER_STATE enCurState;
+// 	PlayerTransitionState(NK_PLAYER_STATE_SYSSTANDBY);
+// 	PlayerSwitchSet(NK_TRUE);
+
+// 	while(APIS_THR_Triger(phThread))
+// 	{
+// 		enCurState = PlayerGetState();
+// 		nIndex = PlayerGetCurStateIndex(enCurState);
+// 		pstCurPlayerStateObj = &s_mPlayerStateObj[nIndex];
+
+// 		switch (enCurState)
+// 		{
+// 			case NK_PLAYER_STATE_SYSSTANDBY:
+// 			case NK_PLAYER_STATE_UNANSWERED:
+// 			case NK_PLAYER_STATE_REFUSE:
+// 			case NK_PLAYER_STATE_WIFISETTING:
+// 			case NK_PLAYER_STATE_WIFICONNECTED:
+// 			case NK_PLAYER_STATE_WIFICONNECTFAIL:
+// 			case NK_PLAYER_STATE_UPGRADING:
+// 			case NK_PLAYER_STATE_4GCONNECTFAIL:
+// 			case NK_PLAYER_STATE_4GCONNECTED:
+// 			case NK_PLAYER_STATE_4GCONNECTING:
+// 			case NK_PLAYER_STATE_4GNONETWORK:
+// 			case NK_PLAYER_STATE_4GNOSIMCARD:
+// 			case NK_PLAYER_STATE_RINGING:
+// 			case NK_PLAYER_STATE_RINGING_EX:
+// 			case NK_PLAYER_STATE_NETERR:
+// 				{
+// 					PlayerDisplayJPG(pstCurPlayerStateObj, NK_METADATA_GetNumber("$.System.Screen.Interval", 0));
+// 				}
+// 				break;
+// 			case NK_PLAYER_STATE_CALL:
+// 			case NK_PLAYER_STATE_PHONE_MIC_ON:
+// 			case NK_PLAYER_STATE_PHONE_MIC_OFF:
+// 				{
+// 					bCameraOn = NK_TRUE;
+// 					bDisplayData = PlayerCalling(pPlayerAttr, bCameraOn);
+// 					if(NK_FALSE == bDisplayData)
+// 					{
+// 						if(++nNoDataTimes > DELAY_NODATA)
+// 						{
+// 							PlayerDisplayJPG(pstCurPlayerStateObj, 0);
+// 							nNoDataTimes = 0;
+// 						}
+// 					}
+// 					else
+// 					{
+// 						nNoDataTimes = 0;
+// 					}
+// 					continue;
+// 				}
+// 				break;
+// 			case NK_PLAYER_STATE_CALL_BUSY:
+// 			case NK_PLAYER_STATE_PHONE_CAMERA_OFF:
+// 				{
+// 					bCameraOn = NK_FALSE;
+// 					PlayerCalling(pPlayerAttr, bCameraOn);
+// 					PlayerDisplayJPG(pstCurPlayerStateObj, 0);
+// 					continue;
+// 				}
+// 				break;
+// 			case NK_PLAYER_STATE_PHONE_CAMERA_ON:
+// 				{
+// 					PlayerTransitionState(NK_PLAYER_STATE_CALL);
+// 				}
+// 				break;
+// 			case NK_PLAYER_STATE_HANGUP:
+// 				{
+// 					Player_Empty(NK_TRUE, NK_TRUE);
+// 					PlayerTransitionState(NK_PLAYER_STATE_SYSSTANDBY);
+// 				}
+// 				break;
+// 			case NK_PLAYER_STATE_CANCEL:
+// 				{
+// 					PlayerTransitionState(NK_PLAYER_STATE_SYSSTANDBY);
+// 				}
+// 				break;
+// 			default:
+// 				{
+// 					PlayerTransitionState(NK_PLAYER_STATE_SYSSTANDBY);
+// 					NK_INFO("Error: Invalid state");
+// 				}
+// 				break;
+// 		}
+// 		usleep(100*1000);
+// 	}
+
+// ERROR:
+// 	Player_DestroyReader(pPlayerAttr);
+// 	APIS_THR_Cancel(phThread);
+// 	return NK_Nil;
+// }
+
+
+#define MAX_PLAYER_STATE_COUNT (sizeof(s_mPlayerStateObj) / sizeof(s_mPlayerStateObj[0]))
+
 static void* Player_DecodeLoop(void * lparam)
 {
-	NK_Int nIndex;
-	NK_Boolean bCameraOn = NK_FALSE, bDisplayData = NK_FALSE;
-	pstPlayerStateObj pstCurPlayerStateObj = NULL;
-	NK_Int nNoDataTimes = 0;
-	HPLAYERTHREAD phThread = (HPLAYERTHREAD)lparam;
-	stPLAYER_HANDLE *thiz = APIS_THR_GetUserCtx(phThread);
-	if(thiz == NK_Nil)
-	{
-		APIS_THR_Cancel(phThread);
-		return NK_Nil;
-	}
-	pstPLAYERDECODEATTR pPlayerAttr = thiz->pstPlayerAttr;
+    NK_Int nIndex;
+    NK_Boolean bCameraOn = NK_FALSE, bDisplayData = NK_FALSE;
+    pstPlayerStateObj pstCurPlayerStateObj = NULL;
+    NK_Int nNoDataTimes = 0;
 
-	if (NK_Nil == phThread || NK_Nil == pPlayerAttr)
-	{
-		goto ERROR;
-	}
-	char stReThr[16] = { 0 };
-	snprintf(stReThr,sizeof(stReThr),"player_decode");
-	pPlayerAttr->enPlayerDecStatus = EN_PLAYERDECODE_RUNING;
-	pPlayerAttr->hAudioReader = NULL;
-	pPlayerAttr->hVideoReader = NULL;
-	APIS_THR_SetName(stReThr);
-	NK_PLAYER_STATE enCurState;
-	PlayerTransitionState(NK_PLAYER_STATE_SYSSTANDBY);
-	PlayerSwitchSet(NK_TRUE);
+    HPLAYERTHREAD phThread = (HPLAYERTHREAD)lparam;
+    stPLAYER_HANDLE *thiz = APIS_THR_GetUserCtx(phThread);
+    if (thiz == NK_Nil) {
+        APIS_THR_Cancel(phThread);
+        return NK_Nil;
+    }
 
-	while(APIS_THR_Triger(phThread))
-	{
-		enCurState = PlayerGetState();
-		nIndex = PlayerGetCurStateIndex(enCurState);
-		pstCurPlayerStateObj = &s_mPlayerStateObj[nIndex];
+    pstPLAYERDECODEATTR pPlayerAttr = thiz->pstPlayerAttr;
 
-		switch (enCurState)
-		{
-			case NK_PLAYER_STATE_SYSSTANDBY:
-			case NK_PLAYER_STATE_UNANSWERED:
-			case NK_PLAYER_STATE_REFUSE:
-			case NK_PLAYER_STATE_WIFISETTING:
-			case NK_PLAYER_STATE_WIFICONNECTED:
-			case NK_PLAYER_STATE_WIFICONNECTFAIL:
-			case NK_PLAYER_STATE_UPGRADING:
-			case NK_PLAYER_STATE_4GCONNECTFAIL:
-			case NK_PLAYER_STATE_4GCONNECTED:
-			case NK_PLAYER_STATE_4GCONNECTING:
-			case NK_PLAYER_STATE_4GNONETWORK:
-			case NK_PLAYER_STATE_4GNOSIMCARD:
-			case NK_PLAYER_STATE_RINGING:
-			case NK_PLAYER_STATE_RINGING_EX:
-			case NK_PLAYER_STATE_NETERR:
-				{
-					PlayerDisplayJPG(pstCurPlayerStateObj, NK_METADATA_GetNumber("$.System.Screen.Interval", 0));
-				}
-				break;
-			case NK_PLAYER_STATE_CALL:
-			case NK_PLAYER_STATE_PHONE_MIC_ON:
-			case NK_PLAYER_STATE_PHONE_MIC_OFF:
-				{
-					bCameraOn = NK_TRUE;
-					bDisplayData = PlayerCalling(pPlayerAttr, bCameraOn);
-					if(NK_FALSE == bDisplayData)
-					{
-						if(++nNoDataTimes > DELAY_NODATA)
-						{
-							PlayerDisplayJPG(pstCurPlayerStateObj, 0);
-							nNoDataTimes = 0;
-						}
-					}
-					else
-					{
-						nNoDataTimes = 0;
-					}
-					continue;
-				}
-				break;
-			case NK_PLAYER_STATE_CALL_BUSY:
-			case NK_PLAYER_STATE_PHONE_CAMERA_OFF:
-				{
-					bCameraOn = NK_FALSE;
-					PlayerCalling(pPlayerAttr, bCameraOn);
-					PlayerDisplayJPG(pstCurPlayerStateObj, 0);
-					continue;
-				}
-				break;
-			case NK_PLAYER_STATE_PHONE_CAMERA_ON:
-				{
-					PlayerTransitionState(NK_PLAYER_STATE_CALL);
-				}
-				break;
-			case NK_PLAYER_STATE_HANGUP:
-				{
-					Player_Empty(NK_TRUE, NK_TRUE);
-					PlayerTransitionState(NK_PLAYER_STATE_SYSSTANDBY);
-				}
-				break;
-			case NK_PLAYER_STATE_CANCEL:
-				{
-					PlayerTransitionState(NK_PLAYER_STATE_SYSSTANDBY);
-				}
-				break;
-			default:
-				{
-					PlayerTransitionState(NK_PLAYER_STATE_SYSSTANDBY);
-					NK_INFO("Error: Invalid state");
-				}
-				break;
-		}
-		usleep(100*1000);
-	}
+    if (NK_Nil == phThread || NK_Nil == pPlayerAttr) {
+        goto ERROR;
+    }
+
+    char stReThr[16] = {0};
+    snprintf(stReThr, sizeof(stReThr), "player_decode");
+    pPlayerAttr->enPlayerDecStatus = EN_PLAYERDECODE_RUNING;
+    pPlayerAttr->hAudioReader = NULL;
+    pPlayerAttr->hVideoReader = NULL;
+    APIS_THR_SetName(stReThr);
+
+    PlayerTransitionState(NK_PLAYER_STATE_SYSSTANDBY);
+    PlayerSwitchSet(NK_TRUE);
+
+    while (APIS_THR_Triger(phThread)) {
+        NK_PLAYER_STATE enCurState = PlayerGetState();
+        nIndex = PlayerGetCurStateIndex(enCurState);
+
+        // ✅ Validate index to prevent out-of-bounds access
+        if (nIndex < 0 || nIndex >= MAX_PLAYER_STATE_COUNT) {
+            NK_ERROR("Invalid player state index: %d", nIndex);
+            PlayerTransitionState(NK_PLAYER_STATE_SYSSTANDBY);
+            usleep(100 * 1000);
+            continue;
+        }
+
+        pstCurPlayerStateObj = &s_mPlayerStateObj[nIndex];
+
+        switch (enCurState) {
+            case NK_PLAYER_STATE_SYSSTANDBY:
+            case NK_PLAYER_STATE_UNANSWERED:
+            case NK_PLAYER_STATE_REFUSE:
+            case NK_PLAYER_STATE_WIFISETTING:
+            case NK_PLAYER_STATE_WIFICONNECTED:
+            case NK_PLAYER_STATE_WIFICONNECTFAIL:
+            case NK_PLAYER_STATE_UPGRADING:
+            case NK_PLAYER_STATE_4GCONNECTFAIL:
+            case NK_PLAYER_STATE_4GCONNECTED:
+            case NK_PLAYER_STATE_4GCONNECTING:
+            case NK_PLAYER_STATE_4GNONETWORK:
+            case NK_PLAYER_STATE_4GNOSIMCARD:
+            case NK_PLAYER_STATE_RINGING:
+            case NK_PLAYER_STATE_RINGING_EX:
+            case NK_PLAYER_STATE_NETERR:
+                PlayerDisplayJPG(pstCurPlayerStateObj, NK_METADATA_GetNumber("$.System.Screen.Interval", 0));
+                break;
+
+            case NK_PLAYER_STATE_CALL:
+            case NK_PLAYER_STATE_PHONE_MIC_ON:
+            case NK_PLAYER_STATE_PHONE_MIC_OFF:
+                bCameraOn = NK_TRUE;
+                bDisplayData = PlayerCalling(pPlayerAttr, bCameraOn);
+                if (bDisplayData == NK_FALSE) {
+                    if (++nNoDataTimes > DELAY_NODATA) {
+                        PlayerDisplayJPG(pstCurPlayerStateObj, 0);
+                        nNoDataTimes = 0;
+                    }
+                } else {
+                    nNoDataTimes = 0;
+                }
+                continue;
+
+            case NK_PLAYER_STATE_CALL_BUSY:
+            case NK_PLAYER_STATE_PHONE_CAMERA_OFF:
+                bCameraOn = NK_FALSE;
+                PlayerCalling(pPlayerAttr, bCameraOn);
+                PlayerDisplayJPG(pstCurPlayerStateObj, 0);
+                continue;
+
+            case NK_PLAYER_STATE_PHONE_CAMERA_ON:
+                PlayerTransitionState(NK_PLAYER_STATE_CALL);
+                break;
+
+            case NK_PLAYER_STATE_HANGUP:
+                Player_Empty(NK_TRUE, NK_TRUE);
+                PlayerTransitionState(NK_PLAYER_STATE_SYSSTANDBY);
+                break;
+
+            case NK_PLAYER_STATE_CANCEL:
+                PlayerTransitionState(NK_PLAYER_STATE_SYSSTANDBY);
+                break;
+
+            default:
+                PlayerTransitionState(NK_PLAYER_STATE_SYSSTANDBY);
+                NK_INFO("Error: Invalid state");
+                break;
+        }
+
+        usleep(100 * 1000);
+    }
 
 ERROR:
-	Player_DestroyReader(pPlayerAttr);
-	APIS_THR_Cancel(phThread);
-	return NK_Nil;
+    Player_DestroyReader(pPlayerAttr);
+    APIS_THR_Cancel(phThread);
+    return NK_Nil;
 }
+
+
+
 
 HPLAYERCTL PlayerDec_Create()
 {

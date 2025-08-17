@@ -2,6 +2,8 @@
 #include "netgsm_export.h"
 #include "NkEmbedded/stdlib.h"
 
+#define TEMP_MAX_LEN 256
+
 static fGetApn m_sGetApn;
 NK_Void NK_CommonSetApnCb(fGetApn fn)
 {
@@ -135,6 +137,7 @@ NK_Int NK_CommonAt_CheckAt()
 NK_Int NK_CommonAt_CheckCreg()
 {
 	NK_Int nRet = 0, nReTry = 0;
+	char *endptr;
 	NK_Char szBuf[512] = {0};
 	NK_Char *pStr = NK_Nil, *pSaveStr = NK_Nil;
 	do{
@@ -143,12 +146,12 @@ NK_Int NK_CommonAt_CheckCreg()
 		{
 			if(strstr(szBuf, "+CREG"))
 			{
-				if((pStr = strtok_r(szBuf, " ", &pSaveStr)) && (strlen(pSaveStr) > 0))
+				if((pStr = strtok_r(szBuf, " ", &pSaveStr)) && (strnlen(pSaveStr, TEMP_MAX_LEN) > 0))
 				{
 					strtok_r(NULL, ",", &pSaveStr);
 					if((pStr = strtok_r(NULL, ",", &pSaveStr)))
 					{
-						nRet = atoi(pStr);
+						nRet = strtol(pStr, &endptr, 10);
 						if(nRet == 1 || nRet == 5)
 						{
 							return nRet;
@@ -180,17 +183,18 @@ NK_Int NK_CommonAt_CheckCereg(NK_Int *nStat, NK_Char *pLacode, NK_Char *pCellId,
 		}
 		//pStr = NK_Nil;
 		pSaveStr = NK_Nil;
+		char *endptr;
 		memset(szBuf, 0, sizeof(szBuf));
 		nRet = NK_GsmSerial_ReCmd("AT+CEREG?\r\n", szBuf, sizeof(szBuf), 1000, 2);
 		if(nRet > 0 && strstr(szBuf, "OK"))
 		{
 			nRet = -1;
 			pStr = strstr(szBuf, "+CEREG");
-			if((pStr) && (pStr = strtok_r(szBuf, " ", &pSaveStr)) && (strlen(pSaveStr) > 0))
+			if((pStr) && (pStr = strtok_r(szBuf, " ", &pSaveStr)) && (strnlen(pSaveStr, TEMP_MAX_LEN) > 0))
 			{
 				if((pStr = strtok_r(NULL, ",", &pSaveStr)))
 				{
-					if(atoi(pStr) != 2)
+					if(strtol(pStr, &endptr, 10) != 2)
 					{
 						NK_GsmSerial_ReCmd("AT+CEREG=2\r\n", szBuf, sizeof(szBuf), 1000, 2);
 						continue;
@@ -198,7 +202,7 @@ NK_Int NK_CommonAt_CheckCereg(NK_Int *nStat, NK_Char *pLacode, NK_Char *pCellId,
 				}
 				if((pStr = strtok_r(NULL, ",", &pSaveStr)))
 				{
-					stat = atoi(pStr);
+					stat = strtol(pStr, &endptr, 10);
 					nRet = -1;
 					if(stat == 1 || stat == 5)
 					{
@@ -257,6 +261,7 @@ NK_Int NK_CommonAt_Cfun(NK_Boolean bSet, NK_Int nStatus)
 	{
 		snprintf(szCmd, sizeof(szCmd), "AT+CFUN?\r\n");
 		nRet = NK_GsmSerial_ReCmd(szCmd, szBuf, sizeof(szBuf), 5000, 2);
+		char *endptr;
 		if(nRet > 0)
 		{
 			if(strstr(szBuf, "OK"))
@@ -264,7 +269,7 @@ NK_Int NK_CommonAt_Cfun(NK_Boolean bSet, NK_Int nStatus)
 				if((p = strstr(szBuf, "+CFUN:")))
 				{
 					p = p + 7;
-					if(nStatus == atoi(p))
+					if(nStatus == strtol(p, &endptr, 10))
 					{
 						return 0;
 					}
@@ -305,6 +310,7 @@ NK_Int NK_CommonAt_Reboot()
 NK_Int NK_CommonAt_GetSignal()
 {
 	NK_Int nRet = 0;
+	char *endptr;
 	NK_Char szBuf[512] = {0};
 	NK_Char *pStr = NK_Nil;
 	nRet = NK_GsmSerial_ReCmd("AT+CSQ\r\n", szBuf, sizeof(szBuf), 1000, 2);
@@ -314,7 +320,7 @@ NK_Int NK_CommonAt_GetSignal()
 		if(pStr)
 		{
 			pStr += 6;
-			nRet = atoi(pStr);
+			nRet = strtol(pStr, &endptr, 10);
 			return nRet;
 		}
 	}
@@ -411,12 +417,13 @@ NK_Int NK_CommonAt_GetCountryMcc(NK_Char *pBuf, NK_Int nSize)
 		if(nRet > 0 && strstr(szBuf, "OK"))
 		{
 			pStr = NK_Nil;
-			if((pStr = strtok_r(szBuf, ",", &pSaveStr)) && pSaveStr && (strlen(pSaveStr) > 0))
+			if((pStr = strtok_r(szBuf, ",", &pSaveStr)) && pSaveStr && (strnlen(pSaveStr, TEMP_MAX_LEN) > 0))
 			{
 				pStr = NK_Nil;
+				char *endptr;
 				if((pStr = strtok_r(NULL, ",", &pSaveStr)))
 				{
-					if(atoi(pStr) == 0)
+					if(strtol(pStr, &endptr, 10) == 0)
 					{
 						NK_GsmSerial_ReCmd("AT+COPS=3,2\r\n", szBuf, sizeof(szBuf), 1000, 1);
 						continue;
@@ -466,8 +473,9 @@ NK_Int NK_CommonAt_GetImei(NK_Char *pBuf, NK_Int nSize)
 				nRet = pStrEnd - pStrBgn;
 				if(pBuf && nSize > 0)
 				{
+					char *endptr;
 					NK_STRNCPY(szTmp, pStrBgn, sizeof(szTmp));
-					if(0 == atoi(szTmp) || strlen(szTmp) < 15)
+					if(0 == strtol(szTmp, &endptr, 10) || strnlen(szTmp, sizeof(szTmp)) < 15)
 					{
 						NK_ERROR("imei error:'%s'", szTmp);
 						return -1;
@@ -574,7 +582,7 @@ NK_Int NK_CommonAt_SetPdpActive(NK_Boolean bActive)
 						nRet = -2;
 						break;
 					}
-					else if(strtok_r(szBuf, ".", &pSaveStr) && strlen(pSaveStr) > 0)
+					else if(strtok_r(szBuf, ".", &pSaveStr) && strnlen(pSaveStr, TEMP_MAX_LEN) > 0)
 					{
 						nRet = 0;
 						break;
@@ -725,24 +733,56 @@ NK_Int NK_CommonAt_IsCfunNormalMode()
 //+CRSM: 144,0,"00000002"\r\n\r\nOK
 NK_Int NK_CommonAt_GetMncByte()
 {
-	NK_Int nRet = 0, nNum = 0, nByte = 0;
-	NK_Char szBuf[512] = {0};
-	nRet = NK_GsmSerial_ReCmd("AT+CRSM=176,28589,0,0,0\r\n", szBuf, sizeof(szBuf), 1000, 1);
-	if(nRet > 0 && strstr(szBuf, "OK") && strstr(szBuf, "CRSM"))
-	{
-		nNum = sscanf(szBuf, "%*[^,],%*[^,],\"%d\"", &nByte);
-		if (1 == nNum)
-		{
-			if(1 == nByte%10)
-			{
-				return 1;
-			}
-			else if(3 == nByte%10)
-			{
-				return 3;
-			}
-		}
-	}
-	return 2;
+    NK_Int nRet = 0, nNum = 0, nByte = 0;
+    NK_Char szBuf[512] = {0};
+    nRet = NK_GsmSerial_ReCmd("AT+CRSM=176,28589,0,0,0\r\n", szBuf, sizeof(szBuf), 1000, 1);
+    if (nRet > 0 && strstr(szBuf, "OK") && strstr(szBuf, "CRSM"))
+    {
+        // Find the 3rd token (after second comma) and extract the number in quotes
+        char *p = szBuf;
+        char *token = NULL;
+        char *saveptr = NULL;
+        int comma_count = 0;
+
+        // Find the position after 2 commas
+        while (comma_count < 2 && (p = strchr(p, ',')) != NULL)
+        {
+            p++; // move past the comma
+            comma_count++;
+        }
+
+        if (comma_count == 2 && p != NULL)
+        {
+            // p should now point to the start of the 3rd token, e.g. "\"123\""
+            // Find the first quote
+            char *start_quote = strchr(p, '\"');
+            if (start_quote)
+            {
+                start_quote++; // move past the quote
+                char *end_quote = strchr(start_quote, '\"');
+                if (end_quote)
+                {
+                    *end_quote = '\0'; // temporarily terminate string at quote
+                    nByte = (int)strtol(start_quote, NULL, 10);
+                    nNum = 1; // parsed successfully
+                    *end_quote = '\"'; // restore quote
+                }
+            }
+        }
+
+        if (1 == nNum)
+        {
+            if (1 == nByte % 10)
+            {
+                return 1;
+            }
+            else if (3 == nByte % 10)
+            {
+                return 3;
+            }
+        }
+    }
+    return 2;
 }
+
 

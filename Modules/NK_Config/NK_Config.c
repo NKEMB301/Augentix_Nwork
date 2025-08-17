@@ -11,9 +11,20 @@
 #include "CFG_Config.h"
 #endif
 
+
+static void secure_memzero(void *ptr, size_t len)
+{
+    typedef void *(*memset_t)(void *, int, size_t);
+    static volatile memset_t memset_func = memset;
+    memset_func(ptr, 0, len);
+}
+
+
 static pthread_rwlock_t g_rwlock_status = PTHREAD_RWLOCK_INITIALIZER;
 static pthread_rwlock_t g_rwlock_config = PTHREAD_RWLOCK_INITIALIZER;
 static stSYSSTATUS g_stSysStatus;
+
+#define TEMP_MAX_LEN 256
 
 NK_Int NK_CONFIG_Init(NK_PChar strFileDir)
 {
@@ -52,14 +63,14 @@ NK_Int NK_CONFIG_Init(NK_PChar strFileDir)
 
 	//
 	NK_METADATA_GetString("$.Product.ODM.DeviceInfo.DevModel" , szVal, sizeof(szVal), "");
-	if(0 >= strlen(szVal))
+	if(0 >= strnlen(szVal, sizeof(szVal)))
 	{
 		NK_METADATA_GetDefaultModuleName(szVal, sizeof(szVal));
 	}
 	NK_METADATA_UpdateString("$.Stat.DeviceInfo.DevModel", szVal);
 	//
 	NK_METADATA_GetString("$.Product.ODM.DeviceInfo.DevName" , szVal, sizeof(szVal), "");
-	if(0 >= strlen(szVal))
+	if(0 >= strnlen(szVal, sizeof(szVal)))
 	{
 		NK_METADATA_GetString("$.Stat.DeviceInfo.DevModel" , szVal, sizeof(szVal), "");
 	}
@@ -1900,7 +1911,7 @@ NK_Boolean NK_CONFIG_ErrorFlag(NK_Boolean bRemove)
 
 	return bAccess;
 }
-
+/*
 NK_Int NK_CONFIG_GetCert(stNK_CERT_BUF *pstCert)
 {
 	NK_Int Ret = 0;
@@ -1978,7 +1989,7 @@ NK_Int NK_CONFIG_GetCert(stNK_CERT_BUF *pstCert)
 
 	NK_INFO("key:%d--crt:%d\n",pstCert->key_len,pstCert->crt_len);
 
-	if(strlen(pstCert->crt) > 0)
+	if(strnlen(pstCert->crt, TEMP_MAX_LEN) > 0)
 	{
 		stCertificate stCertificateInfo;
 		memset(&stCertificateInfo, 0, sizeof(stCertificateInfo));
@@ -1988,12 +1999,14 @@ NK_Int NK_CONFIG_GetCert(stNK_CERT_BUF *pstCert)
 EncryptFile_Response:
 	if(TmpCert != NULL)
 	{
-		memset(TmpCert, 0, pstCert->crt_len);
+		secure_memzero(TmpCert, pstCert->crt_len);
+		
 		free(TmpCert);
 	}
 	if(TmpKey != NULL)
 	{
-		memset(TmpKey, 0, pstCert->key_len);
+		secure_memzero(TmpCert, pstCert->crt_len);
+		
 		free(TmpKey);
 	}
 	if(pCrt != NULL)
@@ -2007,6 +2020,112 @@ EncryptFile_Response:
 
 	return Ret;
 }
+*/
+
+NK_Int NK_CONFIG_GetCert(stNK_CERT_BUF *pstCert)
+{
+    NK_Int Ret = 0;
+    NK_Boolean bGetSuccess = NK_FALSE;
+    char szCert[32] = {0}, szKey[64] = {0};
+    NK_Byte *TmpCert = NULL, *TmpKey = NULL;
+    FILE *pCrt = NULL, *pKey = NULL;
+
+    snprintf(szCert, sizeof(szCert), "%s/%s", HTTPS_SERVER_CERT_DIR, CERT_NAME_HTTPS);
+    snprintf(szKey, sizeof(szKey), "%s/%s", HTTPS_SERVER_CERT_DIR, CERT_NAME_PRIVATEKEY_HTTPS);
+
+    if (0 == access(szCert, F_OK) && 0 == access(szKey, F_OK)) {
+        Ret = -1;
+
+        NK_AESAPI_DecryptDataFromFile_Aes256(szCert, &TmpCert, &pstCert->crt_len);
+        NK_AESAPI_DecryptDataFromFile_Aes256(szKey, &TmpKey, &pstCert->key_len);
+
+        if (TmpCert != NULL && TmpKey != NULL &&
+            pstCert->crt_len < sizeof(pstCert->crt) &&
+            pstCert->key_len < sizeof(pstCert->key)) {
+            
+            memcpy(pstCert->crt, TmpCert, pstCert->crt_len);
+            memcpy(pstCert->key, TmpKey, pstCert->key_len);
+            pstCert->key[pstCert->key_len - 1] = '\0';
+            pstCert->crt[pstCert->crt_len - 1] = '\0';
+            Ret = 0;
+            bGetSuccess = NK_TRUE;
+        }
+    }
+
+    if (NK_FALSE == bGetSuccess) {
+        pCrt = fopen(CERT_NAME_HTTPS_DEFAULT, "r");
+        if (pCrt == NULL) {
+            pCrt = fopen(TMP_CERT_NAME_HTTPS_DEFAULT, "r");
+            if (pCrt == NULL) {
+                Ret = -1;
+                goto EncryptFile_Response;
+            }
+        }
+        pKey = fopen(CERT_NAME_PRIVATEKEY_HTTPS_DEFAULT, "r");
+        if (pKey == NULL) {
+            pKey = fopen(TMP_CERT_NAME_PRIVATEKEY_HTTPS_DEFAULT, "r");
+            if (pKey == NULL) {
+                Ret = -1;
+                goto EncryptFile_Response;
+            }
+        }
+
+        fseek(pCrt, 0, SEEK_END);
+        pstCert->crt_len = ftell(pCrt);
+        fseek(pCrt, 0, SEEK_SET);
+
+        fseek(pKey, 0, SEEK_END);
+        pstCert->key_len = ftell(pKey);
+        fseek(pKey, 0, SEEK_SET);
+
+        if (pstCert->crt_len > 0 && pstCert->key_len > 0 &&
+            pstCert->crt_len < sizeof(pstCert->crt) &&
+            pstCert->key_len < sizeof(pstCert->key)) {
+            
+            fread(pstCert->crt, pstCert->crt_len, 1, pCrt);
+            fread(pstCert->key, pstCert->key_len, 1, pKey);
+            pstCert->key[pstCert->key_len - 1] = '\0';
+            pstCert->crt[pstCert->crt_len - 1] = '\0';
+            Ret = 0;
+        }
+    }
+
+    NK_INFO("key:%d--crt:%d\n", pstCert->key_len, pstCert->crt_len);
+
+    if (strnlen(pstCert->crt, TEMP_MAX_LEN) > 0) {
+        stCertificate stCertificateInfo;
+        memset(&stCertificateInfo, 0, sizeof(stCertificateInfo));
+        NK_AESAPI_GetCertEX(pstCert->crt, &stCertificateInfo, "Https");
+    }
+
+EncryptFile_Response:
+    if (TmpCert != NULL) {
+        if (pstCert->crt_len > 0) {
+            secure_memzero(TmpCert, pstCert->crt_len);
+        }
+        free(TmpCert);
+        TmpCert = NULL;
+    }
+    if (TmpKey != NULL) {
+        if (pstCert->key_len > 0) {
+            secure_memzero(TmpKey, pstCert->key_len);
+        }
+        free(TmpKey);
+        TmpKey = NULL;
+    }
+    if (pCrt != NULL) {
+        fclose(pCrt);
+        pCrt = NULL;
+    }
+    if (pKey != NULL) {
+        fclose(pKey);
+        pKey = NULL;
+    }
+
+    return Ret;
+}
+
+
 
 ///
 NK_Int NK_CONFIG_File_Update()

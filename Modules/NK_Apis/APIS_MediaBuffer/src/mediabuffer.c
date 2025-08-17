@@ -66,6 +66,8 @@ extern "C" {
 #define MAX_VALID_DELTA_TIME_MS		(4*1000) /*  */
 #define THREAD_NAME_lEN				(32)
 
+#define TEMP_MAX_LEN 256
+
 #define MB_THREAD_WAITAWHILE()	usleep(1)
 
 typedef unsigned int uint32_t;
@@ -217,7 +219,7 @@ static void* file_new(const char *name)
 
 static int file_write(FILE *f,char *buf)
 {
-	if(fwrite(buf,strlen(buf),1,f)!=1){
+	if(fwrite(buf,strnlen(buf, TEMP_MAX_LEN),1,f)!=1){
 		printf("write file failed\n");
 		return -1;
 	}
@@ -353,7 +355,7 @@ unsigned long NK_MEDIABUFFER_init(const char *name,  int size, int max_user, voi
 		return 0;
 	}
 
-	size += sizeof(_BUFHDR); /**/
+	size += sizeof(_BUFHDR); 
 	p->bUseExter = 0;
     memset((void *) p, 0, sizeof(_MEDIA_BUFFER));
     if(buf != NULL && bufsize > 0)
@@ -371,7 +373,8 @@ unsigned long NK_MEDIABUFFER_init(const char *name,  int size, int max_user, voi
         free((void *) p);
         return 0;
     }
-	checkAlignment((unsigned int)p->_buf);
+	//checkAlignment((long long int)p->_buf);
+	checkAlignment((uintptr_t)p->_buf);
 	memset(p->_buf, 0, size);
     p->_lastwritepos = 0;
 	p->bWriteStop = 0;
@@ -406,10 +409,92 @@ unsigned long NK_MEDIABUFFER_init(const char *name,  int size, int max_user, voi
     return (unsigned long) p;
 }
 
+
+/*
+#include <stdint.h>  // for uintptr_t
+
+unsigned long NK_MEDIABUFFER_init(const char *name, int size, int max_user, void *buf, int bufsize)
+{
+    int i;
+    PMEDIA_BUFFER p = (PMEDIA_BUFFER) malloc(sizeof(_MEDIA_BUFFER));
+    if (!p) {
+        MEDIABUF_TRACE("malloc failed1");
+        return 0;
+    }
+
+    if (max_user > _MAX_MB_USER) {
+        MEDIABUF_TRACE("new mb failed for maxuser is toobig %d/%d", max_user, _MAX_MB_USER);
+        free(p);
+        return 0;
+    }
+
+    size += sizeof(_BUFHDR);
+    p->bUseExter = 0;
+    memset((void *) p, 0, sizeof(_MEDIA_BUFFER));
+
+    if (buf != NULL && bufsize > 0) {
+        p->_buf = (unsigned char *)buf;
+        size = bufsize;
+        p->bUseExter = 1;
+    } else {
+        p->_buf = (unsigned char *) malloc(size);
+    }
+
+    if (!p->_buf) {
+        MEDIABUF_TRACE("malloc failed2");
+        free((void *) p);
+        return 0;
+    }
+
+    // Corrected: use uintptr_t to safely cast pointer to integer type
+    checkAlignment((uintptr_t)p->_buf);
+
+    memset(p->_buf, 0, size);
+    p->_lastwritepos = 0;
+    p->bWriteStop = 0;
+    p->bOverwriteEnable = 1;
+    p->_bufsize = size;
+    p->_writeBigId = 0;
+    p->_writeposId = 0;
+    p->_keyPos[0] = 0;
+    p->_keySize[0] = 0;
+    p->_MinorKeyPos[0] = -1;
+    p->_writingPts = 0;
+    p->magic1 = MEDIABUF_MAGIC1;
+    p->magic2 = MEDIABUF_MAGIC2;
+    p->uDeltaStatRangeTime = MAX_DELTA_KEEP_TIME_MS;
+
+    if (name)
+        snprintf(p->_name, sizeof(p->_name), "%s", name);
+
+    p->_max_users = max_user;
+    p->_users = (stMB_USER **)malloc(sizeof(lpMB_USER) * p->_max_users);
+
+    if (!p->_users) {
+        MEDIABUF_TRACE("malloc failed3");
+        free(p->_buf);
+        free(p);
+        return 0;
+    }
+
+    for (i = 0; i < p->_max_users; i++) {
+        p->_users[i] = InitUser();
+    }
+
+    p->_usr_op_lock = RWLOCK_create();
+    p->_lock = RWLOCK_create();
+
+    MEDIABUF_TRACE("NEW MB:%s %.2fMB(%d)@0x%p max_user:%d entrysize:%zu",
+                   p->_name, (double)size / 1024 / 1024, size, p->_buf, max_user, sizeof(_BUFHDR));
+
+    return (unsigned long) p;
+}
+*/
+
 static int mediabuffer_reset(PMEDIA_BUFFER p)
 {
 	int i;
-    if (!p || ((int)p) == NK_MB_INVALID_HANDLE) {
+    if (!p || ((intptr_t)p) == NK_MB_INVALID_HANDLE) {
         return -1;
     }
 
@@ -450,6 +535,51 @@ static int mediabuffer_reset(PMEDIA_BUFFER p)
 }
 
 
+/*
+static int mediabuffer_reset(PMEDIA_BUFFER p)
+{
+    int i;
+
+    if (!p || ((intptr_t)p) == NK_MB_INVALID_HANDLE) {
+        return -1;
+    }
+
+    p->_lastwritepos = 0;
+    p->_writepos = 0;
+    p->_writeposId = 0;
+    p->_writeBigId = 0;
+    p->_keyCount = 0;
+    p->_curKeyNum = 0;
+    p->_keyPos[0] = 0;
+    p->_keySize[0] = 0;
+    p->_keyPos[1] = 0;
+    p->_keySize[1] = 0;
+    p->_MinorKeyPos[0] = -1;
+    p->_writing = 0;
+
+    for (i = 0; i < p->_max_users; i++) {
+        p->_users[i]->rdPos = 0;
+        p->_readcount[i] = 0;
+        p->_readlock[i] = 0;
+        p->_readposId[i] = 0;
+        p->_readVcount[i] = 0;
+        p->_readpos[i] = 0;
+        p->_readposNext[i] = -1;
+
+        p->_overwriteread[i] = 1;
+    }
+
+    p->_lasttime = 0;
+    p->_fps = 0;
+    p->_bitrate = 0;
+    p->_bitwritecount = 0;
+    p->_lastwritecount = 0;
+    p->_writepos_start = -1;
+
+    return 0;
+}
+*/
+
 static lpMB_USER GetReadIndex(unsigned long pHandle) {
     int i;
     PMEDIA_BUFFER p = (PMEDIA_BUFFER) pHandle;
@@ -481,6 +611,7 @@ static lpMB_USER GetReadIndex(unsigned long pHandle) {
     return NULL;
 }
 
+/*
 static void ClearReadIndex(lpMB_USER user) {
     if (!user) {
         return;
@@ -507,7 +638,44 @@ static void ClearReadIndex(lpMB_USER user) {
 		p->syncIntervalSec[i] = 0;
 	}
 }
+*/
+static void ClearReadIndex(lpMB_USER user) {
+    if (!user) {
+        return;
+    }
 
+    PMEDIA_BUFFER p = (PMEDIA_BUFFER) user->pool;
+
+    // Check if pool is valid
+    if (!p || user->pool == NK_MB_INVALID_HANDLE) {
+        return;
+    }
+
+    // Check if userId is within valid range
+    if (user->userId < 0 || user->userId >= p->_max_users) {
+        return;
+    }
+
+    int i = user->userId;
+
+    // Safely clear the read-related fields
+    p->_isuse[i] = 0;
+    user->pool = NK_MB_INVALID_HANDLE;
+    user->userId = 0;
+    user->rdPos = 0;
+    p->_readcount[i] = 0;
+    p->_readVcount[i] = 0;
+    // p->_readlock[i] = 0;  // commented in original code, leaving as-is
+    p->_readposId[i] = 0;
+    p->_readposVid[i] = 0;
+    p->_readpos[i] = 0;
+    p->_readposNext[i] = -1;
+    p->_overwriteread[i] = 1;
+    p->preRecordSec[i] = 0;
+    p->_readLastKeyId[i] = 0;
+    p->syncType[i] = 0;
+    p->syncIntervalSec[i] = 0;
+}
 
 static int GetReadUserCount(unsigned long pHandle) {
     int i;
@@ -1400,6 +1568,7 @@ __fond_fail:
 
 }
 
+
 static int _ReadBuffer2_ex(lpMB_USER user, bool bGetReadPos, unsigned char **buf, unsigned char *pbuf2, unsigned int *pReadsize,
 	int *pType, uint64_t *pTimestamp, uint64_t *pTimestamp2, bool bNeedIFrame)
 {
@@ -1423,6 +1592,9 @@ static int _ReadBuffer2_ex(lpMB_USER user, bool bGetReadPos, unsigned char **buf
 	uint64_t pts = 0, pts2 = 0;
 	int isOverwriteBackup = 0;
 	int lreadpos = 0;
+    int rt = NK_MB_NO_BUFFER;
+    PBUFHDR lhdr = NULL;
+    bool continueProcessing = true;
 
     if (!p || user->pool == NK_MB_INVALID_HANDLE) {
         return NK_MB_INVALID_HANDLE;
@@ -1430,218 +1602,185 @@ static int _ReadBuffer2_ex(lpMB_USER user, bool bGetReadPos, unsigned char **buf
 
 	pBufStart = p->_buf;
 	pBufEnd = p->_buf + p->_bufsize;
-    int rt = NK_MB_NO_BUFFER;
-    while (1) {
+    
+    // Rewritten while loop with proper condition and state updates
+    while (continueProcessing) {
         lreadpos = p->_readpos[index];
-        PBUFHDR lhdr = NULL;
-
-		/*; II*/
-		 if (bNeedIFrame && p->_overwriteread[index] && p->_keySize[0] <= 0) {
-		 	MEDIABUF_DEBUG("%s uid=%d no data2", p->_name, index);
-		 	rt = NK_MB_NO_BUFFER;
+        
+        // Check if we need I-frame and conditions aren't met
+        if (bNeedIFrame && p->_overwriteread[index] && p->_keySize[0] <= 0) {
+            MEDIABUF_DEBUG("%s uid=%d no data2", p->_name, index);
+            rt = NK_MB_NO_BUFFER;
             break;
         }
 
-		/**/
-		if (lreadpos == p->_writepos) {
-			//err = 1;
-			MEDIABUF_DEBUG("%s uid=%d no data", p->_name, index);
-			rt = NK_MB_NO_BUFFER;
-			break;
-		}
+        // Check if read position equals write position (no data)
+        if (lreadpos == p->_writepos) {
+            MEDIABUF_DEBUG("%s uid=%d no data", p->_name, index);
+            rt = NK_MB_NO_BUFFER;
+            break;
+        }
 
-		//MEDIABUF_DEBUG("id(%d,%d) magic:0x%x overwrite:%d", lhdr->_id, p->_readposId[index], lhdr->_flag, p->_overwriteread[index]);
-		isOverwriteBackup = p->_overwriteread[index];
-		if (p->_overwriteread[index]) {
+        // Handle overwrite case
+        isOverwriteBackup = p->_overwriteread[index];
+        if (p->_overwriteread[index]) {
             MEDIABUF_DEBUG("R found overwrite(%d, MB@%d!", p->_overwriteread[index], index);
-
-			lreadpos = _GetReadPositionWhenOverwrite(user, &nextpos, bNeedIFrame);
-
-			if(lreadpos == -1)
-			{
-				break;
-			}
+            lreadpos = _GetReadPositionWhenOverwrite(user, &nextpos, bNeedIFrame);
+            if (lreadpos == -1) {
+                break;
+            }
         }
-		else
-		{
+        else {
+            // Handle normal read position
+            if (p->_readposNext[index] == -1) {
+                lhdr = (PBUFHDR)(p->_buf + lreadpos);
+                if (lhdr->_flag == _MB_ENTRY_MAGIC) {
+                    if (lhdr->_nextpos == -1) {
+                        MEDIABUF_DEBUG("%s uid=%d no data3", p->_name, index);
+                        rt = NK_MB_NO_BUFFER;
+                        break;
+                    }
+                    lreadpos = lhdr->_nextpos;
+                } 
+                else {
+                    err = -11;
+                    goto __fail_exit;
+                }
+            }
+            else {
+                lreadpos = p->_readposNext[index];
+            }
+        }
 
-			if (p->_readposNext[index] == -1)
-			{
-				lhdr = (PBUFHDR) (p->_buf + lreadpos);
-				if (lhdr->_flag == _MB_ENTRY_MAGIC) {
-					if (lhdr->_nextpos == -1)
-					{
-						MEDIABUF_DEBUG("%s uid=%d no data3", p->_name, index);
-						rt = NK_MB_NO_BUFFER;
-						break; /* , */
-					}
-					lreadpos = lhdr->_nextpos;
-				} else {
-					err = -11;
-					goto __fail_exit;
-				}
-			}
-			else {
-				lreadpos = p->_readposNext[index];
-			}
-		}
+        lhdr = (PBUFHDR)(p->_buf + lreadpos);
 
-		lhdr = (PBUFHDR) (p->_buf + lreadpos);
-
-#if 0
-		if (p->_readlock2[index] == 0)	{ /**/
-			if (lreadpos != p->_readpos[index]) /*readpos*/
-			{
-				//AtomicSwap(lreadpos, &p->_readpos[index], p->_readpos[index]);
-				AtomicSwap(lreadpos, &p->_readposNext[index], p->_readposNext[index]);
-				p->_overwriteread[index] = 0;
-				unlockRead(user);
-				lockRead(user, 1);
-			}
-
-		}
-#endif
-
-		checkAlignment(lreadpos);
-		/**/
+        checkAlignment(lreadpos);
+        
+        // Validate header and buffer position
         if (lhdr->_flag != _MB_ENTRY_MAGIC
-			|| ((unsigned char *)lhdr < pBufStart || (unsigned char *)lhdr >= pBufEnd)
-			|| ((p->_readcount[index] > 0) && (p->_readposId[index] >= lhdr->_id || lhdr->_id >= p->_writeposId) && (p->syncType[index] != MEDIABUF_SYNC2_BUF_START))
-			|| (lhdr->_buflen >= p->_bufsize)) {
-			if ((unsigned char *)lhdr < pBufStart || (unsigned char *)lhdr >= pBufEnd) {
-				MEDIABUF_TRACE("%s.................Error Pos, uid=%d!", p->_name, index);
-			}
-			if (lhdr->_flag != _MB_ENTRY_MAGIC)
-			{
-	            MEDIABUF_TRACE("%s---------Error Header, uid=%d readpos(%d) over:%d", p->_name, index, lreadpos, p->_overwriteread[index]);
-			}
-			if (p->_readposId[index] > lhdr->_id || lhdr->_id >= p->_writeposId)
-			{
-				MEDIABUF_TRACE("MB(%s) @ Read[%d] invalid(%u->%u) writeid:%u@%u", p->_name, index, p->_readposId[index],
-					lhdr->_id, p->_writeposId, p->_lastwritepos);
-			}
-			err = -2;
-			goto __fail_exit;
+            || ((unsigned char *)lhdr < pBufStart || (unsigned char *)lhdr >= pBufEnd)
+            || ((p->_readcount[index] > 0) && (p->_readposId[index] >= lhdr->_id || lhdr->_id >= p->_writeposId) && (p->syncType[index] != MEDIABUF_SYNC2_BUF_START))
+            || (lhdr->_buflen >= p->_bufsize)) {
+            
+            if ((unsigned char *)lhdr < pBufStart || (unsigned char *)lhdr >= pBufEnd) {
+                MEDIABUF_TRACE("%s.................Error Pos, uid=%d!", p->_name, index);
+            }
+            if (lhdr->_flag != _MB_ENTRY_MAGIC) {
+                MEDIABUF_TRACE("%s---------Error Header, uid=%d readpos(%d) over:%d", p->_name, index, lreadpos, p->_overwriteread[index]);
+            }
+            if (p->_readposId[index] > lhdr->_id || lhdr->_id >= p->_writeposId) {
+                MEDIABUF_TRACE("MB(%s) @ Read[%d] invalid(%u->%u) writeid:%u@%u", p->_name, index, p->_readposId[index],
+                    lhdr->_id, p->_writeposId, p->_lastwritepos);
+            }
+            err = -2;
+            goto __fail_exit;
         }
 
-		/*buffer*/
+        // Check buffer size
         if ((pbuf2 != 0) && (*pReadsize < lhdr->_buflen)) {
             MEDIABUF_TRACE("ERROR: Buffer len too small %u/%u", *pReadsize, lhdr->_buflen);
             rt = NK_MB_TOO_SMALL;
-			//err = -3;
             break;
         }
 
-		/*264/265*/
-		if (p->_readposId[index] > 0 && (p->_readposId[index]+1) != lhdr->_id) {
-			MEDIABUF_TRACE("WARN %s R-UER:%d overwrite %u/%u(Lost:%u) readpos:%d type %u", p->_name, index, p->_readposId[index], lhdr->_id,
-				lhdr->_id - p->_readposId[index], lreadpos, lhdr->_buftype);
-			if (lhdr->_buftype == 0) {
-				err = -4;
-				goto __fail_exit;
-			}
-		}
+        // Check for discontinuity
+        if (p->_readposId[index] > 0 && (p->_readposId[index]+1) != lhdr->_id) {
+            MEDIABUF_TRACE("WARN %s R-UER:%d overwrite %u/%u(Lost:%u) readpos:%d type %u", p->_name, index, p->_readposId[index], lhdr->_id,
+                lhdr->_id - p->_readposId[index], lreadpos, lhdr->_buftype);
+            if (lhdr->_buftype == 0) {
+                err = -4;
+                goto __fail_exit;
+            }
+        }
 
-		if (bGetReadPos) /*   */
-		{
-			//printf("GetReadpos=%d\r\n", lreadpos);
-			rt = 0;
-			break;
-		}
+        // Handle read position request
+        if (bGetReadPos) {
+            rt = 0;
+            break;
+        }
 
+        // Set output parameters
+        if (pReadsize) *pReadsize = lhdr->_buflen;
+        if (pType) *pType = lhdr->_buftype;
+        if (pTimestamp) *pTimestamp = lhdr->_timestamp;
+        pts = lhdr->_timestamp;
+        
+        // Copy data or set buffer pointer
+        if (pbuf2)
+            memcpy(pbuf2, p->_buf+lreadpos+sizeof(_BUFHDR), lhdr->_buflen);
+        else
+            *buf = p->_buf + lreadpos + sizeof(_BUFHDR);
+            
+        curid = lhdr->_id;
+        dataType = lhdr->_buftype;
+        cur_vid = lhdr->_vid;
 
-        if(pReadsize) *pReadsize = lhdr->_buflen;
-        if(pType) *pType = lhdr->_buftype;
-        if(pTimestamp) *pTimestamp = lhdr->_timestamp;
-		pts = lhdr->_timestamp;
-		if (pbuf2)
-        	memcpy(pbuf2,p->_buf+lreadpos+sizeof(_BUFHDR),lhdr->_buflen);
-		else
-        	*buf = p->_buf + lreadpos + sizeof(_BUFHDR);
-		curid = lhdr->_id;
-		dataType = lhdr->_buftype;
-		cur_vid = lhdr->_vid;
-
-		if (nextpos == -1)
-		{
-			nextpos = lhdr->_nextpos;
-		}
+        if (nextpos == -1) {
+            nextpos = lhdr->_nextpos;
+        }
 
         MEDIABUF_DEBUG("%s\t User:%d readpos:%d(~%u) readID=%u next:%d", p->_name, index, lreadpos,
                 lreadpos+sizeof(_BUFHDR)+lhdr->_buflen, lhdr->_id, nextpos);
 
+        // Handle next position
+        if (nextpos == -1) {
+            pts2 = lhdr->_timestamp;
 
-		if (nextpos == -1) /**/
-		{
-			pts2 = lhdr->_timestamp; /*2*/
+            if (pTimestamp2) {
+                rt = NK_MB_NO_BUFFER;
+                break;
+            }
+        }
+        else {
+            if (!(nextpos >= 0 && nextpos < p->_bufsize)) {
+                err = -5;
+                goto __fail_exit;
+            }
+            if (nextpos % 4 != 0) {
+                err = -6;
+                goto __fail_exit;
+            }
+            lhdr = (PBUFHDR)(p->_buf + nextpos);
+            if (lhdr->_flag != _MB_ENTRY_MAGIC) {
+                err = -7;
+                goto __fail_exit;
+            }
+            nextid = lhdr->_id;
+            if (nextid >= p->_writeposId) {
+                err = -8;
+                goto __fail_exit;
+            }
 
-			if (pTimestamp2) /**/
-			{
-				rt = NK_MB_NO_BUFFER;
-				//err = -42;
-				break;
-			}
-		}
-		else {
-			if (!(nextpos >= 0 && nextpos < p->_bufsize))
-			{
-				err = -5;
-				goto __fail_exit;
-			}
-			if (nextpos % 4 != 0)
-			{
-				err = -6;
-				goto __fail_exit;
-			}
-			lhdr = (PBUFHDR) (p->_buf + nextpos);
-			if (lhdr->_flag != _MB_ENTRY_MAGIC)
-			{
-				err = -7;
-				goto __fail_exit;
-			}
-			nextid = lhdr->_id;
-			if (nextid >= p->_writeposId)
-			{
-				err = -8;
-				goto __fail_exit;
-			}
+            pts2 = lhdr->_timestamp;
+        }
 
-			pts2 = lhdr->_timestamp;
-		}
+        if (pTimestamp2) *pTimestamp2 = pts2;
 
-		if(pTimestamp2) *pTimestamp2 = pts2;
-
-		p->_readposId[index] = curid;
-		p->_readposVid[index] = cur_vid;
+        // Update read position and counters
+        p->_readposId[index] = curid;
+        p->_readposVid[index] = cur_vid;
         AtomicSwap(lreadpos, &p->_readpos[index], p->_readpos[index]);
         AtomicInc(&p->_readcount[index]);
-		if (dataType < NK_MB_FT_AUDIO) p->_readVcount[index]++;
+        if (dataType < NK_MB_FT_AUDIO) p->_readVcount[index]++;
         AtomicSwap(nextpos, &p->_readposNext[index], p->_readposNext[index]);
 
-		p->_overwriteread[index] = 0;
+        p->_overwriteread[index] = 0;
 
-		if (p->on_entry_out && pReadsize && (pbuf2 || (buf && *buf))) p->on_entry_out(p->_name, pbuf2 ? pbuf2 : *buf, *pReadsize, 0);
-		//MEDIABUF_DEBUG("mb:%s uid=%d pos:%u readid:%u retok", p->_name, index, p->_readpos[index], p->_readposId[index]);
+        if (p->on_entry_out && pReadsize && (pbuf2 || (buf && *buf))) 
+            p->on_entry_out(p->_name, pbuf2 ? pbuf2 : *buf, *pReadsize, 0);
 
-		p->_lastReadPts[index] = pts;
-		if (dataType == NK_MB_FT_IFRAME)
-		{
-			p->_readLastKeyId[index] = curid;
-		}
+        p->_lastReadPts[index] = pts;
+        if (dataType == NK_MB_FT_IFRAME) {
+            p->_readLastKeyId[index] = curid;
+        }
 
-		p->_currentReadId[index] = curid;
-        //rt = NK_MB_SUCCESS;
-#if 0
-        rt = (p->_writingPts - pts); /* us*/
-		if(rt > 100000000ULL) {
-			rt = 100000000ULL;
-		}
-#endif
-#if 1
-		/*  */
-		rt = p->_writeposId - 1 - curid;
-#endif
-        break;
+        p->_currentReadId[index] = curid;
+        
+        // Calculate return value
+        rt = p->_writeposId - 1 - curid;
+        
+        // We've successfully processed one buffer, exit the loop
+        continueProcessing = false;
     }
 	//MEDIABUF_DEBUG("mb:%s uid=%d readid:%u ret=%d", p->_name, index, p->_readposId[index], rt);
 	if (p->_readlock2[index] && p->_lock)
@@ -1651,30 +1790,319 @@ static int _ReadBuffer2_ex(lpMB_USER user, bool bGetReadPos, unsigned char **buf
 		RWLOCK_UNLOCK(p->_lock);
 	}
 
-	if (bGetReadPos && rt >= 0) /*   */
-	{
-		return lreadpos;
-	}
+    // Release lock and return
+    if (p->_readlock2[index] && p->_lock) {
+        p->_readlock2[index] = 0;
+        RWLOCK_UNLOCK(p->_lock);
+    }
+
+    if (bGetReadPos && rt >= 0) {
+        return lreadpos;
+    }
 
     return rt;
 
 __fail_exit:
-	p->_currentReadId[index] = -1;
-	p->_overwriteread[index] = 1;
-	if (p->_readlock2[index]  && p->_lock)
-	{
-		//MEDIABUF_TRACE("mb:%s uid=%d unlock", p->_name, index);
-		p->_readlock2[index] = 0;
-		RWLOCK_UNLOCK(p->_lock);
-	}
-	MEDIABUF_DEBUG("mb:%s uid=%d readid:%u err=%d read failed", p->_name, index, p->_readposId[index], err);
-	if (err <= -5) {
-		/* next is dirty, but current is ok */
-		return NK_MB_INVALID_HANDLE;
-	} else
-		return NK_MB_INVALID_HANDLE;
-
+    p->_currentReadId[index] = -1;
+    p->_overwriteread[index] = 1;
+    if (p->_readlock2[index] && p->_lock) {
+        p->_readlock2[index] = 0;
+        RWLOCK_UNLOCK(p->_lock);
+    }
+    MEDIABUF_DEBUG("mb:%s uid=%d readid:%u err=%d read failed", p->_name, index, p->_readposId[index], err);
+    return NK_MB_INVALID_HANDLE;
 }
+
+
+// static int _ReadBuffer2_ex(lpMB_USER user, bool bGetReadPos, unsigned char **buf, unsigned char *pbuf2, unsigned int *pReadsize,
+// 	int *pType, uint64_t *pTimestamp, uint64_t *pTimestamp2, bool bNeedIFrame)
+// {
+// 	if (!user) {
+// 		return -1;
+// 	}
+// 	if (lockReadEx(user) != 0)
+// 	{
+// 		return -1;/* trylock failed, retry later */
+// 	}
+// 	/* lock success */
+
+// 	unsigned char *pBufStart , *pBufEnd;
+// 	int err;
+//     PMEDIA_BUFFER p = (PMEDIA_BUFFER) user->pool;
+// 	int index = user->userId;
+// 	int nextpos = -1;
+// 	unsigned int nextid = 0;
+// 	unsigned int curid =0, cur_vid = 0;
+// 	int dataType = 0;
+// 	uint64_t pts = 0, pts2 = 0;
+// 	int isOverwriteBackup = 0;
+// 	int lreadpos = 0;
+
+//     if (!p || user->pool == NK_MB_INVALID_HANDLE) {
+//         return NK_MB_INVALID_HANDLE;
+//     }
+
+// 	pBufStart = p->_buf;
+// 	pBufEnd = p->_buf + p->_bufsize;
+//     int rt = NK_MB_NO_BUFFER;
+//     /*
+//     while (1) {
+//         lreadpos = p->_readpos[index];
+//         PBUFHDR lhdr = NULL;
+
+// 	; II
+// 		 if (bNeedIFrame && p->_overwriteread[index] && p->_keySize[0] <= 0) {
+// 		 	MEDIABUF_DEBUG("%s uid=%d no data2", p->_name, index);
+// 		 	rt = NK_MB_NO_BUFFER;
+//             break;
+//         }*/
+	   
+//    while(1) {
+//     lreadpos = p->_readpos[index];
+//     PBUFHDR lhdr = NULL;
+
+//     if (bNeedIFrame && p->_overwriteread[index] && p->_keySize[0] <= 0) {
+//         MEDIABUF_DEBUG("%s uid=%d no data2", p->_name, index);
+//         rt = NK_MB_NO_BUFFER;
+		
+//         break;
+//     }
+//     // no other logic, no loop continuation condition or state update
+
+
+// 		/**/
+// 		if (lreadpos == p->_writepos) {
+// 			//err = 1;
+// 			MEDIABUF_DEBUG("%s uid=%d no data", p->_name, index);
+// 			rt = NK_MB_NO_BUFFER;
+// 			break;
+// 		}
+
+// 		//MEDIABUF_DEBUG("id(%d,%d) magic:0x%x overwrite:%d", lhdr->_id, p->_readposId[index], lhdr->_flag, p->_overwriteread[index]);
+// 		isOverwriteBackup = p->_overwriteread[index];
+// 		if (p->_overwriteread[index]) {
+//             MEDIABUF_DEBUG("R found overwrite(%d, MB@%d!", p->_overwriteread[index], index);
+
+// 			lreadpos = _GetReadPositionWhenOverwrite(user, &nextpos, bNeedIFrame);
+
+// 			if(lreadpos == -1)
+// 			{
+// 				break;
+// 			}
+//         }
+// 		else
+// 		{
+
+// 			if (p->_readposNext[index] == -1)
+// 			{
+// 				lhdr = (PBUFHDR) (p->_buf + lreadpos);
+// 				if (lhdr->_flag == _MB_ENTRY_MAGIC) {
+// 					if (lhdr->_nextpos == -1)
+// 					{
+// 						MEDIABUF_DEBUG("%s uid=%d no data3", p->_name, index);
+// 						rt = NK_MB_NO_BUFFER;
+// 						break; /* , */
+// 					}
+// 					lreadpos = lhdr->_nextpos;
+// 				} else {
+// 					err = -11;
+// 					goto __fail_exit;
+// 				}
+// 			}
+// 			else {
+// 				lreadpos = p->_readposNext[index];
+// 			}
+// 		}
+
+// 		lhdr = (PBUFHDR) (p->_buf + lreadpos);
+
+// #if 0
+// 		if (p->_readlock2[index] == 0)	{ /**/
+// 			if (lreadpos != p->_readpos[index]) /*readpos*/
+// 			{
+// 				//AtomicSwap(lreadpos, &p->_readpos[index], p->_readpos[index]);
+// 				AtomicSwap(lreadpos, &p->_readposNext[index], p->_readposNext[index]);
+// 				p->_overwriteread[index] = 0;
+// 				unlockRead(user);
+// 				lockRead(user, 1);
+// 			}
+
+// 		}
+// #endif
+
+// 		checkAlignment(lreadpos);
+// 		/**/
+//         if (lhdr->_flag != _MB_ENTRY_MAGIC
+// 			|| ((unsigned char *)lhdr < pBufStart || (unsigned char *)lhdr >= pBufEnd)
+// 			|| ((p->_readcount[index] > 0) && (p->_readposId[index] >= lhdr->_id || lhdr->_id >= p->_writeposId) && (p->syncType[index] != MEDIABUF_SYNC2_BUF_START))
+// 			|| (lhdr->_buflen >= p->_bufsize)) {
+// 			if ((unsigned char *)lhdr < pBufStart || (unsigned char *)lhdr >= pBufEnd) {
+// 				MEDIABUF_TRACE("%s.................Error Pos, uid=%d!", p->_name, index);
+// 			}
+// 			if (lhdr->_flag != _MB_ENTRY_MAGIC)
+// 			{
+// 	            MEDIABUF_TRACE("%s---------Error Header, uid=%d readpos(%d) over:%d", p->_name, index, lreadpos, p->_overwriteread[index]);
+// 			}
+// 			if (p->_readposId[index] > lhdr->_id || lhdr->_id >= p->_writeposId)
+// 			{
+// 				MEDIABUF_TRACE("MB(%s) @ Read[%d] invalid(%u->%u) writeid:%u@%u", p->_name, index, p->_readposId[index],
+// 					lhdr->_id, p->_writeposId, p->_lastwritepos);
+// 			}
+// 			err = -2;
+// 			goto __fail_exit;
+//         }
+
+// 		/*buffer*/
+//         if ((pbuf2 != 0) && (*pReadsize < lhdr->_buflen)) {
+//             MEDIABUF_TRACE("ERROR: Buffer len too small %u/%u", *pReadsize, lhdr->_buflen);
+//             rt = NK_MB_TOO_SMALL;
+// 			//err = -3;
+//             break;
+//         }
+
+// 		/*264/265*/
+// 		if (p->_readposId[index] > 0 && (p->_readposId[index]+1) != lhdr->_id) {
+// 			MEDIABUF_TRACE("WARN %s R-UER:%d overwrite %u/%u(Lost:%u) readpos:%d type %u", p->_name, index, p->_readposId[index], lhdr->_id,
+// 				lhdr->_id - p->_readposId[index], lreadpos, lhdr->_buftype);
+// 			if (lhdr->_buftype == 0) {
+// 				err = -4;
+// 				goto __fail_exit;
+// 			}
+// 		}
+
+// 		if (bGetReadPos) /*   */
+// 		{
+// 			//printf("GetReadpos=%d\r\n", lreadpos);
+// 			rt = 0;
+// 			break;
+// 		}
+
+
+//         if(pReadsize) *pReadsize = lhdr->_buflen;
+//         if(pType) *pType = lhdr->_buftype;
+//         if(pTimestamp) *pTimestamp = lhdr->_timestamp;
+// 		pts = lhdr->_timestamp;
+// 		if (pbuf2)
+//         	memcpy(pbuf2,p->_buf+lreadpos+sizeof(_BUFHDR),lhdr->_buflen);
+// 		else
+//         	*buf = p->_buf + lreadpos + sizeof(_BUFHDR);
+// 		curid = lhdr->_id;
+// 		dataType = lhdr->_buftype;
+// 		cur_vid = lhdr->_vid;
+
+// 		if (nextpos == -1)
+// 		{
+// 			nextpos = lhdr->_nextpos;
+// 		}
+
+//         MEDIABUF_DEBUG("%s\t User:%d readpos:%d(~%u) readID=%u next:%d", p->_name, index, lreadpos,
+//                 lreadpos+sizeof(_BUFHDR)+lhdr->_buflen, lhdr->_id, nextpos);
+
+
+// 		if (nextpos == -1) /**/
+// 		{
+// 			pts2 = lhdr->_timestamp; /*2*/
+
+// 			if (pTimestamp2) /**/
+// 			{
+// 				rt = NK_MB_NO_BUFFER;
+// 				//err = -42;
+// 				break;
+// 			}
+// 		}
+// 		else {
+// 			if (!(nextpos >= 0 && nextpos < p->_bufsize))
+// 			{
+// 				err = -5;
+// 				goto __fail_exit;
+// 			}
+// 			if (nextpos % 4 != 0)
+// 			{
+// 				err = -6;
+// 				goto __fail_exit;
+// 			}
+// 			lhdr = (PBUFHDR) (p->_buf + nextpos);
+// 			if (lhdr->_flag != _MB_ENTRY_MAGIC)
+// 			{
+// 				err = -7;
+// 				goto __fail_exit;
+// 			}
+// 			nextid = lhdr->_id;
+// 			if (nextid >= p->_writeposId)
+// 			{
+// 				err = -8;
+// 				goto __fail_exit;
+// 			}
+
+// 			pts2 = lhdr->_timestamp;
+// 		}
+
+// 		if(pTimestamp2) *pTimestamp2 = pts2;
+
+// 		p->_readposId[index] = curid;
+// 		p->_readposVid[index] = cur_vid;
+//         AtomicSwap(lreadpos, &p->_readpos[index], p->_readpos[index]);
+//         AtomicInc(&p->_readcount[index]);
+// 		if (dataType < NK_MB_FT_AUDIO) p->_readVcount[index]++;
+//         AtomicSwap(nextpos, &p->_readposNext[index], p->_readposNext[index]);
+
+// 		p->_overwriteread[index] = 0;
+
+// 		if (p->on_entry_out && pReadsize && (pbuf2 || (buf && *buf))) p->on_entry_out(p->_name, pbuf2 ? pbuf2 : *buf, *pReadsize, 0);
+// 		//MEDIABUF_DEBUG("mb:%s uid=%d pos:%u readid:%u retok", p->_name, index, p->_readpos[index], p->_readposId[index]);
+
+// 		p->_lastReadPts[index] = pts;
+// 		if (dataType == NK_MB_FT_IFRAME)
+// 		{
+// 			p->_readLastKeyId[index] = curid;
+// 		}
+
+// 		p->_currentReadId[index] = curid;
+//         //rt = NK_MB_SUCCESS;
+// #if 0
+//         rt = (p->_writingPts - pts); /* us*/
+// 		if(rt > 100000000ULL) {
+// 			rt = 100000000ULL;
+// 		}
+// #endif
+// #if 1
+// 		/*  */
+// 		rt = p->_writeposId - 1 - curid;
+// #endif
+//         break;
+//     }
+// 	//MEDIABUF_DEBUG("mb:%s uid=%d readid:%u ret=%d", p->_name, index, p->_readposId[index], rt);
+// 	if (p->_readlock2[index] && p->_lock)
+// 	{
+// 		//MEDIABUF_TRACE("mb:%s uid=%d unlock", p->_name, index);
+// 		p->_readlock2[index] = 0;
+// 		RWLOCK_UNLOCK(p->_lock);
+// 	}
+
+// 	if (bGetReadPos && rt >= 0) /*   */
+// 	{
+// 		return lreadpos;
+// 	}
+
+//     return rt;
+
+// __fail_exit:
+// 	p->_currentReadId[index] = -1;
+// 	p->_overwriteread[index] = 1;
+// 	if (p->_readlock2[index]  && p->_lock)
+// 	{
+// 		//MEDIABUF_TRACE("mb:%s uid=%d unlock", p->_name, index);
+// 		p->_readlock2[index] = 0;
+// 		RWLOCK_UNLOCK(p->_lock);
+// 	}
+// 	MEDIABUF_DEBUG("mb:%s uid=%d readid:%u err=%d read failed", p->_name, index, p->_readposId[index], err);
+// //	if (err <= -5) {
+// 		/* next is dirty, but current is ok */
+// //		return NK_MB_INVALID_HANDLE;
+// //	} else
+// 		return NK_MB_INVALID_HANDLE;
+
+// }
 
 static int _ReadBuffer2(lpMB_USER user, bool bGetReadPos, unsigned char **buf, unsigned char *pbuf2, unsigned int *pReadsize,
 	int *pType, uint64_t *pTimestamp, uint64_t *pTimestamp2)

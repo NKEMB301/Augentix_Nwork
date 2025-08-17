@@ -10,6 +10,8 @@
 /* local includes */
 #include "inifile.h"
 
+#define TEMP_MAX_LEN 256
+
 /* Global Variables */
 
 //struct ENTRY *Entry = NULL;
@@ -34,15 +36,15 @@ struct ENTRY *MakeNewEntry (lpINI_PARSER thiz);
 void delblank(char *lstr)
 {
   int i, len;
-  for(i=strlen(lstr)-1;i>=0;i--)
+  for(i=strnlen(lstr, TEMP_MAX_LEN)-1;i>=0;i--)
     if(*(lstr+i)==' ')
       *(lstr+i)='\0';
     else
       break;
-  for(i=0;i<strlen(lstr);i++)
+  for(i=0;i<strnlen(lstr, TEMP_MAX_LEN);i++)
     if(*(lstr+i)!=' ')
       break;
-  len=strlen((lstr+i));
+  len = strnlen(lstr + i, TEMP_MAX_LEN);
   while(len-->0)
   {
 	*lstr=*(lstr+i);
@@ -102,7 +104,7 @@ static char xdigit2asc(char xdigi)
  *         operation!
  *
  *========================================================================*/
-static lpINI_PARSER create_inifile();
+/*static lpINI_PARSER create_inifile();
 
 lpINI_PARSER
 OpenIniFile (INI_CSTR_t FileName)
@@ -151,7 +153,7 @@ OpenIniFile (INI_CSTR_t FileName)
 		}
 
 #ifdef INI_REMOVE_CR
-      	Len = strlen(str);
+      	Len = strnlen(str, sizeof(str));
 		if ( Len > 0 )
 		{
         	if ( str[Len-1] == '\r' )
@@ -163,7 +165,7 @@ OpenIniFile (INI_CSTR_t FileName)
 
 		delblank(str);
 
-		pEntry->Text = (char *) malloc (strlen (str) + 1);
+		pEntry->Text = (char *) malloc (strnlen(str, sizeof(str)) + 1);
 		if (pEntry->Text == NULL)
 		{
 			printf("Get Text Fail!\n");
@@ -172,13 +174,13 @@ OpenIniFile (INI_CSTR_t FileName)
 			return NULL;
 		}
 		//printf("%s\n",str);
-		snprintf(pEntry->Text, strlen(str) + 1, "%s", str);
+		snprintf(pEntry->Text, strnlen(str, sizeof(str)) + 1, "%s", str);
 		pstr = strchr (str, ';');
 		if (pstr != NULL)
 		{
 			*pstr = 0;
-		}			/* Cut all comments */
-		if ((strstr (str, "[") > 0) && (strstr (str, "]") > 0))	/* Is Section */
+		}			
+		if ((strstr (str, "[") > 0) && (strstr (str, "]") > 0))	
 		{
 			pEntry->Type = tpSECTION;
 		}
@@ -200,6 +202,111 @@ OpenIniFile (INI_CSTR_t FileName)
   //printf("End Open File!%d\n",true);
 	return thiz;
 }
+*/
+
+static lpINI_PARSER create_inifile();
+
+lpINI_PARSER OpenIniFile(INI_CSTR_t FileName)
+{
+    char str[255];
+    char *pstr;
+    struct ENTRY *pEntry;
+    int Len;
+    lpINI_PARSER thiz = create_inifile();
+
+    if (!thiz)
+    {
+        return NULL;
+    }
+
+    FreeAllMem(thiz);
+
+    if (FileName == NULL)
+    {
+        printf("FileName is NULL\n");
+        free(thiz);
+        return NULL;
+    }
+
+    if ((thiz->inifile = fopen(FileName, "r")) == NULL)
+    {
+        printf("Error open File: %s\n", FileName);
+        free(thiz);
+        return NULL;
+    }
+
+    while (fgets(str, 255, thiz->inifile) != NULL)
+    {
+        pstr = strchr(str, '\n');
+        if (pstr != NULL)
+        {
+            *pstr = 0;
+        }
+
+        pEntry = MakeNewEntry(thiz);
+        if (pEntry == NULL)
+        {
+            printf("Get Entry Fail!\n");
+            fclose(thiz->inifile);
+            free(thiz);
+            return NULL;
+        }
+
+#ifdef INI_REMOVE_CR
+        Len = strnlen(str, sizeof(str));
+        if (Len > 0 && str[Len - 1] == '\r')
+        {
+            str[Len - 1] = '\0';
+        }
+#endif
+
+        delblank(str);
+
+        pEntry->Text = (char *)malloc(strnlen(str, sizeof(str)) + 1);
+        if (pEntry->Text == NULL)
+        {
+            printf("Get Text Fail!\n");
+            // Clean up the just-created pEntry before exiting
+            free(pEntry);
+            FreeAllMem(thiz);
+            free(thiz);
+            return NULL;
+        }
+
+        snprintf(pEntry->Text, strnlen(str, sizeof(str)) + 1, "%s", str);
+
+        pstr = strchr(str, ';');
+        if (pstr != NULL)
+        {
+            *pstr = 0;
+        } // Cut comments
+
+        if (strstr(str, "[") > 0 && strstr(str, "]") > 0)
+        {
+            pEntry->Type = tpSECTION;
+        }
+        else
+        {
+            if (strstr(str, "=") > 0)
+            {
+                pEntry->Type = tpKEYVALUE;
+            }
+            else
+            {
+                pEntry->Type = tpCOMMENT;
+            }
+        }
+
+        thiz->cur_entry = pEntry;
+    }
+
+    fclose(thiz->inifile);
+    thiz->inifile = NULL;
+
+    return thiz;
+}
+
+
 
 /*=========================================================================
  *
@@ -283,9 +390,9 @@ write_text (lpINI_PARSER thiz, INI_CSTR_t Section, INI_CSTR_t pKey, INI_CSTR_t V
 	{
 		snprintf (Str, sizeof(Str), "%s=%s%s", List.KeyText, Value, List.Comment);
 		FreeMem (List.pKey->Text);
-		if ((List.pKey->Text = (char *) malloc (strlen (Str) + 1)))
+		if ((List.pKey->Text = (char *) malloc (strnlen(Str, sizeof(Str)) + 1)))
 		{
-			snprintf(List.pKey->Text, strlen(Str) + 1, "%s", Str);
+			snprintf(List.pKey->Text, strnlen(Str, sizeof(Str)) + 1, "%s", Str);
 		}
 	}
 	else
@@ -402,7 +509,7 @@ read_binary(lpINI_PARSER thiz, INI_CSTR_t section, INI_CSTR_t key, INI_BIN_t buf
 	char *ptr_buf = (char*)buf;
 	ssize_t bin_len = -1;
 	if(text_buf == read_text(thiz, section, key, NULL, text_buf, text_len)){
-		for(i = 0; i < strlen(text_buf) - 1; ++i){
+		for(i = 0; i < strnlen(text_buf, TEMP_MAX_LEN) - 1; ++i){
 			char asc_msb = text_buf[i * 2];
 			char asc_lsb = text_buf[i * 2 + 1];
 			if(isxdigit(asc_msb) && isxdigit(asc_lsb)){
@@ -436,13 +543,25 @@ read_bool (lpINI_PARSER thiz, INI_CSTR_t section, INI_CSTR_t key, bool def_val)
 //=========================================================================
 //   read_int : Reads a integer from the ini file
 //=========================================================================
-int
-read_int (lpINI_PARSER thiz, INI_CSTR_t section, INI_CSTR_t key, int def_val)
+int 
+read_int(lpINI_PARSER thiz, INI_CSTR_t section, INI_CSTR_t key, int def_val)
 {
-	char val[32] = {""};
-	char buf[32] = {""};
-	snprintf(val, sizeof(val), "%d", def_val);
-	return (atoi(read_text (thiz, section, key, val, buf, sizeof(buf))));
+    char val[32] = {""};
+    char buf[32] = {""};
+    char *endptr;
+    long result;
+
+    snprintf(val, sizeof(val), "%d", def_val);
+    char *str = read_text(thiz, section, key, val, buf, sizeof(buf));
+
+    result = strtol(str, &endptr, 10);
+    if (*endptr == '\0') {
+        // Successful conversion
+        return (int)result;
+    } else {
+        // Conversion failed, return default value
+        return def_val;
+    }
 }
 
 //=========================================================================
@@ -451,12 +570,21 @@ read_int (lpINI_PARSER thiz, INI_CSTR_t section, INI_CSTR_t key, int def_val)
 double
 read_float(lpINI_PARSER thiz, INI_CSTR_t section, INI_CSTR_t key, double def_val)
 {
-	char val[64] = {""};
-	char buf[64] = {""};
-	double ret = 0.0;
-	snprintf (val, sizeof(val), "%1.10lE", def_val);
-	sscanf(read_text (thiz, section, key, val, buf, sizeof(buf)), "%lE", &ret);
-	return ret;
+    char val[64] = {""};
+    char buf[64] = {""};
+    double ret = 0.0;
+    char *endptr = NULL;
+
+    snprintf(val, sizeof(val), "%1.10lE", def_val);
+    const char *text = read_text(thiz, section, key, val, buf, sizeof(buf));
+    ret = strtod(text, &endptr);
+
+    // If no conversion happened, use def_val
+    if (endptr == text)
+    {
+        ret = def_val;
+    }
+    return ret;
 }
 
 
@@ -651,13 +779,13 @@ AddItem (lpINI_PARSER thiz, char Type, INI_CSTR_t Text)
 		return FALSE;
     }
 	pEntry->Type = Type;
-	pEntry->Text = (char *) malloc (strlen (Text) + 1);
+	pEntry->Text = (char *) malloc (strnlen(Text, TEMP_MAX_LEN) + 1);
 	if (pEntry->Text == NULL)
     {
 		free (pEntry);
 		return FALSE;
     }
-	snprintf(pEntry->Text, strlen(Text) + 1, "%s", Text);
+	snprintf(pEntry->Text, strnlen(Text, TEMP_MAX_LEN) + 1, "%s", Text);
 	pEntry->pNext = NULL;
 	if (thiz->cur_entry != NULL)
     {
@@ -687,13 +815,13 @@ AddItemAt (struct ENTRY * EntryAt, char Mode, INI_CSTR_t Text)
     {
 		return FALSE;
     }
-	pNewEntry->Text = (char *) malloc (strlen (Text) + 1);
+	pNewEntry->Text = (char *) malloc (strnlen (Text, TEMP_MAX_LEN) + 1);
 	if (pNewEntry->Text == NULL)
     {
 		free (pNewEntry);
 		return FALSE;
     }
-	snprintf(pNewEntry->Text, strlen(Text) + 1, "%s", Text);
+	snprintf(pNewEntry->Text, strnlen(Text, TEMP_MAX_LEN) + 1, "%s", Text);
 	if (EntryAt->pNext == NULL)	/* No following nodes. */
     {
 		EntryAt->pNext = pNewEntry;

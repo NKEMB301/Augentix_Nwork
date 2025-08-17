@@ -7,6 +7,8 @@
 #include <ctype.h>
 #include "firmware_crypt.h"
 
+#define MD5_STRING_MAX 256
+
 #define FIRMWARE_MD5_CHECK_TAG "MD5 CHECK PASSED QC LAW!"
 NK_Int version_compare(FwVersion_t higher, FwVersion_t lower)
 {
@@ -133,7 +135,7 @@ NK_Int upgarde_check(NK_PVoid pBufFile, NK_UInt32 nFileSize, NK_PChar strSoc, NK
 
 	NK_INFO("2 md5sum=%s,p_md5=%s \n",md5sum,p_md5);
 	if( 0 == strcmp(md5sum, p_md5) &&
-		strlen(md5sum) == strlen(p_md5))
+		strnlen(md5sum, sizeof(md5sum)) == strnlen(p_md5, MD5_STRING_MAX))
 	{
 		// passed
 		// has been check
@@ -364,6 +366,7 @@ static int mtd_part_init(void)
     int ret = -1;
     FILE* fid = NULL;
     char buffer[128] = {0x00};
+    char *saveptr = NULL;  
 
     mtd_part_num = 0;
     memset((void*)mtd_part, 0x00, sizeof(mtd_part));
@@ -379,11 +382,44 @@ static int mtd_part_init(void)
             char iname[16] = {0x00};
             char isize[16] = {'0', 'x'};
             char iesize[16] = {'0', 'x'};
-            if (sscanf(buffer, "%15s %13s %13s %15s",  idev, &isize[2], &iesize[2], iname) == 4)
+            char *p = buffer;
+            char *token;
+            int field = 0;
+
+            while ((token = strtok_r(field == 0 ? p : NULL, " \t\n", &saveptr)) != NULL)
+            {
+                if (field == 0)
+                {
+                    strncpy(idev, token, sizeof(idev) - 1);
+                    idev[sizeof(idev) - 1] = '\0';
+                }
+                else if (field == 1)
+                {
+                    strncpy(&isize[2], token, sizeof(isize) - 3);
+                    isize[sizeof(isize) - 1] = '\0';
+                }
+                else if (field == 2)
+                {
+                    strncpy(&iesize[2], token, sizeof(iesize) - 3);
+                    iesize[sizeof(iesize) - 1] = '\0';
+                }
+                else if (field == 3)
+                {
+                    strncpy(iname, token, sizeof(iname) - 1);
+                    iname[sizeof(iname) - 1] = '\0';
+                }
+                else
+                {
+                    break;
+                }
+                field++;
+            }
+
+            if (field == 4)
             {
                 int tmp = -1;
-                idev[strlen(idev) - 1] = '\0';
-                iname[strlen(iname) - 1] = '\0';
+                idev[strnlen(idev, sizeof(idev)) - 1] = '\0';
+                iname[strnlen(iname, sizeof(iname)) - 1] = '\0';
                 tmp = simple_atoi(idev);
                 if (tmp >= 0)
                 {
@@ -1147,8 +1183,8 @@ static int Upgarde_Flash(psfFWFLASH pfFlash, FwHeader_t *header, pstUPGARDE pUpg
 #endif
 
 #if (defined(SUPPORT_FAST_BOOT) && defined(ENV_CHECK_ADDR))
-		// Handle environment/bootloader flag blocks
-		if(strncmp(pBlock->name, szFlagBlkName, strlen(szFlagBlkName)) == 0)
+		//env FLAGenv FLAG uboot
+		if(strncmp(pBlock->name, szFlagBlkName, strnlen(szFlagBlkName, sizeof(szFlagBlkName))) == 0)
 		{
 			envBlock = pBlock->flash;
 			envBlockOffset = pBlock->flash_offset;
@@ -1243,7 +1279,7 @@ firmware_program_err:
 
 #endif
 
-void* Upgarde_flashThread(void * lParam)
+/*void* Upgarde_flashThread(void * lParam)
 {
 	NK_Int i = 0;
 	NK_Int nRet = 0;
@@ -1273,7 +1309,9 @@ void* Upgarde_flashThread(void * lParam)
 
 	NK_UInt32 nWriteSize = 0;
 	NK_Int 	  nWriteCur = 0;
-	
+        
+
+
 #ifdef SUPPORT_ENCRYPTED_ROM
 	memset(&header, 0 , sizeof(FwHeader_encrypt_t));
 	memcpy(&header, pFileBuf, sizeof(FwHeader_encrypt_t));
@@ -1298,11 +1336,15 @@ void* Upgarde_flashThread(void * lParam)
 		}
 
 		nTotal = nFlashSize + nDataSize;
+		if (nTotal == 0) {
+ 		   pUpgarde->nRate = 0;  
+		}
+		else {
 		pfFlash->setRate(nTotal,FLASH_WriteRate);
 
 		pUpgarde->nWriteSize = nWriteSize;
 		pUpgarde->nRate = (nWriteSize * 100) / nTotal;
-
+		}
 		////FLASH
 #ifdef SUPPORT_UPGRADE_BACKUP
 		Upgarde_backupFlash(pfFlash, &header, pUpgarde);
@@ -1317,7 +1359,102 @@ ERROR:
 		APIS_THR_Destory(phThread);
 		phThread = NK_Nil;
 		return NK_Nil;
+}*/
+
+void* Upgarde_flashThread(void * lParam)
+{
+    NK_Int i = 0;
+    NK_Int nRet = 0;
+
+    NK_UInt32 nTotal = 0;
+    NK_UInt32 nFlashSize = 0;
+    NK_UInt32 nDataSize = 0;
+
+#ifdef SUPPORT_ENCRYPTED_ROM
+    FwHeader_encrypt_t header;
+#else
+    FwHeader_t header;
+#endif
+
+    psfFWFLASH pfFlash = GetInstFwFlash();
+    HTHREAD phThread = (HTHREAD)lParam;
+
+    // Initialize to NK_Nil to avoid maybe-uninitialized warning
+    pstUPGARDE pUpgarde = NK_Nil;
+
+    // Check phThread before using
+    if (phThread == NK_Nil) {
+        NK_ERROR("ERROR: phThread is NULL\n");
+        goto ERROR;
+    }
+
+    NK_PVoid pUserCtx = APIS_THR_GetUserCtx(phThread);
+    if (pUserCtx == NK_Nil) {
+        NK_ERROR("ERROR: pUserCtx is NULL\n");
+        goto ERROR;
+    }
+
+    pUpgarde = (pstUPGARDE)pUserCtx;
+    if (pUpgarde == NK_Nil) {
+        NK_ERROR("ERROR: pUpgarde is NULL\n");
+        goto ERROR;
+    }
+
+    NK_PVoid pFileBuf = pUpgarde->pFileBuf;
+    NK_UInt32 nFileSize = pUpgarde->nFileSize;
+
+    NK_UInt32 nWriteSize = 0;
+    NK_Int    nWriteCur = 0;
+
+#ifdef SUPPORT_ENCRYPTED_ROM
+    memset(&header, 0, sizeof(FwHeader_encrypt_t));
+    memcpy(&header, pFileBuf, sizeof(FwHeader_encrypt_t));
+#else
+    memset(&header, 0, sizeof(FwHeader_t));
+    memcpy(&header, pFileBuf, sizeof(FwHeader_t));
+#endif
+
+    for (i = 0; i < header.block_cnt && pUpgarde->trigger; i++) {
+        if (0 == strcmp(header.block[i].name, MCU_BOLCK_NAME)) {
+            nDataSize += header.block[i].data_size;
+            continue;
+        }
+        nFlashSize += pfFlash->getSize(header.block[i].flash);
+        nDataSize += header.block[i].data_size;
+    }
+
+    nTotal = nFlashSize + nDataSize;
+
+    if (nTotal == 0) {
+        pUpgarde->nRate = 0;
+    } else {
+        pfFlash->setRate(nTotal, FLASH_WriteRate);
+        pUpgarde->nWriteSize = nWriteSize;
+        pUpgarde->nRate = (nWriteSize * 100) / nTotal;
+    }
+
+#ifdef SUPPORT_UPGRADE_BACKUP
+    Upgarde_backupFlash(pfFlash, &header, pUpgarde);
+#else
+    Upgarde_Flash(pfFlash, &header, pUpgarde);
+#endif
+
+ERROR:
+    if (pUpgarde != NK_Nil) {
+        pUpgarde->nRate = 100;
+    }
+
+    NK_ERROR("upgarde flash thread ------------ok! \n");
+
+    if (phThread != NK_Nil) {
+        APIS_THR_Cancel(phThread);
+        APIS_THR_Destory(phThread);
+        phThread = NK_Nil;
+    }
+
+    return NK_Nil;
 }
+
 
 NK_Int upgarde_GetRatePtk()
 {

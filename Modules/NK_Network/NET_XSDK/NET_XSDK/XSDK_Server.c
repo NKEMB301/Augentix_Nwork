@@ -52,7 +52,7 @@ NK_Int SERVER_Init(pstXSDKSERVER phServer)
 	{
 		return NK_FALSE;
 	}
-	if(strlen(phServer->CreateFuncName) > 0)
+	if(strnlen(phServer->CreateFuncName, sizeof(phServer->CreateFuncName)) > 0)
 	{
 		// RTLD_LAZY, RTLD_GLOBAL,RTLD_LOCAL,RTLD_DEEPBIND
 		phServer->hDynamic = dlopen(phServer->LibPath, RTLD_NOW );
@@ -117,7 +117,7 @@ NK_Int SERVER_Exit(pstXSDKSERVER phServer)
 	{
 		return NK_FALSE;
 	}
-	if(strlen(phServer->DestroyFuncName) > 0 && phServer->hDynamic)
+	if(strnlen(phServer->DestroyFuncName, sizeof(phServer->DestroyFuncName)) > 0 && phServer->hDynamic)
 	{
 		phServer->pDestroyFunc = (XSDK_DESTROY)dlsym(phServer->hDynamic, phServer->DestroyFuncName);
 	}
@@ -146,7 +146,7 @@ NK_Int SERVER_Start(pstXSDKSERVER phServer, enXSDKOPTTYPE enOptType)
 	{
 		return NK_FALSE;
 	}
-	if(strlen(phServer->StartFuncName) > 0 && phServer->hDynamic)
+	if(strnlen(phServer->StartFuncName, sizeof(phServer->StartFuncName)) > 0 && phServer->hDynamic)
 	{
 		////StartFuncName 
 		phServer->pStartFunc = (XSDK_START)dlsym(phServer->hDynamic, phServer->StartFuncName);
@@ -170,7 +170,7 @@ NK_Int SERVER_Stop(pstXSDKSERVER phServer,enXSDKOPTTYPE enOptType)
 	{
 		return NK_FALSE;
 	}
-	if(strlen(phServer->StopFuncName) > 0 && phServer->hDynamic)
+	if(strnlen(phServer->StopFuncName, sizeof(phServer->StopFuncName)) > 0 && phServer->hDynamic)
 	{
 		////StopFuncName 
 		phServer->pStopFunc = (XSDK_STOP)dlsym(phServer->hDynamic, phServer->StopFuncName);
@@ -195,7 +195,7 @@ NK_Int SERVER_SetParam(pstXSDKSERVER phServer, NK_Int nOptType, NK_PVoid lParam,
 	{
 		return NK_FALSE;
 	}
-	if(strlen(phServer->SetFuncName) > 0 && phServer->hDynamic)
+	if(strnlen(phServer->SetFuncName, sizeof(phServer->SetFuncName)) > 0 && phServer->hDynamic)
 	{
 		//// SetFuncName 
 		phServer->pSetFunc = (XSDK_SETPARAM)dlsym(phServer->hDynamic, phServer->SetFuncName);

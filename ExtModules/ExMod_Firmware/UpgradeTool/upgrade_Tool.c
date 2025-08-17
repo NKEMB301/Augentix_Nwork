@@ -16,6 +16,8 @@
 ////2 
 //// nk_upgarde file path
 
+#define STRMO_MAX_LEN 256
+
 static void saveMetadataUgMarkerStep0()
 {
 	///  nk_update.sh  /usr 
@@ -74,7 +76,7 @@ int upgrade_write_rate(char* strFile, int nRate)
 	memset(str,0,sizeof(str));
 	nWriteRate = (100 < nRate) ? 100 : nRate;
 	snprintf(str,sizeof(str),"%d",nWriteRate);
-	nLen = strlen(str);
+	nLen = strnlen(str, sizeof(str));
 	fwrite(str,sizeof(char),nLen,fp);
 	fclose(fp);
 	return 0;
@@ -111,7 +113,7 @@ struct direct_trans_buffer_req{
 	NK_Char szStrId[12] = "66";
 	NK_Char szStrLen[12] = {0};
 	snprintf(szStrLen, sizeof(szStrLen), "%u", nWifiPackSize);
-	nWifiDrvPackSize = strlen(CMD_TRANS_DATA_STR) + 1 + TLV_HDR_LEN + strlen(szStrId) + TLV_HDR_LEN + strlen(szStrLen) + nWifiPackSize;
+	nWifiDrvPackSize = (sizeof(CMD_TRANS_DATA_STR) - 1) + 1 + TLV_HDR_LEN + strnlen(szStrId, sizeof(szStrId)) + TLV_HDR_LEN + strnlen(szStrLen, sizeof(szStrLen)) + nWifiPackSize;
 
 	NK_Char * pWifiDevPackTmp = NK_Nil;
 	NK_Char * pWifiDevPack = malloc(nWifiDrvPackSize);
@@ -122,14 +124,14 @@ struct direct_trans_buffer_req{
 	}
 	pWifiDevPackTmp = pWifiDevPack;
 	memset(pWifiDevPack , 0 , nWifiDrvPackSize);
-	memcpy(pWifiDevPackTmp , CMD_TRANS_DATA_STR , strlen(CMD_TRANS_DATA_STR));
-	pWifiDevPackTmp += strlen(CMD_TRANS_DATA_STR);
+	memcpy(pWifiDevPackTmp , CMD_TRANS_DATA_STR , (sizeof(CMD_TRANS_DATA_STR) - 1));
+	pWifiDevPackTmp += (sizeof(CMD_TRANS_DATA_STR) - 1);
 
-	snprintf(pWifiDevPackTmp , nWifiDrvPackSize, "%02x%02zx%s" , 0 , strlen(szStrId), szStrId);
-	pWifiDevPackTmp += TLV_HDR_LEN + strlen(szStrId);
+	snprintf(pWifiDevPackTmp , nWifiDrvPackSize, "%02x%02zx%s" , 0 , strnlen(szStrId, sizeof(szStrId)), szStrId);
+	pWifiDevPackTmp += TLV_HDR_LEN + strnlen(szStrId, sizeof(szStrId));
 
-	snprintf(pWifiDevPackTmp , nWifiDrvPackSize, "%02x%02zx%s" , 1 , strlen(szStrLen), szStrLen);
-	pWifiDevPackTmp += TLV_HDR_LEN + strlen(szStrLen);
+	snprintf(pWifiDevPackTmp , nWifiDrvPackSize, "%02x%02zx%s" , 1 , strnlen(szStrLen, sizeof(szStrLen)), szStrLen);
+	pWifiDevPackTmp += TLV_HDR_LEN + strnlen(szStrLen, sizeof(szStrLen));
 
 	memcpy(pWifiDevPackTmp , pWifiPack , nWifiPackSize);
 
@@ -202,7 +204,7 @@ typedef struct
 	snprintf(ifr.ifr_name, sizeof(ifr.ifr_name), "wlan0");
 
 	snprintf(szStrLen, sizeof(szStrLen), "%u", nWifiPackSize);
-	nWifiDrvPackSize = strlen(CMD_TRANS_DATA_STR) + 1 + TLV_HDR_LEN + strlen(szStrId) + TLV_HDR_LEN + strlen(szStrLen) + nWifiPackSize;
+	nWifiDrvPackSize = (sizeof(CMD_TRANS_DATA_STR) - 1) + 1 + TLV_HDR_LEN + strnlen(szStrId, sizeof(szStrId)) + TLV_HDR_LEN + strnlen(szStrLen, sizeof(szStrLen)) + nWifiPackSize;
 	szCmd = malloc(nWifiDrvPackSize);
 	if (NK_Nil == szCmd)
 	{
@@ -214,14 +216,14 @@ typedef struct
 	if(szTmp != NULL)
 	{
 		memset(szTmp, 0, nWifiDrvPackSize);
-		memcpy(szTmp, CMD_TRANS_DATA_STR, strlen(CMD_TRANS_DATA_STR));
-		szTmp += strlen(CMD_TRANS_DATA_STR);
+		memcpy(szTmp, CMD_TRANS_DATA_STR, (sizeof(CMD_TRANS_DATA_STR) - 1));
+		szTmp += (sizeof(CMD_TRANS_DATA_STR) - 1);
 
-		snprintf(szTmp, nWifiDrvPackSize, "%02x%02zx%s", 0, strlen(szStrId), szStrId);
-		szTmp += TLV_HDR_LEN + strlen(szStrId);
+		snprintf(szTmp, nWifiDrvPackSize, "%02x%02zx%s", 0, strnlen(szStrId, sizeof(szStrId)), szStrId);
+		szTmp += TLV_HDR_LEN + strnlen(szStrId, sizeof(szStrId));
 
-		snprintf(szTmp, nWifiDrvPackSize, "%02x%02zx%s", 1, strlen(szStrLen), szStrLen);
-		szTmp += TLV_HDR_LEN + strlen(szStrLen);
+		snprintf(szTmp, nWifiDrvPackSize, "%02x%02zx%s", 1, strnlen(szStrLen, sizeof(szStrLen)), szStrLen);
+		szTmp += TLV_HDR_LEN + strnlen(szStrLen, sizeof(szStrLen));
 
 		memcpy(szTmp, pWifiPack , nWifiPackSize);
 
@@ -326,7 +328,7 @@ NK_Int upgrade_LPCM_Exit(NK_Char * strMoudel)
 {
 	NK_Int nRet = -1;
 
-	if(!strMoudel || 0 >= strlen(strMoudel))
+	if(!strMoudel || 0 >= strnlen(strMoudel, STRMO_MAX_LEN))
 	{
 		NK_TRACE("Moudel is NULL");
 		return -1;
@@ -379,7 +381,10 @@ int main(int argc,char *argv[])
 {
 	int bFileUpgarde = NK_FALSE;
 	int nFileRate = 0;
-	int nPort = atoi(argv[2]);
+	char *endptr2;
+	char *endptr3;
+	char *endptr4;
+    int nPort = (int)strtol(argv[2], &endptr2, 10);
 	NK_UInt32 nFileSize = 0;
 	int nMode = 0;
 	NK_Char strCmd[64] = {0};
@@ -404,8 +409,8 @@ int main(int argc,char *argv[])
 	if(0 == strcmp("file", argv[1]))
 	{
 		bFileUpgarde = NK_TRUE;
-		nPort = atoi(argv[2]);
-		nFileSize = atoi(argv[4]);
+		nPort = (int)strtol(argv[2], &endptr2, 10);
+		nFileSize = (int)strtol(argv[4], &endptr4, 10);
 		nMode = EN_UPARDE_MODE_N1_FILEREAD;
 
 		NK_INFO("file=%s,len=%lu \n", argv[3], nFileSize);
@@ -417,8 +422,8 @@ int main(int argc,char *argv[])
 	if(0 == strcmp("mmap", argv[1]))
 	{
 		bFileUpgarde = NK_TRUE;
-		nPort = atoi(argv[2]);
-		nFileSize = atoi(argv[4]);
+		nPort = (int)strtol(argv[2], &endptr2, 10);
+		nFileSize = (int)strtol(argv[4], &endptr4, 10);
 		nMode = EN_UPARDE_MODE_N1_FILEMMAP;
 
 		NK_INFO("file=%s,len=%lu \n", argv[3], nFileSize);
@@ -433,9 +438,9 @@ int main(int argc,char *argv[])
 		NK_Char phyMemMirror[32] = {0};
 
 		bFileUpgarde = NK_TRUE;
-		nPort = atoi(argv[2]);
-		phy_addr = atoi(argv[3]);
-		phy_size = atoi(argv[4]);
+		nPort = (int)strtol(argv[2], &endptr2, 10);
+		phy_addr = (int)strtol(argv[3], &endptr3, 10);
+		phy_size = (int)strtol(argv[4], &endptr4, 10);
 		snprintf(phyMemMirror, sizeof(phyMemMirror), argv[5]);
 		nMode = EN_UPARDE_MODE_N1_RAM;
 

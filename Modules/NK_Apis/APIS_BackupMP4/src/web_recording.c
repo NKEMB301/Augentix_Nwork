@@ -26,6 +26,7 @@
 #define kH_METH_GET                 (1<<1)
 
 #define RECV_TIMEOUT (2000 * 1000)
+#define TEMP_MAX_LEN 256
 
 enum
 {
@@ -135,7 +136,7 @@ __exit:
         snprintf(szOutJson, sizeof(szOutJson), response_format, error_code);
         if (sockTCP)
         {
-            __upload_data(sockTCP, szOutJson, strlen(szOutJson));
+            __upload_data(sockTCP, szOutJson, strnlen(szOutJson, sizeof(szOutJson)));
         }
     }
     if (NK_Nil != objReq){
@@ -278,7 +279,7 @@ static NK_Int __WEB_PROXY_LoadFile(LP_HTTP_CONTEXT session)
 	//
 	NK_Char *server_addr = NULL;
 	struct hostent* host_ent = NULL;
-	if(strlen(urlArgs.host) > 0)
+	if(strnlen(urlArgs.host, sizeof(urlArgs.host)) > 0)
 	{
 		host_ent = gethostbyname2(urlArgs.host, AF_INET);
 		if(!host_ent)
@@ -353,7 +354,7 @@ static NK_Int __WEB_RECORD_CancelDownload(LP_HTTP_CONTEXT session)
 
     snprintf(szOutJson, sizeof(szOutJson), response_format, error_code);
     if (0 != ret){
-        __upload_data(&sockTCP, szOutJson, strlen(szOutJson));
+        __upload_data(&sockTCP, szOutJson, strnlen(szOutJson, sizeof(szOutJson)));
     }
 
     return 0;
@@ -392,7 +393,45 @@ static NK_Int __WEB_RECORD_Streaming(LP_HTTP_CONTEXT session)
 	sockTCP->Socket.enableReuse(&sockTCP->Socket, NK_TRUE);
 
     NK_EXPECT_VERBOSE_JUMP(NK_Nil != session->request_header->query, __exit);
-    NK_EXPECT_VERBOSE_JUMP(2 == sscanf(szRecordSegment, "pb_%u_%u_ch0_0.flv", &startTime, &endTime), __exit);
+
+    // Replace sscanf with manual parsing
+    {
+        const char *p = szRecordSegment;
+        unsigned int values[2] = {0, 0};
+        int value_index = 0;
+
+        // Parse the expected pattern "pb_%u_%u_ch0_0.flv"
+        if (strncmp(p, "pb_", 3) == 0)
+        {
+            p += 3;
+            while (*p && value_index < 2)
+            {
+                char *endptr;
+                unsigned long val = strtoul(p, &endptr, 10);
+                if (p == endptr) break; // no conversion
+
+                values[value_index++] = (unsigned int)val;
+                p = endptr;
+
+                if (value_index == 1 && *p == '_') p++;  // skip underscore between numbers
+                else break;
+            }
+            if (value_index == 2 && strncmp(p, "_ch0_0.flv", 10) == 0)
+            {
+                startTime = values[0];
+                endTime = values[1];
+            }
+            else
+            {
+                goto __exit;
+            }
+        }
+        else
+        {
+            goto __exit;
+        }
+    }
+
     NK_INFO("web record streaming start(%u), end(%u)", startTime, endTime);
 
     ret = NK_FLV_Streaming(0, 0, startTime, endTime, FLV_MODE_PB, __upload_data, sockTCP);
@@ -400,7 +439,7 @@ static NK_Int __WEB_RECORD_Streaming(LP_HTTP_CONTEXT session)
 __exit:
     if (0 != ret){
         if (sockTCP){
-            __upload_data(sockTCP, error_code, strlen(error_code));
+            __upload_data(sockTCP, error_code, strnlen(error_code, sizeof(error_code)));
         }
     } else{
         //
@@ -414,7 +453,7 @@ __exit:
 static NK_Int __WEB_LIVE_Streaming(LP_HTTP_CONTEXT session)
 {
     NK_Int ret = -1;
-    NK_Int nChn = 0, nStream = 0, i = 0;
+    NK_Int nChn = 0, nStream = 0;
 //    ST_SOCKET_TCP sockTCP;
 
     NK_Char error_code[] = {
@@ -438,7 +477,42 @@ static NK_Int __WEB_LIVE_Streaming(LP_HTTP_CONTEXT session)
 
     NK_EXPECT_VERBOSE_JUMP(NK_Nil != session->request_header->query, __exit);
     NK_EXPECT_VERBOSE_JUMP(NK_Nil != session->request_header->uri, __exit);
-    NK_EXPECT_VERBOSE_JUMP(2 == sscanf(session->request_header->uri, "/flv/live_ch%d_%d.flv", &nChn, &nStream), __exit);
+
+    // Manual parse of "/flv/live_ch%d_%d.flv"
+    const char *p = session->request_header->uri;
+    nChn = 0;
+    nStream = 0;
+
+    // Check prefix
+    if (strncmp(p, "/flv/live_ch", 11) != 0)
+        goto __exit;
+    p += 11;
+
+    // Parse channel number
+    if (!(*p >= '0' && *p <= '9'))
+        goto __exit;
+    while (*p >= '0' && *p <= '9')
+    {
+        nChn = nChn * 10 + (*p - '0');
+        p++;
+    }
+
+    if (*p != '_')
+        goto __exit;
+    p++;
+
+    // Parse stream number
+    if (!(*p >= '0' && *p <= '9'))
+        goto __exit;
+    while (*p >= '0' && *p <= '9')
+    {
+        nStream = nStream * 10 + (*p - '0');
+        p++;
+    }
+
+    if (strncmp(p, ".flv", 4) != 0)
+        goto __exit;
+
     NK_INFO("web live streaming chn(%d), stream(%d)", nChn, nStream);
 
     ret = NK_FLV_Streaming(nChn, nStream, 0, 0, FLV_MODE_LIVE, __upload_data, sockTCP);
@@ -448,7 +522,7 @@ __exit:
 	{
         if (0 != ret)
         {
-            __upload_data(sockTCP, error_code, strlen(error_code));
+            __upload_data(sockTCP, error_code, strnlen(error_code, sizeof(error_code)));
         }
 		//sockTCP->Socket.close(&sockTCP->Socket);
 		//NK_Socket_Free((NK_Socket **)(&sockTCP));
@@ -483,7 +557,7 @@ NK_Int NK_WEB_RECORD_DownloadProgress(NK_Char *szInJson, NK_Char *szOutJson, NK_
 
     strOut = JSON_Print(Json_rsp);
     if (strOut){
-        *iOutSize = strlen(strOut);
+        *iOutSize = strnlen(strOut, TEMP_MAX_LEN);
         strncpy(szOutJson, strOut, *iOutSize);
         free(strOut);
     }
@@ -530,7 +604,7 @@ NK_Int NK_WEB_RECORD_GetPlayUrl(NK_Char *szInJson, NK_Char *szOutJson, NK_Size *
     } else if (EN_SYS_STATUS_WIRELESS_LINK_RUNNING == NK_CONFIG_GetStatus(SYS_STATUS_TYPE_WIRELESS_STATUS)){
         pNetTool->getipaddr("wlan0", szIpaddr);
     }
-    NK_EXPECT_VERBOSE_JUMP(strlen(szIpaddr) > 0 && 0 != strcmp(szIpaddr, "0.0.0.0"), __exit);
+    NK_EXPECT_VERBOSE_JUMP(strnlen(szIpaddr, sizeof(szIpaddr)) > 0 && 0 != strcmp(szIpaddr, "0.0.0.0"), __exit);
 
     snprintf(szUrl, sizeof(szUrl), "/flv/pb?pb_%ld_%ld_ch0_0.flv", start_time, end_time);
     JSON_AddStringToObject(stRspParameter, "url", szUrl);
@@ -543,7 +617,7 @@ NK_Int NK_WEB_RECORD_GetPlayUrl(NK_Char *szInJson, NK_Char *szOutJson, NK_Size *
 
     strOut = JSON_Print(Json_rsp);
     if (strOut){
-        *iOutSize = strlen(strOut);
+        *iOutSize = strnlen(strOut, TEMP_MAX_LEN);
         strncpy(szOutJson, strOut, *iOutSize);
         free(strOut);
     }
@@ -582,6 +656,7 @@ NK_Int NK_WEB_RECORD_Search(NK_Char *szInJson, NK_Char *szOutJson, NK_Size *iOut
     NK_LIST_S *lpStack = NK_Nil;
     FILE *fpDetail = NK_Nil;
     stNKTFPLAYFILE stPlayFile;
+    char *p;  // Declare once at top
 
     objReq = APIS_JSON_Parse(szInJson);
     NK_EXPECT_VERBOSE_RETURN_VAL(NK_Nil != objReq, -1);
@@ -601,16 +676,31 @@ NK_Int NK_WEB_RECORD_Search(NK_Char *szInJson, NK_Char *szOutJson, NK_Size *iOut
 
         //date
         JSON_GetStrItem(stParameter, "Date", szJsonData);
-        sscanf(szJsonData, "%d-%d-%d", &year, &month, &date);
+        p = szJsonData;
+        year = strtol(p, &p, 10);
+        if (*p == '-') p++;
+        month = strtol(p, &p, 10);
+        if (*p == '-') p++;
+        date = strtol(p, &p, 10);
 
         //begin time
         JSON_GetStrItem(stParameter, "BeginTime", szJsonData);
-        sscanf(szJsonData, "%d:%d:%d", &hour, &minute, &second);
+        p = szJsonData;
+        hour = strtol(p, &p, 10);
+        if (*p == ':') p++;
+        minute = strtol(p, &p, 10);
+        if (*p == ':') p++;
+        second = strtol(p, &p, 10);
         beginTime = __my_timegm(year, month, date, hour, minute, second);
 
         //end time
         JSON_GetStrItem(stParameter, "EndTime", szJsonData);
-        sscanf(szJsonData, "%d:%d:%d", &hour, &minute, &second);
+        p = szJsonData;
+        hour = strtol(p, &p, 10);
+        if (*p == ':') p++;
+        minute = strtol(p, &p, 10);
+        if (*p == ':') p++;
+        second = strtol(p, &p, 10);
         endTime = __my_timegm(year, month, date, hour, minute, second);
 
         //type
@@ -699,7 +789,7 @@ NK_Int NK_WEB_RECORD_Search(NK_Char *szInJson, NK_Char *szOutJson, NK_Size *iOut
 
     strOut = JSON_Print(Json_rsp);
     if (strOut){
-        *iOutSize = strlen(strOut);
+        *iOutSize = strnlen(strOut, TEMP_MAX_LEN);
         strncpy(szOutJson, strOut, *iOutSize);
         free(strOut);
     }

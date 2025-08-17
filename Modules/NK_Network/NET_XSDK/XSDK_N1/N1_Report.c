@@ -88,10 +88,10 @@ static void *N1Report_Loop(void * lparam)
 				}
 				NK_Char szBuf[256] = {0};
 				NK_REGSDK_GetParam(EN_OPT_CMD_NET_WIRELESS_WIFI_TOPOLOGYINFO, szBuf, sizeof(szBuf), 0);
-				if(strlen(szBuf) > 0)
+				if(strnlen(szBuf, sizeof(szBuf)) > 0)
 				{
 					nReportTimes++;
-					NK_N1Device_BroadcastPack(szBuf, strlen(szBuf), 1000*1000, 6);
+					NK_N1Device_BroadcastPack(szBuf, strnlen(szBuf, sizeof(szBuf)), 1000*1000, 6);
 				}
 				N1_Report_UnLock();
 			}
@@ -167,20 +167,32 @@ CONTINUE:
 	return NK_Nil;
 }
 
+static NK_Boolean isLockedByThisThread = NK_FALSE;
+
 NK_Int N1_Report_Lock()
 {
-	if(EBUSY == pthread_mutex_trylock(&N1_Reportlock))
-	{
-		NK_ERROR("trylock N1_Report Error!\n");
-		return -1;
-	}
-	return 0;
+    if (pthread_mutex_trylock(&N1_Reportlock) == 0)
+    {
+        isLockedByThisThread = NK_TRUE;
+        return 0;
+    }
+    else
+    {
+        NK_ERROR("trylock N1_Report Error!\n");
+        isLockedByThisThread = NK_FALSE;
+        return -1;
+    }
 }
 
 NK_Void N1_Report_UnLock()
 {
-	pthread_mutex_unlock(&N1_Reportlock);
+    if (isLockedByThisThread)
+    {
+        pthread_mutex_unlock(&N1_Reportlock);
+        isLockedByThisThread = NK_FALSE;
+    }
 }
+
 
 NK_Void N1_Report_ForceUptopology()
 {

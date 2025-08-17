@@ -14,6 +14,7 @@
 #define UCODE_BLOCK_SZ (8 * 1024)
 #define SECURE_DATA_PATH	"/dev/mtdblock7"
 #define FILESIZE_LEN (16)
+#define TEMP_MAX_LEN 256
 
 struct otp_vendor {
 	uint32_t vendor_id[1];
@@ -45,47 +46,69 @@ NK_Int Augentix_AUTH_Init(NK_Char randId[8], NK_Char *path)
 
 NK_Int Augentix_AUTH_SetOtpData(NK_PChar data, NK_Int nLen)
 {
-	NK_EXPECT_VERBOSE_RETURN_VAL(NK_Nil != data, NK_FALSE);
-	NK_EXPECT_VERBOSE_RETURN_VAL(0 != nLen, NK_FALSE);
+    NK_EXPECT_VERBOSE_RETURN_VAL(NK_Nil != data, NK_FALSE);
+    NK_EXPECT_VERBOSE_RETURN_VAL(0 != nLen, NK_FALSE);
 
-	NK_Int fd, ret = 0;
-	struct otp_vendor otp_vendor;
-	struct otp_user otp_user;
-	struct custom_field *cf = (struct custom_field *)&otp_user;
+    NK_Int fd, ret = 0;
+    struct otp_vendor otp_vendor;
+    struct otp_user otp_user;
+    struct custom_field *cf = (struct custom_field *)&otp_user;
 
-	fd = open(DEVFILE, O_RDWR);
-	if (fd == -1) {
-		perror("open");
-		return NK_FALSE;
-	}
+    fd = open(DEVFILE, O_RDWR);
+    if (fd == -1) {
+        perror("open");
+        return NK_FALSE;
+    }
 
-	memset(cf, 0, sizeof((struct otp_user *)cf));
-	ret = ioctl(fd, OTP_READ_USER, (struct otp_user *)cf);
-	if (ret == -1) {
-		perror("ioctl");
-		goto EXIT;
-	}
+    memset(cf, 0, sizeof((struct otp_user *)cf));
+    ret = ioctl(fd, OTP_READ_USER, (struct otp_user *)cf);
+    if (ret == -1) {
+        perror("ioctl");
+        goto EXIT;
+    }
 
-	sscanf(data,"%u",&cf->sequence_id[0]);
-	NK_INFO("chipuuid:%u\n",cf->sequence_id[0]);
-	NK_Char Tmp[24] = {0};
-	snprintf(Tmp, sizeof(Tmp), "%u", cf->sequence_id[0]);
-	if(strncmp(Tmp,data,nLen))
-	{
-		ret = -1;
-		goto EXIT;
-	}
+    // Safe manual parse of unsigned int from data string:
+    {
+        char *endptr = NULL;
+        unsigned long val = strtoul(data, &endptr, 10);
 
-	ret = ioctl(fd, OTP_WRITE_USER, (struct otp_user *)cf);
-	if (ret == -1) {
-		perror("ioctl");
-		goto EXIT;
-	}
+        // Validate parse success and entire string consumed (or only whitespace)
+        if (endptr == data || (endptr - data) != nLen) {
+            ret = -1;
+            goto EXIT;
+        }
+
+        // Optionally check for trailing non-space chars
+        for (char *p = endptr; p < data + nLen; ++p) {
+            if (*p != ' ' && *p != '\t' && *p != '\n' && *p != '\r') {
+                ret = -1;
+                goto EXIT;
+            }
+        }
+
+        // Assign parsed value safely
+        cf->sequence_id[0] = (unsigned int)val;
+    }
+
+    NK_INFO("chipuuid:%u\n", cf->sequence_id[0]);
+    NK_Char Tmp[24] = {0};
+    snprintf(Tmp, sizeof(Tmp), "%u", cf->sequence_id[0]);
+    if (strncmp(Tmp, data, nLen)) {
+        ret = -1;
+        goto EXIT;
+    }
+
+    ret = ioctl(fd, OTP_WRITE_USER, (struct otp_user *)cf);
+    if (ret == -1) {
+        perror("ioctl");
+        goto EXIT;
+    }
 
 EXIT:
-	close(fd);
-	return ret == -1 ? NK_FALSE : NK_TRUE;
+    close(fd);
+    return ret == -1 ? NK_FALSE : NK_TRUE;
 }
+
 
 NK_Int Augentix_AUTH_GetOtpData(NK_PChar data, NK_Int *nLen)
 {
@@ -131,7 +154,7 @@ NK_Int Augentix_AUTH_GetOtpData(NK_PChar data, NK_Int *nLen)
 	{
 		snprintf(data, *nLen, "%u", cf->sequence_id[0]);
 		NK_INFO("data:%s\n",data);
-		*nLen = strlen(data);
+		*nLen = strnlen(data, TEMP_MAX_LEN);
 	}
 	else
 	{
@@ -219,11 +242,12 @@ NK_Int Augentix_AUTH_GetSecureFileData(pstZoneParam pstParam)
 NK_Int Augentix_AUTH_GetSecureFileSize(pstZoneParam pstParam)
 {
 	int ret = NK_FALSE;
-
+    char *endptr;
 	char Len[FILESIZE_LEN] = {0};
 	int Tmp = sizeof(Len);
 	ret = (AUTH_SetSecure_RW(SECURE_DATA_PATH, UCODE_BLOCK_SZ*pstParam->nZone, Len, 0, Tmp) == 0);
-	pstParam->nDataLen = atoi(Len);
+	long val = strtol(Len, &endptr, 10);
+	pstParam->nDataLen = (int)val;
 
 	return ret;
 }

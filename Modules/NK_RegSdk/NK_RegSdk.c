@@ -16,13 +16,17 @@ NK_Int NK_REGSDK_SetParam(enCFGCMDTYPE MsgCmd, NK_PVoid lParam, NK_Int nSize,NK_
 		NK_MSGCMP(MsgCmd,EN_OPT_CMD_NET_BASE,EN_OPT_CMD_NET_BASE_END) ||
 		NK_MSGCMP(MsgCmd,EN_OPT_CMD_NET_GSM_BASE,EN_OPT_CMD_NET_GSM_BASE_END))
 	{
-		return NK_NETWORK_SetParam(nChn, MsgCmd, lParam, nSize);
+		//return NK_NETWORK_SetParam(nChn, MsgCmd, lParam, nSize);
+		return NK_NETWORK_SetParam(nChn, (enSYSCMDTYPE)MsgCmd, lParam, nSize);
+
 	}
 	if( NK_MSGCMP(MsgCmd,EN_CFG_CMD_SYS_BASE,EN_CFG_CMD_SYS_BASE_END) 			||
 		NK_MSGCMP(MsgCmd,EN_OPT_CMD_SYS_USER_BASE,EN_OPT_CMD_SYS_USER_BASE_END) ||
 		NK_MSGCMP(MsgCmd,EN_OPT_CMD_SYS_BASE_BASE,EN_OPT_CMD_SYS_BASE_BASE_END) )
 	{
-		return NK_SYSTEM_SetParam(nChn, MsgCmd, lParam, nSize);
+		//return NK_SYSTEM_SetParam(nChn, MsgCmd, lParam, nSize);
+		return NK_SYSTEM_SetParam(nChn, (enSYSCMDTYPE)MsgCmd, lParam, nSize);
+
 	}
 	if(NK_MSGCMP(MsgCmd,EN_CFG_CMD_SYS_VIDEO_BASE,EN_CFG_CMD_SYS_VIDEO_BASE_END) ||
 		NK_MSGCMP(MsgCmd,EN_OPT_CMD_SYS_VIDEO_BASE,EN_OPT_CMD_SYS_VIDEO_BASE_END))
@@ -76,7 +80,9 @@ NK_Int NK_REGSDK_GetParam(enCFGCMDTYPE MsgCmd, NK_PVoid lParam, NK_Int nSize,NK_
 		NK_MSGCMP(MsgCmd,EN_OPT_CMD_NET_BASE,EN_OPT_CMD_NET_BASE_END) ||
 		NK_MSGCMP(MsgCmd,EN_OPT_CMD_NET_GSM_BASE,EN_OPT_CMD_NET_GSM_BASE_END))
 	{
-		return NK_NETWORK_GetParam(nChn, MsgCmd, lParam, nSize);
+		//return NK_NETWORK_GetParam(nChn, MsgCmd, lParam, nSize);
+		return NK_NETWORK_GetParam(nChn, (enSYSCMDTYPE)MsgCmd, lParam, nSize);
+
 	}
 	if( NK_MSGCMP(MsgCmd,EN_CFG_CMD_SYS_BASE,EN_CFG_CMD_SYS_BASE_END) 			||
 		NK_MSGCMP(MsgCmd,EN_OPT_CMD_SYS_USER_BASE,EN_OPT_CMD_SYS_USER_BASE_END) ||

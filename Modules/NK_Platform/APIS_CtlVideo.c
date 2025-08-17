@@ -795,20 +795,40 @@ ERROR:
 
 static void _on_user_changed(const char *name, bool inc, uint32_t user_number, uint32_t user_max)
 {
-	int vin = 0, stream = 0;
-	static uint32_t last_user_number[2] = {0,0};
-	if(2 == sscanf(name, "ch%d_%d.264", &vin, &stream)){
-		if(stream < 0 || stream >= 2){
-			return;
-		}
-		if(last_user_number[stream] > user_number){
+    int vin = 0, stream = 0;
+    static uint32_t last_user_number[2] = {0,0};
 
-			//IP60
-			NET_Adapt_Set_Pause(60);
-		}
-		last_user_number[stream] = user_number;
-	}
+    // Manual parse "ch%d_%d.264"
+    // Expect name format like: ch<vin>_<stream>.264
+    if (name && name[0] == 'c' && name[1] == 'h') {
+        const char *p = name + 2;
+        char *endptr;
+
+        // Parse vin (int) from p
+        vin = (int)strtol(p, &endptr, 10);
+        if (endptr == p || *endptr != '_') return;  // failed to parse or missing '_'
+
+        p = endptr + 1;
+
+        // Parse stream (int)
+        stream = (int)strtol(p, &endptr, 10);
+        if (endptr == p) return;  // failed to parse stream
+
+        // Check for ".264" after stream number
+        if (strncmp(endptr, ".264", 4) != 0) return;
+
+        // Validate stream range
+        if (stream < 0 || stream >= 2) return;
+
+        if (last_user_number[stream] > user_number)
+        {
+            //IP60
+            NET_Adapt_Set_Pause(60);
+        }
+        last_user_number[stream] = user_number;
+    }
 }
+
 
 NK_Int PLAM_VIDEO_SnapshotInit(NK_Int nChn)
 {

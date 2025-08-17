@@ -3,6 +3,8 @@
 #include "mediabuf_debug.h"
 
 #if defined(MEDIABUFFER_DYNAMIC)
+#define TEMP_MAX_LEN 256
+
 // user interface
 static stMEDIA_POOL_USER* user_create()
 {
@@ -171,11 +173,11 @@ lpMEDIA_POOL MEDIAPOOL_create(size_t mem_size, const char *preferred_name, const
 	///////////////////////////
 	// parameters
 	if(preferred_name){
-		MEDIABUF_ASSERT(strlen(preferred_name) < sizeof(pool->preferred_name), "Media Pool name is too long");
+		MEDIABUF_ASSERT(strnlen(preferred_name, TEMP_MAX_LEN) < sizeof(pool->preferred_name), "Media Pool name is too long");
 		snprintf(pool->preferred_name, sizeof(pool->preferred_name), "%s", preferred_name);
 	}
 	if(alternate_name){
-		MEDIABUF_ASSERT(strlen(alternate_name) < sizeof(pool->alternate_name), "Media Pool name is too long");
+		MEDIABUF_ASSERT(strnlen(alternate_name, TEMP_MAX_LEN) < sizeof(pool->alternate_name), "Media Pool name is too long");
 		snprintf(pool->alternate_name, sizeof(pool->alternate_name), "%s", alternate_name);
 	}
 
@@ -487,7 +489,7 @@ int MEDIAPOOL_in_commit(lpMEDIA_POOL const pool)
 			}
 		}
 		// update the entry key histroy
-		do{
+		{
 			#if 0
 			bool history_the_same = true;
 			for(i = pool->entry_key_available - 1; i > 0; --i){
@@ -510,7 +512,7 @@ int MEDIAPOOL_in_commit(lpMEDIA_POOL const pool)
 				}
 				pool->entry_key_history[0] = pool->entry_in;
 			}
-		}while(0);
+		}
 		///////////////////////////////////////////////////////////////
 		// scan all the entries and try to clear some expires
 		for(i = 0; i < pool->entry_available - 1; ++i){
@@ -548,7 +550,7 @@ int MEDIAPOOL_in_commit(lpMEDIA_POOL const pool)
 	}
 
 	// find next entry in
-	do{
+	{
 		bool find_next_success = false;
 		for(i = 0; i < pool->entry_available - 1; ++i){
 			// -1 because exclude itself
@@ -577,7 +579,7 @@ int MEDIAPOOL_in_commit(lpMEDIA_POOL const pool)
 				pool->on_pool_exhausted(pool->preferred_name);
 			}
 		}
-	}while(0);
+	}
 
 	// finish being in data
 	if(pool->on_entry_in){

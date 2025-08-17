@@ -147,7 +147,7 @@ INT32 Augentix_createOsd(bool visible, MPI_CHN chn_idx, INT32 output_num, UINT16
 
 	OsdRegion region[OSD_NUM] = {
 		{.startX = 0, .startY = 0, .width = ALIGN_16(MAX_LENTH_OSD_SHOW * nFontSize + 16), .height = nFontSize + 16},
-		{.startX = 0, .startY = nFontSize, .width = ALIGN_16(nFontSize * strlen("1970/01/01 00:00:41") + 16), .height = nFontSize + 16},
+		{.startX = 0, .startY = nFontSize, .width = ALIGN_16(nFontSize * strnlen("1970/01/01 00:00:41", sizeof("1970/01/01 00:00:41")) + 16), .height = nFontSize + 16},
 		{.startX = 0, .startY = nFontSize * 2, .width = ALIGN_16(((nFontSize * SIGNAL_PIC_WIDTH / SIGNAL_PIC_HEIGHT) + 16)), .height = ALIGN_16(nFontSize + 16)}};
 
 	for (int i = 0; i < OSD_NUM; i++)
@@ -678,82 +678,93 @@ NK_Int _Augentix_VosdGetSigFilePath(NK_Char *picPath, NK_Int nSize, pNK_POWER_IN
 	return NK_TRUE;
 }
 
+#define MAX_OSD_CHANNELS 4 // or whatever is valid for your system
+
+
 NK_Int Augentix_Vosd_ShowSignal(NK_PVoid hVOSD, NK_PVoid hstGsmInfo)
 {
-	if (NK_Nil == hVOSD || hstGsmInfo == NK_NIL)
-	{
-		return NK_FALSE;
-	}
+    if (hVOSD == NK_Nil || hstGsmInfo == NK_Nil) {
+        return NK_FALSE;
+    }
 
-	pstOSDINFO pVOsd = (pstOSDINFO)hVOSD;
-	pNK_POWER_INF_S pPwrInfoTemp = (pNK_POWER_INF_S)hstGsmInfo;
-	NK_Char picPath[256] = {0};
-	static int nLastGsmMode = -1, nLastLevel = -1, nLaseidx = -1;
-	int include_canvas = 0;
-	int c_idx = pVOsd->nViChn;
-	MPI_OSD_RGN_ATTR_S osd_attr = {0};
-	int width = 0, height = 0;
-	int nRet = 0;
-	int inline_offset = 0;
-	uint8_t *ayuv_buf = NK_Nil;
+    pstOSDINFO pVOsd = (pstOSDINFO)hVOSD;
+    pNK_POWER_INF_S pPwrInfoTemp = (pNK_POWER_INF_S)hstGsmInfo;
 
-	if(NK_FALSE == pPwrInfoTemp->bShowGsm)
-	{
-		return Augentix_VOSD_ClearText(hVOSD);
-	}
+    int c_idx = pVOsd->nViChn;
 
-	_Augentix_VosdGetSigFilePath(picPath, sizeof(picPath), pPwrInfoTemp);
-	getBmpSize(picPath, &width, &height, &inline_offset);
-	if (nLaseidx != c_idx || nLastLevel != pPwrInfoTemp->nLevel || nLastGsmMode != pPwrInfoTemp->nGsmMode) //
-	{
-		char color[3] = {1, 0, 0};
-		nRet = readBmp2AYUV(picPath, color, TRANSPARENT, &width, &height, inline_offset, &ayuv_buf, c_idx);
-		if (NK_FALSE == nRet || NK_Nil == ayuv_buf)
-		{
-			NK_ERROR("readBmp2AYUV failed ");
-			return NK_FALSE;
-		}
+    // ✅ Validate channel index
+    if (c_idx < 0 || c_idx >= MAX_OSD_CHANNELS) {
+        NK_ERROR("Invalid OSD channel index: %d", c_idx);
+        return NK_FALSE;
+    }
 
-		include_canvas = g_osd_handle[c_idx]->region[AUGENTIX_OSD_TYPE_LOGO].include_canvas;
-		nRet = OSD_setImageAYUVptr(g_osd_handle[c_idx], AUGENTIX_OSD_TYPE_LOGO, (char *)ayuv_buf, width, height, AYUV_3544,
-								   (char *)(g_osd_canvas_attr[c_idx][include_canvas].canvas_addr));
-		if (ayuv_buf)
-		{
-			free(ayuv_buf);
-			ayuv_buf = NK_Nil;
-		}
-		if (nRet != MPI_SUCCESS)
-		{
-			NK_ERROR("OSD_setImageAYUVptr failed");
-			return NK_FALSE;
-		}
+    NK_Char picPath[256] = {0};
+    static int nLastGsmMode = -1, nLastLevel = -1, nLaseidx = -1;
+    int include_canvas = 0;
+    MPI_OSD_RGN_ATTR_S osd_attr = {0};
+    int width = 0, height = 0;
+    int nRet = 0;
+    int inline_offset = 0;
+    uint8_t *ayuv_buf = NK_Nil;
 
-		nRet = MPI_getOsdRgnAttr(g_osd_chn_handle[c_idx][include_canvas], &osd_attr);
-		if (nRet != MPI_SUCCESS)
-		{
-			NK_ERROR("OSD_setImageAYUVptr failed");
-			return NK_FALSE;
-		}
-		if (NK_TRUE != osd_attr.show)
-		{
-			osd_attr.show = NK_TRUE;
-			MPI_setOsdRgnAttr(g_osd_chn_handle[c_idx][include_canvas], &osd_attr);
-		}
+    if (pPwrInfoTemp->bShowGsm == NK_FALSE) {
+        return Augentix_VOSD_ClearText(hVOSD);
+    }
 
-		nRet = MPI_updateOsdCanvas(g_osd_chn_handle[c_idx][include_canvas]);
-		if (nRet != MPI_SUCCESS)
-		{
-			NK_ERROR("OSD_setImageAYUVptr failed");
-			return NK_FALSE;
-		}
+    _Augentix_VosdGetSigFilePath(picPath, sizeof(picPath), pPwrInfoTemp);
+    getBmpSize(picPath, &width, &height, &inline_offset);
 
-		nLaseidx = c_idx;
-		nLastLevel = pPwrInfoTemp->nLevel;
-		nLastGsmMode = pPwrInfoTemp->nGsmMode;
-	}
+    if (nLaseidx != c_idx || nLastLevel != pPwrInfoTemp->nLevel || nLastGsmMode != pPwrInfoTemp->nGsmMode) {
+        char color[3] = {1, 0, 0};
 
-	return NK_TRUE;
+        nRet = readBmp2AYUV(picPath, color, TRANSPARENT, &width, &height, inline_offset, &ayuv_buf, c_idx);
+        if (nRet == NK_FALSE || ayuv_buf == NK_Nil) {
+            NK_ERROR("readBmp2AYUV failed");
+            return NK_FALSE;
+        }
+
+        include_canvas = g_osd_handle[c_idx]->region[AUGENTIX_OSD_TYPE_LOGO].include_canvas;
+
+        nRet = OSD_setImageAYUVptr(
+            g_osd_handle[c_idx], AUGENTIX_OSD_TYPE_LOGO, (char *)ayuv_buf,
+            width, height, AYUV_3544,
+            (char *)(g_osd_canvas_attr[c_idx][include_canvas].canvas_addr)
+        );
+
+        free(ayuv_buf);
+        ayuv_buf = NK_Nil;
+
+        if (nRet != MPI_SUCCESS) {
+            NK_ERROR("OSD_setImageAYUVptr failed");
+            return NK_FALSE;
+        }
+
+        nRet = MPI_getOsdRgnAttr(g_osd_chn_handle[c_idx][include_canvas], &osd_attr);
+        if (nRet != MPI_SUCCESS) {
+            NK_ERROR("MPI_getOsdRgnAttr failed");
+            return NK_FALSE;
+        }
+
+        if (osd_attr.show != NK_TRUE) {
+            osd_attr.show = NK_TRUE;
+            MPI_setOsdRgnAttr(g_osd_chn_handle[c_idx][include_canvas], &osd_attr);
+        }
+
+        nRet = MPI_updateOsdCanvas(g_osd_chn_handle[c_idx][include_canvas]);
+        if (nRet != MPI_SUCCESS) {
+            NK_ERROR("MPI_updateOsdCanvas failed");
+            return NK_FALSE;
+        }
+
+        // ✅ Update last-known states
+        nLaseidx     = c_idx;
+        nLastLevel   = pPwrInfoTemp->nLevel;
+        nLastGsmMode = pPwrInfoTemp->nGsmMode;
+    }
+
+    return NK_TRUE;
 }
+
 
 NK_Int Augentix_VOSD_ClearText(NK_PVoid pVOsd)
 {
