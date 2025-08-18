@@ -20,61 +20,124 @@ typedef struct  tagTFTHREAD_
 #define   TF_THREAD_STACK_MIN_SIZE  100*1024
 #define   TF_THREAD_STACK_MAX_SIZE  200*1024
 
-HTFTHREAD TFCARD_THR_Create(NK_Int nThrPriority, NK_Int nThrStackSize,APIS_PTHREAD_FUNC pFunc,NK_PVoid arg)
+
+HTFTHREAD TFCARD_THR_Create(NK_Int nThrPriority, NK_Int nThrStackSize, APIS_PTHREAD_FUNC pFunc, NK_PVoid arg)
 {
-	NK_Int nRet = 0;
-	NK_Int nThreadStackSize;
-	NK_Int nTimes = 10;
-	pstTFTHREAD pThread = (pstTFTHREAD)malloc(sizeof(stTFTHREAD));
-	if(NK_Nil == pThread)
-	{
-		return NK_Nil;
-	}
-	//memset(&pThread , 0 , sizeof(stTHREAD));
+    NK_Int nThreadStackSize;
+    NK_Int nTimes = 10;
+    
+    pstTFTHREAD pThread = (pstTFTHREAD)malloc(sizeof(stTFTHREAD));
+    if (NK_Nil == pThread)
+    {
+        return NK_Nil;
+    }
+    
+    // Initialize thread structure
+    memset(pThread, 0, sizeof(stTFTHREAD));
     pthread_mutex_init(&pThread->lock, NK_Nil);
-
-	nThreadStackSize = (1024 > nThrStackSize) ? TF_THREAD_STACK_MIN_SIZE : nThrStackSize;
-    pthread_mutex_trylock(&pThread->lock); /////
-
-	pthread_attr_t attr;
-	pthread_attr_init(&attr);
-	pthread_attr_setstacksize(&attr, nThreadStackSize);
-	pthread_attr_setscope(&attr, PTHREAD_SCOPE_SYSTEM);
-
-	pThread->bDestory = NK_FALSE;
-	pThread->bRuning = NK_TRUE;
-	pThread->bTrigger = NK_TRUE;
-	pThread->bUsedCtx = NK_FALSE;
-	pThread->pUserCtx = (NK_Nil == arg) ? NK_Nil : arg;
-	if(0 != pthread_create(&pThread->thr, &attr, pFunc, (void *)pThread))
-	{
-		pthread_attr_destroy(&attr);
-		pthread_mutex_unlock(&pThread->lock);/////
-		goto ERROR;
-	}
-	pthread_attr_destroy(&attr);
-    pthread_mutex_unlock(&pThread->lock); /////
-
-	while(nTimes--)
-	{
-		if(NK_TRUE == pThread->bUsedCtx)
-		{
-			break;
-		}
-		usleep(1000);
-	}
-
-	return (HTFTHREAD)pThread;
+    
+    // Lock the mutex before modifying thread structure
+    pthread_mutex_lock(&pThread->lock);
+    
+    nThreadStackSize = (1024 > nThrStackSize) ? TF_THREAD_STACK_MIN_SIZE : nThrStackSize;
+    
+    pthread_attr_t attr;
+    pthread_attr_init(&attr);
+    pthread_attr_setstacksize(&attr, nThreadStackSize);
+    pthread_attr_setscope(&attr, PTHREAD_SCOPE_SYSTEM);
+    
+    pThread->bDestory = NK_FALSE;
+    pThread->bRuning = NK_TRUE;
+    pThread->bTrigger = NK_TRUE;
+    pThread->bUsedCtx = NK_FALSE;
+    pThread->pUserCtx = (NK_Nil == arg) ? NK_Nil : arg;
+    
+    if (0 != pthread_create(&pThread->thr, &attr, pFunc, (void *)pThread))
+    {
+        pthread_attr_destroy(&attr);
+        pthread_mutex_unlock(&pThread->lock);
+        goto ERROR;
+    }
+    
+    pthread_attr_destroy(&attr);
+    pthread_mutex_unlock(&pThread->lock);
+    
+    // Wait for thread to initialize context if needed
+    while (nTimes--)
+    {
+        if (NK_TRUE == pThread->bUsedCtx)
+        {
+            break;
+        }
+        usleep(1000);
+    }
+    
+    return (HTFTHREAD)pThread;
 
 ERROR:
-	if(NK_Nil != pThread)
-	{
-		pthread_mutex_destroy(&pThread->lock);
-		free(pThread);
-	}
-	return NK_Nil;
-
+    if (NK_Nil != pThread)
+    {
+        pthread_mutex_destroy(&pThread->lock);
+        free(pThread);
+    }
+    return NK_Nil;
 }
+
+// HTFTHREAD TFCARD_THR_Create(NK_Int nThrPriority, NK_Int nThrStackSize,APIS_PTHREAD_FUNC pFunc,NK_PVoid arg)
+// {
+// 	NK_Int nRet = 0;
+// 	NK_Int nThreadStackSize;
+// 	NK_Int nTimes = 10;
+// 	pstTFTHREAD pThread = (pstTFTHREAD)malloc(sizeof(stTFTHREAD));
+// 	if(NK_Nil == pThread)
+// 	{
+// 		return NK_Nil;
+// 	}
+// 	//memset(&pThread , 0 , sizeof(stTHREAD));
+//     pthread_mutex_init(&pThread->lock, NK_Nil);
+
+// 	nThreadStackSize = (1024 > nThrStackSize) ? TF_THREAD_STACK_MIN_SIZE : nThrStackSize;
+//     pthread_mutex_trylock(&pThread->lock); /////
+
+// 	pthread_attr_t attr;
+// 	pthread_attr_init(&attr);
+// 	pthread_attr_setstacksize(&attr, nThreadStackSize);
+// 	pthread_attr_setscope(&attr, PTHREAD_SCOPE_SYSTEM);
+
+// 	pThread->bDestory = NK_FALSE;
+// 	pThread->bRuning = NK_TRUE;
+// 	pThread->bTrigger = NK_TRUE;
+// 	pThread->bUsedCtx = NK_FALSE;
+// 	pThread->pUserCtx = (NK_Nil == arg) ? NK_Nil : arg;
+// 	if(0 != pthread_create(&pThread->thr, &attr, pFunc, (void *)pThread))
+// 	{
+// 		pthread_attr_destroy(&attr);
+// 		pthread_mutex_unlock(&pThread->lock);/////
+// 		goto ERROR;
+// 	}
+// 	pthread_attr_destroy(&attr);
+//     pthread_mutex_unlock(&pThread->lock); /////
+
+// 	while(nTimes--)
+// 	{
+// 		if(NK_TRUE == pThread->bUsedCtx)
+// 		{
+// 			break;
+// 		}
+// 		usleep(1000);
+// 	}
+
+// 	return (HTFTHREAD)pThread;
+
+// ERROR:
+// 	if(NK_Nil != pThread)
+// 	{
+// 		pthread_mutex_destroy(&pThread->lock);
+// 		free(pThread);
+// 	}
+// 	return NK_Nil;
+
+// }
 
 NK_Int TFCARD_THR_Destory(HTFTHREAD hThread)
 {

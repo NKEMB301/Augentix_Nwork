@@ -60,30 +60,52 @@ NK_Int Tfcard_CheckRecType(NK_Int nRecType)
 	}
 	return NK_FALSE;
 }
-static NK_Int Tfcard_GetRecType(NK_Int enRecType)
-{
-/*
-	if((EN_RECORD_TYPE_MANUAL & enRecType))////[R]
-	{
-		return 'R';
-	}
-	if((EN_RECORD_TYPE_ALARM & enRecType))////[A]
-	{
-		return 'A';
-	}
-*/
-	if((EN_RECORD_TYPE_MOTION & enRecType) ||
-		(EN_RECORD_TYPE_HUMAN & enRecType) ||
-		(EN_RECORD_TYPE_FACE & enRecType))////[M]
-	{
-		return 'M';
-	}
-	if((EN_RECORD_TYPE_TIMER & enRecType))////[T]
-	{
-		return 'T';
-	}
-	return 'T';
+
+static NK_Int Tfcard_GetRecType(NK_Int enRecType) {
+    /* if((EN_RECORD_TYPE_MANUAL & enRecType))////[R] 
+    { 
+        return 'R'; 
+    } 
+    if((EN_RECORD_TYPE_ALARM & enRecType))////[A] 
+    { 
+        return 'A'; 
+    } */
+    
+    if((EN_RECORD_TYPE_MOTION & enRecType) || (EN_RECORD_TYPE_HUMAN & enRecType) || (EN_RECORD_TYPE_FACE & enRecType))////[M]
+    {
+        return 'M';
+    }
+    if((EN_RECORD_TYPE_TIMER & enRecType))////[T]
+    {
+        return 'T';
+    }
+    return 'U'; // Return 'U' for unknown/unspecified type
 }
+
+// static NK_Int Tfcard_GetRecType(NK_Int enRecType)
+// {
+// /*
+// 	if((EN_RECORD_TYPE_MANUAL & enRecType))////[R]
+// 	{
+// 		return 'R';
+// 	}
+// 	if((EN_RECORD_TYPE_ALARM & enRecType))////[A]
+// 	{
+// 		return 'A';
+// 	}
+// */
+// 	if((EN_RECORD_TYPE_MOTION & enRecType) ||
+// 		(EN_RECORD_TYPE_HUMAN & enRecType) ||
+// 		(EN_RECORD_TYPE_FACE & enRecType))////[M]
+// 	{
+// 		return 'M';
+// 	}
+// 	if((EN_RECORD_TYPE_TIMER & enRecType))////[T]
+// 	{
+// 		return 'T';
+// 	}
+// 	return 'T';
+// }
 
 //
 static void Tfcard_CalculateEndTime(char *startTime, int duration, char *endTime, int endlen)

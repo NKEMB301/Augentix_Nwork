@@ -303,28 +303,51 @@ ERROR:
 
 enRECORDTYPE TFPLAY_GetFileMode(NK_Int nModeFile)
 {
-	if('T' == nModeFile)
-	{
-		return EN_RECORD_TYPE_TIMER;
-	}
-	if('M' == nModeFile)
-	{
-		return EN_RECORD_TYPE_MOTION;
-	}
-	if('A' == nModeFile)
-	{
-		return EN_RECORD_TYPE_ALARM;
-	}
-	if('R' == nModeFile)
-	{
-		return EN_RECORD_TYPE_MANUAL;
-	}
-	if('U' == nModeFile)
-	{
-		return EN_RECORD_TYPE_NONE;
-	}
-	return EN_RECORD_TYPE_NONE;
+    if('T' == nModeFile)
+    {
+        return EN_RECORD_TYPE_TIMER;
+    }
+    if('M' == nModeFile)
+    {
+        return EN_RECORD_TYPE_MOTION;
+    }
+    if('A' == nModeFile)
+    {
+        return EN_RECORD_TYPE_ALARM;
+    }
+    if('R' == nModeFile)
+    {
+        return EN_RECORD_TYPE_MANUAL;
+    }
+    
+    // All other cases (including 'U' and any other value)
+    return EN_RECORD_TYPE_NONE;
 }
+
+// enRECORDTYPE TFPLAY_GetFileMode(NK_Int nModeFile)
+// {
+// 	if('T' == nModeFile)
+// 	{
+// 		return EN_RECORD_TYPE_TIMER;
+// 	}
+// 	if('M' == nModeFile)
+// 	{
+// 		return EN_RECORD_TYPE_MOTION;
+// 	}
+// 	if('A' == nModeFile)
+// 	{
+// 		return EN_RECORD_TYPE_ALARM;
+// 	}
+// 	if('R' == nModeFile)
+// 	{
+// 		return EN_RECORD_TYPE_MANUAL;
+// 	}
+// 	if('U' == nModeFile)
+// 	{
+// 		return EN_RECORD_TYPE_NONE;
+// 	}
+// 	return EN_RECORD_TYPE_NONE;
+// }
 
 ////sorting  
 NK_Int TFPLAY_Search(pstTFPLAYSEARCH pstPlaySearch, fPLAYSEARCHCB fFunch,NK_Int maxLimitCnt)
