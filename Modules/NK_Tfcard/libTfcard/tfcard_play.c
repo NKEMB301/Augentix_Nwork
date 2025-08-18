@@ -1,8 +1,6 @@
 
 #include "tfcard_export.h"
 
-#define TEMP_MAX_LEN 256
-
 typedef enum enTFPLAYSTATUS_
 {
 	TF_PLAY_START = (0x0),
@@ -59,7 +57,7 @@ typedef struct tagPLAYINFO {
  NK_Boolean TFPLAY_HasFile(NK_PChar path)
  {
 	 NK_Boolean hasFile = NK_FALSE;
-	 if(NK_Nil == path || strnlen(path, TEMP_MAX_LEN) <= 0)
+	 if(NK_Nil == path || strlen(path) <= 0)
 	 {
 		 return NK_FALSE;
 	 }
@@ -302,7 +300,7 @@ ERROR:
 	APIS_SOFTPROBE_UpdateKey(NK_SOFTPROBE_RECORD, NK_SOFTPROBE_RECORD_READ_FAIL, "");
 	return EN_TFSDK_PLAY_READ_ERR_FAIL;
 }
-/*
+
 enRECORDTYPE TFPLAY_GetFileMode(NK_Int nModeFile)
 {
 	if('T' == nModeFile)
@@ -327,23 +325,6 @@ enRECORDTYPE TFPLAY_GetFileMode(NK_Int nModeFile)
 	}
 	return EN_RECORD_TYPE_NONE;
 }
-*/
-
-enRECORDTYPE TFPLAY_GetFileMode(NK_Int nModeFile)
-{
-    if ('T' == nModeFile)
-        return EN_RECORD_TYPE_TIMER;
-    if ('M' == nModeFile)
-        return EN_RECORD_TYPE_MOTION;
-    if ('A' == nModeFile)
-        return EN_RECORD_TYPE_ALARM;
-    if ('R' == nModeFile)
-        return EN_RECORD_TYPE_MANUAL;
-
-    // No need to check 'U' explicitly
-    return EN_RECORD_TYPE_NONE;
-}
-
 
 ////sorting  
 NK_Int TFPLAY_Search(pstTFPLAYSEARCH pstPlaySearch, fPLAYSEARCHCB fFunch,NK_Int maxLimitCnt)
@@ -794,252 +775,122 @@ NK_Int TFPLAY_SearchEx(pstTFPLAYSEARCH pstPlaySearch, fPLAYSEARCHCB fFunch)
 	return NK_TRUE;
 }
 
-// NK_Int TFPLAY_Search_Date(NK_PChar filepath, NK_UInt64 *ts_file_dateinfo)
-// {
-// 	unsigned char monthLen = 0;
-// 	// app query date
-// 	struct dirent **namelist;
-// 	static int firstflag = 1;
-// 	long int month_num = 0, day_num = 0, day_offset = 0;
-// 	int year = 0, month = 0, day = 0;
-// 	NK_UInt64 year_num = 0, yearAndmonth = 0, yearAndmonth_before = 0, OneMonthInfo = 0;
-// 	NK_UInt64 tmp_ts_file_dateinfo[MAX_RECORD_MONTH] = {0}, *pTmpDateInfo = tmp_ts_file_dateinfo;
-// 	int count = 0, i = 0;
-
-// 	printf("filepath = %s\n", filepath);
-// 	count = scandir(filepath, &namelist, NULL, alphasort);
-
-// 	if (count < 0){
-// 		printf("---> scandir error\n");
-// 		return -1;
-// 	}
-// 	else{
-// 		for(i = 0; i < count; i++){
-// 			if(monthLen > MAX_RECORD_MONTH){
-// 				printf("---> tf's record more than %d months!max support %d month, only show %d month recently\n", 
-// 					MAX_RECORD_MONTH, MAX_RECORD_MONTH, VALID_RECORD_MONTH);
-// 				goto FAILED;
-// 			}
-
-// 			//...
-// 			if(1 < i){
-// 				// 
-// #if defined(SUPPORT_INDIA_PROJECT)
-// 				(namelist[i]->d_name, "%02d_%02d_%04d", &month, &day, &year);
-// #else
-// 				(namelist[i]->d_name, "%04d%02d%02d", &year, &month, &day);
-// #endif
-// 				year_num   = year;
-// 				month_num  = month;
-// 				day_offset = day;
-
-// 				// 
-// 				yearAndmonth = (year_num << 16) | month_num;
-
-// 				if(1 == firstflag){
-// 					firstflag = 0;
-// 					yearAndmonth_before = yearAndmonth;
-// 				}
-
-// 				if(yearAndmonth == yearAndmonth_before){
-// 					//
-// 					if((0 < day_offset) && (32 > day_offset)){
-// 						day_num = (0x01 << (day_offset-1)) | day_num;
-// 					}
-// 					else{
-// 						printf("---> day_num out of range!\n");
-// 						goto FAILED;
-// 					}
-// 				}
-// 				else{
-// 					// or 
-// 					OneMonthInfo = (yearAndmonth_before << 32) | day_num;
-
-// 					*pTmpDateInfo++ = OneMonthInfo;
-// 					monthLen++;
-
-// 					if((0 < day_offset) && (32 > day_offset)){
-// 						day_num = 0x01 << (day_offset-1);
-// 					}
-// 					else{
-// 						printf("---> day_num out of range!\n");
-// 						goto FAILED;
-// 					}
-// 				}
-
-// 				if(i == (count-1)){
-// 					monthLen++;
-// 					if(monthLen > MAX_RECORD_MONTH){
-// 						printf("---> tf's record more than %d months!max support %d month, only show %d month data\n", 
-// 							MAX_RECORD_MONTH, MAX_RECORD_MONTH, VALID_RECORD_MONTH);
-// 						goto FAILED;
-// 					}
-// 					OneMonthInfo = (yearAndmonth_before << 32) | day_num;
-// 					*pTmpDateInfo = OneMonthInfo;
-// 				}
-// 				yearAndmonth_before = yearAndmonth;
-// 			}
-// 		}
-// 	}
-
-// 	for(i = 0; i < count; i++){
-// 		free(namelist[i]);
-// 	}
-// 	free(namelist);
-
-// 	if(2 == count){
-// 		firstflag = 1;
-// 		return 0;
-// 	}
-// 	else{
-// 		// printf("monthLen = %d\n", monthLen);
-// 		if(monthLen > VALID_RECORD_MONTH){
-// 			unsigned int offset_month = 0;
-// 			offset_month = monthLen - VALID_RECORD_MONTH;
-// 			memcpy(ts_file_dateinfo, tmp_ts_file_dateinfo + offset_month, VALID_RECORD_MONTH * sizeof(NK_UInt64));
-// 		}
-// 		else{
-// 			memcpy(ts_file_dateinfo, tmp_ts_file_dateinfo, monthLen * sizeof(NK_UInt64));
-// 		}
-// 		firstflag = 1;
-// 		return (count - 2);
-// 	}
-
-// FAILED:
-// 	for(i = 0; i < count; i++){
-// 		free(namelist[i]);
-// 	}
-// 	free(namelist);
-// 	return -2;
-
-// }
-
-//--anary--
 NK_Int TFPLAY_Search_Date(NK_PChar filepath, NK_UInt64 *ts_file_dateinfo)
 {
-    unsigned char monthLen = 0;
-    struct dirent **namelist;
-    static int firstflag = 1;
-    long int month_num = 0, day_num = 0, day_offset = 0;
-    int year = 0, month = 0, day = 0;
-    NK_UInt64 year_num = 0, yearAndmonth = 0, yearAndmonth_before = 0, OneMonthInfo = 0;
-    NK_UInt64 tmp_ts_file_dateinfo[MAX_RECORD_MONTH] = {0}, *pTmpDateInfo = tmp_ts_file_dateinfo;
-    int count = 0, i = 0;
+	unsigned char monthLen = 0;
+	// app query date
+	struct dirent **namelist;
+	static int firstflag = 1;
+	long int month_num = 0, day_num = 0, day_offset = 0;
+	int year = 0, month = 0, day = 0;
+	NK_UInt64 year_num = 0, yearAndmonth = 0, yearAndmonth_before = 0, OneMonthInfo = 0;
+	NK_UInt64 tmp_ts_file_dateinfo[MAX_RECORD_MONTH] = {0}, *pTmpDateInfo = tmp_ts_file_dateinfo;
+	int count = 0, i = 0;
 
-    printf("filepath = %s\n", filepath);
-    count = scandir(filepath, &namelist, NULL, alphasort);
+	printf("filepath = %s\n", filepath);
+	count = scandir(filepath, &namelist, NULL, alphasort);
 
-    if (count < 0) {
-        printf("---> scandir error\n");
-        return -1;
-    }
+	if (count < 0){
+		printf("---> scandir error\n");
+		return -1;
+	}
+	else{
+		for(i = 0; i < count; i++){
+			if(monthLen > MAX_RECORD_MONTH){
+				printf("---> tf's record more than %d months!max support %d month, only show %d month recently\n", \
+					MAX_RECORD_MONTH, MAX_RECORD_MONTH, VALID_RECORD_MONTH);
+				goto FAILED;
+			}
 
-    for (i = 0; i < count; i++) {
-        if (monthLen > MAX_RECORD_MONTH) {
-            printf("---> tf's record more than %d months!max support %d month, only show %d month recently\n",
-                  MAX_RECORD_MONTH, MAX_RECORD_MONTH, VALID_RECORD_MONTH);
-            goto FAILED;
-        }
-
-        if (1 < i) {
-            char *name = namelist[i]->d_name;
-            int parse_success = 0;
-
+			//...
+			if(1 < i){
+				// 
 #if defined(SUPPORT_INDIA_PROJECT)
-            // Parse format: MM_DD_YYYY
-            if (strnlen(name, TEMP_MAX_LEN) >= 10) {
-                char *p = name;
-                month = (p[0]-'0')*10 + (p[1]-'0');
-                p += 3; // Skip MM_
-                day = (p[0]-'0')*10 + (p[1]-'0');
-                p += 3; // Skip DD_
-                year = (p[0]-'0')*1000 + (p[1]-'0')*100 + (p[2]-'0')*10 + (p[3]-'0');
-                parse_success = 1;
-            }
+				sscanf(namelist[i]->d_name, "%02d_%02d_%04d", &month, &day, &year);
 #else
-            // Parse format: YYYYMMDD
-            if (strnlen(name, TEMP_MAX_LEN) >= 8) {
-                char *p = name;
-                year = (p[0]-'0')*1000 + (p[1]-'0')*100 + (p[2]-'0')*10 + (p[3]-'0');
-                month = (p[4]-'0')*10 + (p[5]-'0');
-                day = (p[6]-'0')*10 + (p[7]-'0');
-                parse_success = 1;
-            }
+				sscanf(namelist[i]->d_name, "%04d%02d%02d", &year, &month, &day);
 #endif
+				year_num   = year;
+				month_num  = month;
+				day_offset = day;
 
-            if (!parse_success) {
-                printf("---> invalid filename format: %s\n", name);
-                goto FAILED;
-            }
+				// 
+				yearAndmonth = (year_num << 16) | month_num;
 
-            year_num = year;
-            month_num = month;
-            day_offset = day;
+				if(1 == firstflag){
+					firstflag = 0;
+					yearAndmonth_before = yearAndmonth;
+				}
 
-            yearAndmonth = (year_num << 16) | month_num;
+				if(yearAndmonth == yearAndmonth_before){
+					//
+					if((0 < day_offset) && (32 > day_offset)){
+						day_num = (0x01 << (day_offset-1)) | day_num;
+					}
+					else{
+						printf("---> day_num out of range!\n");
+						goto FAILED;
+					}
+				}
+				else{
+					// or 
+					OneMonthInfo = (yearAndmonth_before << 32) | day_num;
 
-            if (1 == firstflag) {
-                firstflag = 0;
-                yearAndmonth_before = yearAndmonth;
-            }
+					*pTmpDateInfo++ = OneMonthInfo;
+					monthLen++;
 
-            if (yearAndmonth == yearAndmonth_before) {
-                if ((0 < day_offset) && (32 > day_offset)) {
-                    day_num = (0x01 << (day_offset-1)) | day_num;
-                } else {
-                    printf("---> day_num out of range!\n");
-                    goto FAILED;
-                }
-            } else {
-                OneMonthInfo = (yearAndmonth_before << 32) | day_num;
-                *pTmpDateInfo++ = OneMonthInfo;
-                monthLen++;
+					if((0 < day_offset) && (32 > day_offset)){
+						day_num = 0x01 << (day_offset-1);
+					}
+					else{
+						printf("---> day_num out of range!\n");
+						goto FAILED;
+					}
+				}
 
-                if ((0 < day_offset) && (32 > day_offset)) {
-                    day_num = 0x01 << (day_offset-1);
-                } else {
-                    printf("---> day_num out of range!\n");
-                    goto FAILED;
-                }
-            }
+				if(i == (count-1)){
+					monthLen++;
+					if(monthLen > MAX_RECORD_MONTH){
+						printf("---> tf's record more than %d months!max support %d month, only show %d month data\n", \
+							MAX_RECORD_MONTH, MAX_RECORD_MONTH, VALID_RECORD_MONTH);
+						goto FAILED;
+					}
+					OneMonthInfo = (yearAndmonth_before << 32) | day_num;
+					*pTmpDateInfo = OneMonthInfo;
+				}
+				yearAndmonth_before = yearAndmonth;
+			}
+		}
+	}
 
-            if (i == (count-1)) {
-                monthLen++;
-                if (monthLen > MAX_RECORD_MONTH) {
-                    printf("---> tf's record more than %d months!max support %d month, only show %d month data\n",
-                          MAX_RECORD_MONTH, MAX_RECORD_MONTH, VALID_RECORD_MONTH);
-                    goto FAILED;
-                }
-                OneMonthInfo = (yearAndmonth_before << 32) | day_num;
-                *pTmpDateInfo = OneMonthInfo;
-            }
-            yearAndmonth_before = yearAndmonth;
-        }
-    }
+	for(i = 0; i < count; i++){
+		free(namelist[i]);
+	}
+	free(namelist);
 
-    for (i = 0; i < count; i++) {
-        free(namelist[i]);
-    }
-    free(namelist);
-
-    if (2 == count) {
-        firstflag = 1;
-        return 0;
-    } else {
-        if (monthLen > VALID_RECORD_MONTH) {
-            unsigned int offset_month = monthLen - VALID_RECORD_MONTH;
-            memcpy(ts_file_dateinfo, tmp_ts_file_dateinfo + offset_month, VALID_RECORD_MONTH * sizeof(NK_UInt64));
-        } else {
-            memcpy(ts_file_dateinfo, tmp_ts_file_dateinfo, monthLen * sizeof(NK_UInt64));
-        }
-        firstflag = 1;
-        return (count - 2);
-    }
+	if(2 == count){
+		firstflag = 1;
+		return 0;
+	}
+	else{
+		// printf("monthLen = %d\n", monthLen);
+		if(monthLen > VALID_RECORD_MONTH){
+			unsigned int offset_month = 0;
+			offset_month = monthLen - VALID_RECORD_MONTH;
+			memcpy(ts_file_dateinfo, tmp_ts_file_dateinfo + offset_month, VALID_RECORD_MONTH * sizeof(NK_UInt64));
+		}
+		else{
+			memcpy(ts_file_dateinfo, tmp_ts_file_dateinfo, monthLen * sizeof(NK_UInt64));
+		}
+		firstflag = 1;
+		return (count - 2);
+	}
 
 FAILED:
-    for (i = 0; i < count; i++) {
-        free(namelist[i]);
-    }
-    free(namelist);
-    return -2;
+	for(i = 0; i < count; i++){
+		free(namelist[i]);
+	}
+	free(namelist);
+	return -2;
+
 }

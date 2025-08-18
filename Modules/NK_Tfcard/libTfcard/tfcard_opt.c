@@ -4,8 +4,6 @@
 #include "NkEmbedded/stdlib.h"
 #include <NK_Export.h>
 
-#define TEMP_MAX_LEN 128
-
 static pstTFCARDATTR g_pTfcardAttr;
 static HTFTHREAD g_hThread;
 
@@ -118,7 +116,7 @@ static NK_Boolean TFCARDOPT_RwMountEx(pstTFCARDATTR ptfAttr)
 {
 	pstTFCARDATTR tfCardAttr = ptfAttr;
     NK_Int hasFile = NK_False;
-    if(strnlen(tfCardAttr->TFSlot.fs_path, sizeof(tfCardAttr->TFSlot.fs_path)) <= 0)
+    if(strlen(tfCardAttr->TFSlot.fs_path) <= 0)
     {
         return NK_FALSE;
     }
@@ -184,7 +182,7 @@ static NK_Int TFCARDOPT_GetChnOldDir(NK_Int nChnMax, NK_PChar pOldDir, NK_PChar 
 static NK_Int IsHaveFile(NK_PChar path)
 {
     NK_Int hasFile = NK_False;
-    if(NK_Nil == path || strnlen(path, TEMP_MAX_LEN) <= 0)
+    if(NK_Nil == path || strlen(path) <= 0)
     {
         return NK_FALSE;
     }
@@ -195,7 +193,7 @@ static NK_Int IsHaveFile(NK_PChar path)
 static NK_Int IsRwFile(NK_PChar path)
 {
     NK_Int hasFile = NK_False;
-    if(NK_Nil == path || strnlen(path, TEMP_MAX_LEN) <= 0)
+    if(NK_Nil == path || strlen(path) <= 0)
     {
         return NK_FALSE;
     }
@@ -234,7 +232,7 @@ static NK_Boolean TFFILE_CanRw(NK_PChar szRwPath)
             continue;
         }
 
-        fwrite(szMessage, strnlen(szMessage, sizeof(szMessage)), 1, fp);
+        fwrite(szMessage, strlen(szMessage), 1, fp);
         fsync(fileno(fp));
         fclose(fp);
         fp = NULL;

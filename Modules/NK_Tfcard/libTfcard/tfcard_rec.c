@@ -16,7 +16,6 @@
 #define TFCARD_REC_FILE_UPD_SEC (60)////
 
 #define TFCARD_FILTER_TIME (3000) //
-#define TEMP_MAX_LEN 256
 
 typedef struct tagTFRECORDATTR {
 	NK_Int nChnId;////ID, 1
@@ -61,10 +60,9 @@ NK_Int Tfcard_CheckRecType(NK_Int nRecType)
 	}
 	return NK_FALSE;
 }
-/*
 static NK_Int Tfcard_GetRecType(NK_Int enRecType)
 {
-
+/*
 	if((EN_RECORD_TYPE_MANUAL & enRecType))////[R]
 	{
 		return 'R';
@@ -73,7 +71,7 @@ static NK_Int Tfcard_GetRecType(NK_Int enRecType)
 	{
 		return 'A';
 	}
-
+*/
 	if((EN_RECORD_TYPE_MOTION & enRecType) ||
 		(EN_RECORD_TYPE_HUMAN & enRecType) ||
 		(EN_RECORD_TYPE_FACE & enRecType))////[M]
@@ -86,30 +84,6 @@ static NK_Int Tfcard_GetRecType(NK_Int enRecType)
 	}
 	return 'T';
 }
-*/
-
-static NK_Int Tfcard_GetRecType(NK_Int enRecType)
-{
-    /*
-    if ((EN_RECORD_TYPE_MANUAL & enRecType)) // [R]
-    {
-        return 'R';
-    }
-    if ((EN_RECORD_TYPE_ALARM & enRecType)) // [A]
-    {
-        return 'A';
-    }
-    */
-    if ((EN_RECORD_TYPE_MOTION & enRecType) ||
-        (EN_RECORD_TYPE_HUMAN & enRecType) ||
-        (EN_RECORD_TYPE_FACE & enRecType)) // [M]
-    {
-        return 'M';
-    }
-
-    // Default to 'T' for timer or any unrecognized type
-    return 'T';
-}
 
 //
 static void Tfcard_CalculateEndTime(char *startTime, int duration, char *endTime, int endlen)
@@ -118,18 +92,8 @@ static void Tfcard_CalculateEndTime(char *startTime, int duration, char *endTime
 	{
 		return ;
 	}
-
-	// Manual parsing of HHMMSS from startTime string
-	int startHour = 0, startMinute = 0, startSecond = 0;
-
-	if (startTime && strnlen(startTime, TEMP_MAX_LEN) >= 6) {
-		startHour = (startTime[0] - '0') * 10 + (startTime[1] - '0');
-		startMinute = (startTime[2] - '0') * 10 + (startTime[3] - '0');
-		startSecond = (startTime[4] - '0') * 10 + (startTime[5] - '0');
-	} else {
-		// invalid input format, default to zero time
-		startHour = startMinute = startSecond = 0;
-	}
+	int startHour, startMinute, startSecond;
+	sscanf(startTime, "%2d%2d%2d", &startHour, &startMinute, &startSecond);
 
 	int totalStartSeconds = startHour * 3600 + startMinute * 60 + startSecond;
 	int totalEndSeconds = totalStartSeconds + duration;
@@ -716,7 +680,7 @@ static NK_Boolean _IsAdminHavePwd()
 	{
 		for (i = 0; i < User.nUserCount; i++) {
 			if (0 == strcmp(User.stUser[i].strUserName, "admin")) {
-				if (strnlen(User.stUser[i].strUserpaswd, TEMP_MAX_LEN) > 0)
+				if (strlen(User.stUser[i].strUserpaswd) > 0)
 				{
 					return NK_TRUE;
 				}
@@ -726,7 +690,7 @@ static NK_Boolean _IsAdminHavePwd()
 	stCFG_SYSMISCINFO stSysmisc;
 	memset(&stSysmisc, 0 , sizeof(stCFG_SYSMISCINFO));
 	NK_CONFIG_GetParam(EN_CFG_CMD_SYS_SYSMISCCFG, &stSysmisc, sizeof(stCFG_SYSMISCINFO));
-	if(stSysmisc.stMonoply.bMonopoly && strnlen(stSysmisc.stMonoply.strDevicePsk, TEMP_MAX_LEN) > 0)
+	if(stSysmisc.stMonoply.bMonopoly && strlen(stSysmisc.stMonoply.strDevicePsk) > 0)
 	{
 		return NK_TRUE;
 	}
@@ -746,84 +710,47 @@ static NK_Boolean _IsAdminHavePwd()
  */
 static int getRecordTimeLength(char *fileName, char *strRmFile)
 {
-    if (strnlen(fileName, TEMP_MAX_LEN) < 6)
-    {
-        return 0;
-    }
+	if (strlen(fileName) < 6)
+	{
+		return 0;
+	}
 
 #if defined(SUPPORT_INDIA_PROJECT)
-    int nSecDayFile = 0;
-    int startTime = 0, endTime = 0;
-    // Manually parse startTime and endTime from fileName, pattern: <anything>_<startTime>_<endTime>.mp4
-    {
-        char *p = strchr(fileName, '_');
-        if (!p) return 0;
-        p++; // skip '_'
-
-        int val = 0;
-        // parse startTime digits
-        while (*p >= '0' && *p <= '9')
-        {
-            val = val * 10 + (*p - '0');
-            p++;
-        }
-        startTime = val;
-
-        if (*p != '_')
-            return 0;
-        p++; // skip '_'
-
-        val = 0;
-        // parse endTime digits
-        while (*p >= '0' && *p <= '9')
-        {
-            val = val * 10 + (*p - '0');
-            p++;
-        }
-        endTime = val;
-
-        // after endTime should be ".mp4"
-        if (strncmp(p, ".mp4", 4) != 0)
-            return 0;
-    }
-
-    int h, m, s;
-    h = startTime / 10000;
-    m = (startTime % 10000) / 100;
-    s = startTime % 100;
-    nSecDayFile = h * 3600 + m * 60 + s;
-
+	int nSecDayFile = 0;
+	int startTime, endTime;
+	if (sscanf(fileName, "%*[^_]_%d_%d.mp4", &startTime, &endTime) != 2)
+	{
+		return 0;
+	}
+	int h, m, s;
+	h = startTime / 10000; //
+	m = (startTime % 10000) / 100; //
+	s = startTime % 100; //
+	nSecDayFile = h * 3600 + m * 60 + s;
 #else
-    int nSecDayFile = 0;
-    char h[3] = {0};
-    char m[3] = {0};
-    char s[3] = {0};
-    // Extract 2 chars for hour, min, sec respectively
-    strncpy(h, fileName, 2);
-    strncpy(m, fileName + 2, 2);
-    strncpy(s, fileName + 4, 2);
-
-    char *endptr;
-    long hour = strtol(h, &endptr, 10);
-    long minute = strtol(m, &endptr, 10);
-    long second = strtol(s, &endptr, 10);
-    nSecDayFile = hour * 3600 + minute * 60 + second;
+	int nSecDayFile = 0;
+	char h[8] = {0};
+	char m[8] = {0};
+	char s[8] = {0};
+	strncpy(h, fileName, 2);
+	strncpy(m, fileName+2, 2);
+	strncpy(s, fileName+4, 2);
+	nSecDayFile = atoi(h)*3600 + atoi(m)*60 + atoi(s);
 #endif
+	int nSecModifyFile = 0;
+	struct stat buf;
+	memset(&buf, 0 , sizeof(struct stat));
+	if(0 != stat(strRmFile, &buf))
+	{
+		return 0;
+	}
 
-    int nSecModifyFile = 0;
-    struct stat buf;
-    memset(&buf, 0, sizeof(struct stat));
-    if (0 != stat(strRmFile, &buf))
-    {
-        return 0;
-    }
-
-    struct tm *tm = localtime(&buf.st_mtime);
-    if (tm != NULL)
-    {
-        nSecModifyFile = tm->tm_hour * 3600 + tm->tm_min * 60 + tm->tm_sec;
-    }
-    return nSecModifyFile - nSecDayFile;
+	struct tm *tm = localtime(&buf.st_mtime);
+	if(tm != NULL)
+	{
+		nSecModifyFile = tm->tm_hour*3600 + tm->tm_min*60 + tm->tm_sec;
+	}
+	return nSecModifyFile-nSecDayFile;
 }
 
 /**
@@ -922,177 +849,83 @@ static NK_Int getLatestHourPath(pstTFRECORDATTR pRecAttr, NK_Char* strDayDir, in
 }
 
 ////, bDelDuration "-00000"
-// static int RenameRecordFile(char *strRmFile, int filelen, int nMaxDurTime, int bDelDuration)
-// {
-// 	//
-// 	char *fileName = strrchr(strRmFile, '/');
-// 	if (fileName != NULL)
-// 	{
-// 		fileName++; //
-// 	}
-// 	if (!fileName || strnlen(fileName, TEMP_MAX_LEN) < 6)
-// 	{
-// 		return -1;
-// 	}
-
-// 	int startTime, endTime;
-// 	if ((fileName, "%*[^_]_%d_%d", &startTime, &endTime) != 2)
-// 	{
-// 		return -1;
-// 	}
-// 	int startHour = startTime / 10000; //
-// 	int startMinute = (startTime % 10000) / 100; //
-// 	int startSecond = startTime % 100; //
-// 	int totalStartSec = startHour * 3600 + startMinute * 60 + startSecond;
-// 	int nSecModifyFile = 0;
-
-// 	struct stat buf;
-// 	memset(&buf, 0 , sizeof(struct stat));
-// 	if(0 != stat(strRmFile, &buf))
-// 	{
-// 		return -1;
-// 	}
-// 	struct tm *tm = localtime(&buf.st_mtime);
-// 	if(tm != NULL)
-// 	{
-// 		nSecModifyFile = tm->tm_hour*3600 + tm->tm_min*60 + tm->tm_sec;
-// 	}
-// 	int duration = nSecModifyFile - totalStartSec;
-// 	if (duration < 10)
-// 	{
-// 		//return -1;
-// 	}
-// 	if(duration > nMaxDurTime)
-// 	{
-// 		duration = nMaxDurTime;
-// 	}
-
-// 	int totalEndSeconds = totalStartSec + duration;
-// 	int endHour = totalEndSeconds / 3600;
-// 	int endMinute = (totalEndSeconds % 3600) / 60;
-// 	int endSecond = totalEndSeconds % 60;
-
-// 	//
-// 	NK_Char strTimeEnd[64] = {0};
-// 	snprintf(strTimeEnd, sizeof(strTimeEnd), "%02d%02d%02d", endHour, endMinute, endSecond);
-
-// 	//
-// 	NK_Char strNewFilePath[128] = {0};
-// 	snprintf(strNewFilePath, sizeof(strNewFilePath), "%s", strRmFile);
-
-// 	char* pos = strstr(strNewFilePath, "-00000");
-// 	if (pos != NULL && bDelDuration) {
-// 		//  "-00000"
-// 		memmove(pos, pos + 6, strnlen(pos + 6, sizeof(pos + 6)) + 1);
-// 	}
-
-// 	//
-// 	char *underscorePos = strrchr(strNewFilePath, '_');
-// 	if (underscorePos)
-// 	{
-// 		memcpy(underscorePos+1, strTimeEnd, strnlen(strTimeEnd, TEMP_MAX_LEN));
-// 		if (rename(strRmFile, strNewFilePath) == 0)
-// 		{
-// 			printf("rename %s to %s\n", strRmFile, strNewFilePath);
-// 			snprintf(strRmFile, filelen, "%s", strNewFilePath); //stat strRmFile
-// 		}
-// 	}
-// 	return 0;
-// }
-
-//--anary--
 static int RenameRecordFile(char *strRmFile, int filelen, int nMaxDurTime, int bDelDuration)
 {
-    // Extract filename from path
-    char *fileName = strrchr(strRmFile, '/');
-    if (fileName != NULL) {
-        fileName++; // Move past the '/'
-    }
-    if (!fileName || strnlen(fileName, TEMP_MAX_LEN) < 6) {
-        return -1;
-    }
+	//
+	char *fileName = strrchr(strRmFile, '/');
+	if (fileName != NULL)
+	{
+		fileName++; //
+	}
+	if (!fileName || strlen(fileName) < 6)
+	{
+		return -1;
+	}
 
-   
-    char *first_underscore = strchr(fileName, '_');
-    if (!first_underscore) return -1;
-    
-    char *second_underscore = strchr(first_underscore + 1, '_');
-    if (!second_underscore) return -1;
-    
-    // Extract start time
-    char *start_time_str = first_underscore + 1;
-    char *end_ptr;
-    long startTime = strtol(start_time_str, &end_ptr, 10);
-    if (end_ptr == start_time_str || *end_ptr != '_') return -1;
-    
-    // Extract end time
-    char *end_time_str = end_ptr + 1;
-    long endTime = strtol(end_time_str, &end_ptr, 10);
-    if (end_ptr == end_time_str) return -1;
+	int startTime, endTime;
+	if (sscanf(fileName, "%*[^_]_%d_%d", &startTime, &endTime) != 2)
+	{
+		return -1;
+	}
+	int startHour = startTime / 10000; //
+	int startMinute = (startTime % 10000) / 100; //
+	int startSecond = startTime % 100; //
+	int totalStartSec = startHour * 3600 + startMinute * 60 + startSecond;
+	int nSecModifyFile = 0;
 
-    // Calculate time components
-    int startHour = startTime / 10000;
-    int startMinute = (startTime % 10000) / 100;
-    int startSecond = startTime % 100;
-    int totalStartSec = startHour * 3600 + startMinute * 60 + startSecond;
-    int nSecModifyFile = 0;
+	struct stat buf;
+	memset(&buf, 0 , sizeof(struct stat));
+	if(0 != stat(strRmFile, &buf))
+	{
+		return -1;
+	}
+	struct tm *tm = localtime(&buf.st_mtime);
+	if(tm != NULL)
+	{
+		nSecModifyFile = tm->tm_hour*3600 + tm->tm_min*60 + tm->tm_sec;
+	}
+	int duration = nSecModifyFile - totalStartSec;
+	if (duration < 10)
+	{
+		//return -1;
+	}
+	if(duration > nMaxDurTime)
+	{
+		duration = nMaxDurTime;
+	}
 
-    // Get file modification time
-    struct stat buf;
-    memset(&buf, 0, sizeof(struct stat));
-    if (0 != stat(strRmFile, &buf)) {
-        return -1;
-    }
+	int totalEndSeconds = totalStartSec + duration;
+	int endHour = totalEndSeconds / 3600;
+	int endMinute = (totalEndSeconds % 3600) / 60;
+	int endSecond = totalEndSeconds % 60;
 
-    struct tm *tm = localtime(&buf.st_mtime);
-    if (tm != NULL) {
-        nSecModifyFile = tm->tm_hour * 3600 + tm->tm_min * 60 + tm->tm_sec;
-    }
+	//
+	NK_Char strTimeEnd[64] = {0};
+	snprintf(strTimeEnd, sizeof(strTimeEnd), "%02d%02d%02d", endHour, endMinute, endSecond);
 
-    int duration = nSecModifyFile - totalStartSec;
-    if (duration < 10) {
-        //return -1;
-    }
-    if (duration > nMaxDurTime) {
-        duration = nMaxDurTime;
-    }
+	//
+	NK_Char strNewFilePath[128] = {0};
+	snprintf(strNewFilePath, sizeof(strNewFilePath), "%s", strRmFile);
 
-    // Calculate new end time
-    int totalEndSeconds = totalStartSec + duration;
-    int endHour = totalEndSeconds / 3600;
-    int endMinute = (totalEndSeconds % 3600) / 60;
-    int endSecond = totalEndSeconds % 60;
+	char* pos = strstr(strNewFilePath, "-00000");
+	if (pos != NULL && bDelDuration) {
+		//  "-00000"
+		memmove(pos, pos + 6, strlen(pos + 6) + 1);
+	}
 
-    // Format new end time string
-    NK_Char strTimeEnd[64] = {0};
-    snprintf(strTimeEnd, sizeof(strTimeEnd), "%02d%02d%02d", endHour, endMinute, endSecond);
-
-    // Create new file path
-    NK_Char strNewFilePath[128] = {0};
-    snprintf(strNewFilePath, sizeof(strNewFilePath), "%s", strRmFile);
-
-    // Remove duration marker if requested
-    char* pos = strstr(strNewFilePath, "-00000");
-    if (pos != NULL && bDelDuration) {
-        memmove(pos, pos + 6, strnlen(pos + 6, sizeof(strNewFilePath) - (pos - strNewFilePath) - 6) + 1);
-    }
-
-    // Replace the end time in filename
-    char *underscorePos = strrchr(strNewFilePath, '_');
-    if (underscorePos) {
-        size_t time_end_len = strnlen(strTimeEnd, TEMP_MAX_LEN);
-        if (underscorePos + 1 + time_end_len < strNewFilePath + sizeof(strNewFilePath)) {
-            memcpy(underscorePos + 1, strTimeEnd, time_end_len);
-            if (rename(strRmFile, strNewFilePath) == 0) {
-                printf("rename %s to %s\n", strRmFile, strNewFilePath);
-                strncpy(strRmFile, strNewFilePath, filelen);
-                strRmFile[filelen - 1] = '\0'; // Ensure null termination
-            }
-        }
-    }
-    return 0;
+	//
+	char *underscorePos = strrchr(strNewFilePath, '_');
+	if (underscorePos)
+	{
+		memcpy(underscorePos+1, strTimeEnd, strlen(strTimeEnd));
+		if (rename(strRmFile, strNewFilePath) == 0)
+		{
+			printf("rename %s to %s\n", strRmFile, strNewFilePath);
+			snprintf(strRmFile, filelen, "%s", strNewFilePath); //stat strRmFile
+		}
+	}
+	return 0;
 }
-
 
 /**
  * @brief
@@ -1315,7 +1148,7 @@ static void* Tfcard_RecLoop(void * lparam)
 
 #ifdef SUPPORT_INDIA_PROJECT
 		////SN
-		if(0 >= strnlen(strTmpUserKey, sizeof(strTmpUserKey)))
+		if(0 >= strlen(strTmpUserKey))
 		{
 			goto CLOSE_RECORD;
 		}

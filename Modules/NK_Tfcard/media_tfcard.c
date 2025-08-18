@@ -6,10 +6,10 @@
 #include "media_fs_priv.h"
 #include "NkEmbedded/stdlib.h"
 #include <NkEmbedded/mem_allocator.h>
+#include "../NK_Network/NET_XSDK/XSDK_N1/NetSdkV2_Config.h"
 
 //TF
 #define TF_CHECK_REDICT_LOG_FILE  "/tmp/is_tf_logging"
-#define TEMP_MAX_LEN 256
 
 #ifdef SUPPORT_BATIPC
 #define MD_RECORD_MIN_TIME_MS  (10000)
@@ -49,7 +49,7 @@ static inline int REMOVE_FILE(const char *filePath)
 static NK_Boolean TF_HasFile(NK_PChar path)
 {
     NK_Boolean hasFile = NK_False;
-    if(NK_Nil == path || strnlen(path, TEMP_MAX_LEN) <= 0)
+    if(NK_Nil == path || strlen(path) <= 0)
     {
         return NK_FALSE;
     }
@@ -347,7 +347,7 @@ static int tfcard_dev_fdisk()
 
     fID = fopen(scriptPath, "w+b");	
     if(NULL != fID){
-        fwrite(scriptContent1, 1, strnlen(scriptContent1, sizeof(scriptContent1)), fID);
+        fwrite(scriptContent1, 1, strlen(scriptContent1), fID);
         fclose(fID);
         if(capacity != 0)
         {
@@ -486,6 +486,7 @@ static NK_Int TFCARD_OnUmountTF(NK_PChar mount_path)
 		return NK_FALSE;
 	}
 	NK_INFO("TFcard umount[%s] ok!", mount_path);
+	sendTamperEvent("TFcard_umount_ok!");
 	nMmcCapacity = 0;
 	nFsCapacity = 0;
 	return NK_TRUE;
