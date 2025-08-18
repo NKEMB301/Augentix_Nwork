@@ -316,29 +316,98 @@ int cal_cpuInfo(cpu_occupy_t *o, cpu_occupy_t *n, NK_CPU_INFO_S *cpuInfo)
 //   return 0;
 //}
 
-
-
-int get_cpuoccupy (cpu_occupy_t *cpust)
+//--anary--
+int get_cpuoccupy(cpu_occupy_t *cpust) 
 {
-	FILE *fd;
-	int n;
-	char buff[256];
-	cpu_occupy_t *cpu_occupy;
-	cpu_occupy=cpust;
+    FILE *fd;
+    char buff[256];
+    char *token;
+    int field_count = 0;
 
-	fd = fopen ("/proc/stat", "r");
-	if(fd == NULL)
-	{
-		perror("fopen:");
-		return -1;
-	}
-	fgets (buff, sizeof(buff), fd);
+    if (cpust == NULL) {
+        return -1;
+    }
 
-	sscanf (buff, "%19s %u %u %u %u %u %u %u", cpu_occupy->name, &cpu_occupy->user, &cpu_occupy->nice,&cpu_occupy->system, &cpu_occupy->idle ,&cpu_occupy->iowait,&cpu_occupy->irq,&cpu_occupy->softirq);
+    fd = fopen("/proc/stat", "r");
+    if (fd == NULL) {
+        perror("fopen");
+        return -1;
+    }
 
-	fclose(fd);
-	return 0;
+    if (fgets(buff, sizeof(buff), fd) == NULL) {
+        fclose(fd);
+        return -1;
+    }
+
+    // Initialize all fields to 0
+    memset(cpust, 0, sizeof(cpu_occupy_t));
+    
+	char *saveptr;
+    // Parse the line using strtok
+    token = strtok_r(buff, " ", &saveptr);
+    while (token != NULL && field_count < 8) {
+        switch (field_count) {
+            case 0: // name
+                strncpy(cpust->name, token, sizeof(cpust->name) - 1);
+                cpust->name[sizeof(cpust->name) - 1] = '\0';
+                break;
+            case 1: // user
+                cpust->user = strtoul(token, NULL, 10);
+                break;
+            case 2: // nice
+                cpust->nice = strtoul(token, NULL, 10);
+                break;
+            case 3: // system
+                cpust->system = strtoul(token, NULL, 10);
+                break;
+            case 4: // idle
+                cpust->idle = strtoul(token, NULL, 10);
+                break;
+            case 5: // iowait
+                cpust->iowait = strtoul(token, NULL, 10);
+                break;
+            case 6: // irq
+                cpust->irq = strtoul(token, NULL, 10);
+                break;
+            case 7: // softirq
+                cpust->softirq = strtoul(token, NULL, 10);
+                break;
+        }
+        field_count++;
+        token = strtok_r(NULL, " ", &saveptr);
+    }
+
+    fclose(fd);
+
+    // Verify we got all required fields
+    if (field_count < 8) {
+        return -1;
+    }
+
+    return 0;
 }
+
+// int get_cpuoccupy (cpu_occupy_t *cpust)
+// {
+// 	FILE *fd;
+// 	int n;
+// 	char buff[256];
+// 	cpu_occupy_t *cpu_occupy;
+// 	cpu_occupy=cpust;
+
+// 	fd = fopen ("/proc/stat", "r");
+// 	if(fd == NULL)
+// 	{
+// 		perror("fopen:");
+// 		return -1;
+// 	}
+// 	fgets (buff, sizeof(buff), fd);
+
+// 	 (buff, "%19s %u %u %u %u %u %u %u", cpu_occupy->name, &cpu_occupy->user, &cpu_occupy->nice,&cpu_occupy->system, &cpu_occupy->idle ,&cpu_occupy->iowait,&cpu_occupy->irq,&cpu_occupy->softirq);
+
+// 	fclose(fd);
+// 	return 0;
+// }
 
 NK_Int NK_GetCpuInfo(NK_CPU_INFO_S *cpuInfo)
 {
@@ -357,123 +426,294 @@ NK_Int NK_GetCpuInfo(NK_CPU_INFO_S *cpuInfo)
 
 	return cal_cpuInfo((cpu_occupy_t *)&cpu_stat1, (cpu_occupy_t *)&cpu_stat2, cpuInfo);
 }
-
+//--anary--
 NK_Int NK_GetMemInfo(NK_MEM_INFO_S *memInfo)
 {
-	FILE *fd;
-	int len = 0, max = 20;
-	const char szMemFree[] = "MemFree", szBuffers[] = "Buffers", szCached[] = "Cached", szMemTotal[] = "MemTotal", szMemAvailable[] = "MemAvailable";
-	char buff[256], name[128], tmp[128];
-	int bExistMemAvailable = 0;
+    FILE *fd;
+    int max = 20;
+    const char szMemFree[] = "MemFree";
+    const char szBuffers[] = "Buffers";
+    const char szCached[] = "Cached";
+    const char szMemTotal[] = "MemTotal";
+    const char szMemAvailable[] = "MemAvailable";
+    char buff[256];
+    int bExistMemAvailable = 0;
 
-	if(!memInfo)
-	{
-		return -1;
-	}
+    if(!memInfo)
+    {
+        return -1;
+    }
 
-	fd = fopen ("/proc/meminfo", "r");
-	if(fd == NULL)
-	{
-		perror("fopen:");
-		return -1;
-	}
+    fd = fopen("/proc/meminfo", "r");
+    if(fd == NULL)
+    {
+        perror("fopen:");
+        return -1;
+    }
 
-	while(fgets (buff, sizeof(buff), fd) && (max-- > 0))
-	{
-		if (strncmp(szMemTotal, buff, strnlen(szMemTotal, sizeof(szMemTotal))) == 0)
-	    {
-	    	sscanf(buff, "%127s %u %127s", name, &(memInfo->total), tmp);
-	    }
-		else if (strncmp(szMemFree, buff, strnlen(szMemFree, sizeof(szMemFree))) == 0)
-	    {
-	        sscanf(buff, "%127s %u %127s", name, &(memInfo->free), tmp);
-	    }
-	    else if (strncmp(szBuffers, buff, strnlen(szBuffers, sizeof(szBuffers))) == 0)
-	    {
-	    	sscanf(buff, "%127s %u %127s", name, &(memInfo->buffers), tmp);
-	    }
-	    else if (strncmp(szMemAvailable, buff, strnlen(szMemAvailable, sizeof(szMemAvailable))) == 0)
-	    {
-			bExistMemAvailable = 1;
-	    	sscanf(buff, "%127s %u %127s", name, &(memInfo->available), tmp);
-	    }
-		else if (strncmp(szCached, buff, strnlen(szCached, sizeof(szCached)) == 0))
-	    {
-	    	sscanf(buff, "%127s %u %127s", name, &(memInfo->cached), tmp);
-	    }
-	}
+    while(fgets(buff, sizeof(buff), fd) && (max-- > 0))
+    {
+        char *value_str = NULL;
+        unsigned long value = 0;
+        
+        // Find the colon separator
+        char *colon = strchr(buff, ':');
+        if (!colon) continue;
+        
+        // Null-terminate the key part
+        *colon = '\0';
+        char *key = buff;
+        
+        // Find the start of the value (skip whitespace)
+        value_str = colon + 1;
+        while (*value_str == ' ' || *value_str == '\t') value_str++;
+        
+        // Extract the numeric value
+        char *endptr;
+        value = strtoul(value_str, &endptr, 10);
+        
+        // Compare keys and assign values
+        if (strcmp(key, szMemTotal) == 0)
+        {
+            memInfo->total = value;
+        }
+        else if (strcmp(key, szMemFree) == 0)
+        {
+            memInfo->free = value;
+        }
+        else if (strcmp(key, szBuffers) == 0)
+        {
+            memInfo->buffers = value;
+        }
+        else if (strcmp(key, szMemAvailable) == 0)
+        {
+            bExistMemAvailable = 1;
+            memInfo->available = value;
+        }
+        else if (strcmp(key, szCached) == 0)
+        {
+            memInfo->cached = value;
+        }
+    }
 
-	fclose(fd);
+    fclose(fd);
 
-	if(!bExistMemAvailable)
-	{
-		memInfo->available = memInfo->free; //V200MemAvailable
-	}
+    if(!bExistMemAvailable)
+    {
+        memInfo->available = memInfo->free; // Fallback if MemAvailable not present
+    }
 
-	return 0;
+    return 0;
 }
 
+// NK_Int NK_GetMemInfo(NK_MEM_INFO_S *memInfo)
+// {
+// 	FILE *fd;
+// 	int len = 0, max = 20;
+// 	const char szMemFree[] = "MemFree", szBuffers[] = "Buffers", szCached[] = "Cached", szMemTotal[] = "MemTotal", szMemAvailable[] = "MemAvailable";
+// 	char buff[256], name[128], tmp[128];
+// 	int bExistMemAvailable = 0;
+
+// 	if(!memInfo)
+// 	{
+// 		return -1;
+// 	}
+
+// 	fd = fopen ("/proc/meminfo", "r");
+// 	if(fd == NULL)
+// 	{
+// 		perror("fopen:");
+// 		return -1;
+// 	}
+
+// 	while(fgets (buff, sizeof(buff), fd) && (max-- > 0))
+// 	{
+// 		if (strncmp(szMemTotal, buff, strnlen(szMemTotal, sizeof(szMemTotal))) == 0)
+// 	    {
+// 	    	(buff, "%127s %u %127s", name, &(memInfo->total), tmp);
+// 	    }
+// 		else if (strncmp(szMemFree, buff, strnlen(szMemFree, sizeof(szMemFree))) == 0)
+// 	    {
+// 	        (buff, "%127s %u %127s", name, &(memInfo->free), tmp);
+// 	    }
+// 	    else if (strncmp(szBuffers, buff, strnlen(szBuffers, sizeof(szBuffers))) == 0)
+// 	    {
+// 	    	(buff, "%127s %u %127s", name, &(memInfo->buffers), tmp);
+// 	    }
+// 	    else if (strncmp(szMemAvailable, buff, strnlen(szMemAvailable, sizeof(szMemAvailable))) == 0)
+// 	    {
+// 			bExistMemAvailable = 1;
+// 	    	(buff, "%127s %u %127s", name, &(memInfo->available), tmp);
+// 	    }
+// 		else if (strncmp(szCached, buff, strnlen(szCached, sizeof(szCached)) == 0))
+// 	    {
+// 	    	(buff, "%127s %u %127s", name, &(memInfo->cached), tmp);
+// 	    }
+// 	}
+
+// 	fclose(fd);
+
+// 	if(!bExistMemAvailable)
+// 	{
+// 		memInfo->available = memInfo->free; //V200MemAvailable
+// 	}
+
+// 	return 0;
+// }
+
+//--anary--
 NK_Int NK_GetPidInfo(NK_UInt32 pid, NK_PID_INFO_S *pidInfo)
 {
-	FILE *fd;
-	DIR *dir;
-	struct dirent *ptr;
-	int len = 0, max = 2048;
-	const char szVmRSS[] = "VmRSS", szVmSize[] = "VmSize", szThreads[] = "Threads";
-	char buff[256], name[128], tmp[128];
+    FILE *fd;
+    DIR *dir;
+    struct dirent *ptr;
+    int max = 2048;
+    const char szVmRSS[] = "VmRSS";
+    const char szVmSize[] = "VmSize";
+    const char szThreads[] = "Threads";
+    char buff[256];
 
-	if(!pidInfo)
-	{
-		return -1;
-	}
+    if(!pidInfo)
+    {
+        return -1;
+    }
 
-	snprintf(buff, sizeof(buff), "/proc/%u/fd", pid);
-	dir = opendir(buff);
-	if (NULL == dir)
-	{
-		NK_ERROR("NK_GetPidInfo (%u) fd num Failed", pid);
-	}
-	else{
-		while (((ptr = readdir(dir)) != NULL) && (max-- > 0))
-		{
-			if ((strcmp(ptr->d_name, ".") == 0) || (strcmp(ptr->d_name, "..") == 0))
-			{
-				continue;
-			}
-			(pidInfo->fdCnt)++;
-		}
-		closedir(dir);
-		(pidInfo->fdCnt)--;
-	}
+    // Initialize pidInfo fields
+    pidInfo->fdCnt = 0;
+    pidInfo->vmSize = 0;
+    pidInfo->vmRss = 0;
+    pidInfo->thCnt = 0;
 
-	snprintf(buff, sizeof(buff), "/proc/%d/status", pid);
-	fd = fopen (buff, "r");
-	if(fd == NULL)
-	{
-		perror("fopen:");
-		return -1;
-	}
+    // Count file descriptors
+    snprintf(buff, sizeof(buff), "/proc/%u/fd", pid);
+    dir = opendir(buff);
+    if (NULL == dir)
+    {
+        NK_ERROR("NK_GetPidInfo (%u) fd num Failed", pid);
+    }
+    else {
+        while (((ptr = readdir(dir)) != NULL) && (max-- > 0))
+        {
+            if ((strcmp(ptr->d_name, ".") == 0) || (strcmp(ptr->d_name, "..") == 0))
+            {
+                continue;
+            }
+            pidInfo->fdCnt++;
+        }
+        closedir(dir);
+        // Subtract 1 because we started counting from 0
+        if (pidInfo->fdCnt > 0) {
+            pidInfo->fdCnt--;
+        }
+    }
 
-	max = 50;
-	while(fgets (buff, sizeof(buff), fd) && (max-- > 0))
-	{
-		if (strncmp(szVmSize, buff, strnlen(szVmSize, sizeof(szVmSize))) == 0)
-		{
-			sscanf(buff, "%127s %u %127s", name, &(pidInfo->vmSize), tmp);
-		}
-		else if (strncmp(szVmRSS, buff, strnlen(szVmRSS, sizeof(szVmRSS))) == 0)
-		{
-			sscanf(buff, "%127s %u %127s", name, &(pidInfo->vmRss), tmp);
-		}
-		else if (strncmp(szThreads, buff, strnlen(szThreads, sizeof(szThreads))) == 0)
-		{
-			sscanf(buff, "%127s %u", name, &(pidInfo->thCnt));
-		}
-	}
+    // Read process status
+    snprintf(buff, sizeof(buff), "/proc/%d/status", pid);
+    fd = fopen(buff, "r");
+    if(fd == NULL)
+    {
+        perror("fopen:");
+        return -1;
+    }
 
-	fclose(fd);
-	return 0;
+    max = 50;
+    while(fgets(buff, sizeof(buff), fd) && (max-- > 0))
+    {
+        char *colon = strchr(buff, ':');
+        if (!colon) continue;
+        
+        // Null-terminate the key part
+        *colon = '\0';
+        char *key = buff;
+        
+        // Find the start of the value (skip whitespace)
+        char *value_str = colon + 1;
+        while (*value_str == ' ' || *value_str == '\t') value_str++;
+        
+        // Extract the numeric value
+        char *endptr;
+        unsigned long value = strtoul(value_str, &endptr, 10);
+        
+        // Compare keys and assign values
+        if (strcmp(key, szVmSize) == 0)
+        {
+            pidInfo->vmSize = value;
+        }
+        else if (strcmp(key, szVmRSS) == 0)
+        {
+            pidInfo->vmRss = value;
+        }
+        else if (strcmp(key, szThreads) == 0)
+        {
+            pidInfo->thCnt = value;
+        }
+    }
+
+    fclose(fd);
+    return 0;
 }
+
+// NK_Int NK_GetPidInfo(NK_UInt32 pid, NK_PID_INFO_S *pidInfo)
+// {
+// 	FILE *fd;
+// 	DIR *dir;
+// 	struct dirent *ptr;
+// 	int len = 0, max = 2048;
+// 	const char szVmRSS[] = "VmRSS", szVmSize[] = "VmSize", szThreads[] = "Threads";
+// 	char buff[256], name[128], tmp[128];
+
+// 	if(!pidInfo)
+// 	{
+// 		return -1;
+// 	}
+
+// 	snprintf(buff, sizeof(buff), "/proc/%u/fd", pid);
+// 	dir = opendir(buff);
+// 	if (NULL == dir)
+// 	{
+// 		NK_ERROR("NK_GetPidInfo (%u) fd num Failed", pid);
+// 	}
+// 	else{
+// 		while (((ptr = readdir(dir)) != NULL) && (max-- > 0))
+// 		{
+// 			if ((strcmp(ptr->d_name, ".") == 0) || (strcmp(ptr->d_name, "..") == 0))
+// 			{
+// 				continue;
+// 			}
+// 			(pidInfo->fdCnt)++;
+// 		}
+// 		closedir(dir);
+// 		(pidInfo->fdCnt)--;
+// 	}
+
+// 	snprintf(buff, sizeof(buff), "/proc/%d/status", pid);
+// 	fd = fopen (buff, "r");
+// 	if(fd == NULL)
+// 	{
+// 		perror("fopen:");
+// 		return -1;
+// 	}
+
+// 	max = 50;
+// 	while(fgets (buff, sizeof(buff), fd) && (max-- > 0))
+// 	{
+// 		if (strncmp(szVmSize, buff, strnlen(szVmSize, sizeof(szVmSize))) == 0)
+// 		{
+// 			(buff, "%127s %u %127s", name, &(pidInfo->vmSize), tmp);
+// 		}
+// 		else if (strncmp(szVmRSS, buff, strnlen(szVmRSS, sizeof(szVmRSS))) == 0)
+// 		{
+// 			(buff, "%127s %u %127s", name, &(pidInfo->vmRss), tmp);
+// 		}
+// 		else if (strncmp(szThreads, buff, strnlen(szThreads, sizeof(szThreads))) == 0)
+// 		{
+// 			(buff, "%127s %u", name, &(pidInfo->thCnt));
+// 		}
+// 	}
+
+// 	fclose(fd);
+// 	return 0;
+// }
 
 NK_UInt64 NK_GetClockMS()
 {

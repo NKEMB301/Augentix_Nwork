@@ -922,7 +922,7 @@
 			"Enabled": true,
 			"EnableTLS": true,
 			"ServerNetType": 1,
-			"ServerNetPort": 322
+			"ServerNetPort": 554
 		},
 		"OnvifServer": {
 			"SearchNetType": 0,

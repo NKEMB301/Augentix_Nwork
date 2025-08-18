@@ -113,9 +113,7 @@ NK_UInt32 APIS_PROCESS_GetPid(char* task_name)
                     continue;
                 }
 
-                // Replace sscanf(buf, "%*s %49s", cur_task_name);
-                // buf contains something like: "Name:\tprocessname"
-                // We'll parse manually:
+                
 
                 char *p = buf;
                 // Skip non-space until space
@@ -132,8 +130,7 @@ NK_UInt32 APIS_PROCESS_GetPid(char* task_name)
 
                 if (!strcmp(task_name, cur_task_name))
                 {
-                    // Replace sscanf(ptr->d_name, "%u", &u_pid)
-                    // Parse string as unsigned int manually:
+                    
                     char *pid_str = ptr->d_name;
                     char *endptr = NULL;
                     unsigned long val = strtoul(pid_str, &endptr, 10);

@@ -516,7 +516,7 @@ read_float(lpINI_PARSER thiz, INI_CSTR_t section, INI_CSTR_t key, double def_val
 	char buf[128] = {""};
 	double ret = 0;
 	snprintf (val, sizeof(val), "%1.10lE", def_val);
-	// Replace sscanf with strtod
+	
 	ret = strtod(read_text(thiz, section, key, val, buf, sizeof(buf)), NULL);
 	return ret;
 }

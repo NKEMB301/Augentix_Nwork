@@ -237,7 +237,7 @@ static NK_Int NK_WIFI_Efuse_SetMac(NK_Char *szIfName, NK_Char *szMac, NK_Int nSi
     NK_Char szCmd[64] = {0}, szMacStr[32] = {0};
     NK_Int nMacVal[6] = {0};
     
-    // Manual parsing instead of sscanf
+    
     const char *p = szMac;
     char *endptr;
     for (int i = 0; i < 6; i++)
@@ -307,7 +307,7 @@ static NK_Int NK_WIFI_Config_SetMac(NK_Char *szIfName, NK_Char *szMac, NK_Int nS
     NK_Char szCmd[128] = {0};
     NK_Int nMacVal[6] = {0};
 
-    // Manual parsing of MAC address instead of sscanf
+    
     const char *p = szMac;
     char *endptr;
     for (int i = 0; i < 6; i++)

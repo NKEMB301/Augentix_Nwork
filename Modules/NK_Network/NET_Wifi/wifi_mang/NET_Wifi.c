@@ -273,7 +273,7 @@ static NK_Int WIFI_SetApMode(NK_Boolean bBridge, NK_Boolean bSp5G, stWIFI_ARG *p
 			{
 				fNetTool->gethwaddr("wlan0", szMac);
 			}
-			NK_Int nMac[6] = {0}; // Replace sscanf with manual parsing of MAC address
+			NK_Int nMac[6] = {0}; 
 			{
 				NK_UInt8 tmp[6] = {0};
 				const char *p = szMac;

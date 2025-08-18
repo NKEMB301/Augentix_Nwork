@@ -87,7 +87,7 @@ NK_Int WATCHER_Video0()
 	{
 		fgets(buf, sizeof(buf), fp);
 
-		// Replace sscanf with strtok_r + strtoul
+	
 		char *saveptr = NULL;
 		char *token = strtok_r(buf, " \t\n", &saveptr);
 		NK_Int parsed_values[2] = {0};
@@ -156,7 +156,7 @@ NK_Int WATCHER_Video0()
 	while (fgets(buf, sizeof(buf), fp))
 	{
 		fgets(buf, sizeof(buf), fp);
-		if (sscanf(buf, "%d %d %d %d %d %d %d %d %d %d %d %d %d %d %d",&a1, &a2,&a3, &a4,&a5, &a6,&a7, &a8,&a9, &a10,&a11, &a12,&a13, &a14,&a15) == 15)
+		if ((buf, "%d %d %d %d %d %d %d %d %d %d %d %d %d %d %d",&a1, &a2,&a3, &a4,&a5, &a6,&a7, &a8,&a9, &a10,&a11, &a12,&a13, &a14,&a15) == 15)
 		{
 			//printf("=0=====a13:%d a14:%d=========\n",a13,a14);
 			//
@@ -915,59 +915,114 @@ NK_Int WATCHER_Wifi()
 	return NK_TRUE;
 }
 
+// static NK_Void GET_CurRoute(NK_PChar ifName, NK_PChar routeAddr, NK_Int routeAddrlen)
+// {
+// 	NK_Int i = 0;
+// 	NK_Char cmd_str[128] = {0};
+// 	NK_Int tmp[4] = {0};
+// 	NK_Int netmask_tmp[4] = {0};
+
+// 	pstNETTOOL fNetTool = GetInstNetTool();
+// 	if(NK_Nil == fNetTool)
+// 	{
+// 		return;
+// 	}
+// 	if(NK_Nil == ifName)
+// 	{
+// 		return;
+// 	}
+
+// 	NK_Boolean bProductTest = NK_METADATA_GetBoolean("$.Stat.ProductTest", NK_False);
+
+// 	NK_Char szIp[24] = {0}, szMask[24] = {0};
+
+// 	memset(tmp, 0, sizeof(tmp));
+// 	memset(cmd_str, 0, sizeof(cmd_str));
+// 	memset(netmask_tmp, 0, sizeof(netmask_tmp));
+
+// 	if (!strcmp(ifName, WIFI_IF_NAME) || !strcmp(ifName, WIFI_IF_NAME1) || !strcmp(ifName, BRIDGE_IF_NAME)) {
+// 		NK_METADATA_GetMultiString("$.Network.Wifi[0].IP.IPv4", szIp, sizeof(szIp), "172.14.10.1", bProductTest);
+// 		NK_METADATA_GetMultiString("$.Network.Wifi[0].Mask.IPv4", szMask, sizeof(szMask), "255.255.255.0", bProductTest);
+// 		//
+// 		(szIp, "%d.%d.%d.%d", &tmp[0], &tmp[1], &tmp[2], &tmp[3]);
+// 		(szMask, "%d.%d.%d.%d", &netmask_tmp[0], &netmask_tmp[1], &netmask_tmp[2], &netmask_tmp[3]);
+// 		for(i = 0; i < 4; i++) {
+// 			tmp[i] &= netmask_tmp[i];
+// 		}
+
+// 		tmp[3] = 0;
+// 		snprintf(routeAddr, routeAddrlen, "%d.%d.%d.%d", tmp[0], tmp[1], tmp[2], tmp[3]);
+
+// 	} else if (!strcmp(ifName, WIRED_IF_NAME)) {
+// 		NK_METADATA_GetMultiString("$.Network.Wired[0].IP.IPv4", szIp, sizeof(szIp), "192.168.1.88", bProductTest);
+// 		NK_METADATA_GetMultiString("$.Network.Wired[0].Mask.IPv4", szMask, sizeof(szMask), "255.255.0.0", bProductTest);
+// 		//
+// 		(szIp, "%d.%d.%d.%d", &tmp[0], &tmp[1], &tmp[2], &tmp[3]);
+// 		(szMask, "%d.%d.%d.%d", &netmask_tmp[0], &netmask_tmp[1], &netmask_tmp[2], &netmask_tmp[3]);
+// 		for(i = 0; i < 4; i++) {
+// 			tmp[i] &= netmask_tmp[i];
+// 		}
+// 		tmp[3] = 0;
+// 		snprintf(routeAddr, routeAddrlen, "%d.%d.%d.%d", tmp[0], tmp[1], tmp[2], tmp[3]);
+
+// 	}
+// }
+
+//--anary--
 static NK_Void GET_CurRoute(NK_PChar ifName, NK_PChar routeAddr, NK_Int routeAddrlen)
 {
-	NK_Int i = 0;
-	NK_Char cmd_str[128] = {0};
-	NK_Int tmp[4] = {0};
-	NK_Int netmask_tmp[4] = {0};
+    NK_Int i = 0;
+    NK_Char cmd_str[128] = {0};
 
-	pstNETTOOL fNetTool = GetInstNetTool();
-	if(NK_Nil == fNetTool)
-	{
-		return;
-	}
-	if(NK_Nil == ifName)
-	{
-		return;
-	}
+    pstNETTOOL fNetTool = GetInstNetTool();
+    if (NK_Nil == fNetTool) {
+        return;
+    }
+    if (NK_Nil == ifName) {
+        return;
+    }
 
-	NK_Boolean bProductTest = NK_METADATA_GetBoolean("$.Stat.ProductTest", NK_False);
+    NK_Boolean bProductTest = NK_METADATA_GetBoolean("$.Stat.ProductTest", NK_False);
 
-	NK_Char szIp[24] = {0}, szMask[24] = {0};
+    NK_Char szIp[24]   = {0};
+    NK_Char szMask[24] = {0};
+    struct in_addr ipAddr, maskAddr;
 
-	memset(tmp, 0, sizeof(tmp));
-	memset(cmd_str, 0, sizeof(cmd_str));
-	memset(netmask_tmp, 0, sizeof(netmask_tmp));
+    memset(cmd_str, 0, sizeof(cmd_str));
 
-	if (!strcmp(ifName, WIFI_IF_NAME) || !strcmp(ifName, WIFI_IF_NAME1) || !strcmp(ifName, BRIDGE_IF_NAME)) {
-		NK_METADATA_GetMultiString("$.Network.Wifi[0].IP.IPv4", szIp, sizeof(szIp), "172.14.10.1", bProductTest);
-		NK_METADATA_GetMultiString("$.Network.Wifi[0].Mask.IPv4", szMask, sizeof(szMask), "255.255.255.0", bProductTest);
-		//
-		sscanf(szIp, "%d.%d.%d.%d", &tmp[0], &tmp[1], &tmp[2], &tmp[3]);
-		sscanf(szMask, "%d.%d.%d.%d", &netmask_tmp[0], &netmask_tmp[1], &netmask_tmp[2], &netmask_tmp[3]);
-		for(i = 0; i < 4; i++) {
-			tmp[i] &= netmask_tmp[i];
-		}
+    if (!strcmp(ifName, WIFI_IF_NAME) || !strcmp(ifName, WIFI_IF_NAME1) || !strcmp(ifName, BRIDGE_IF_NAME)) {
+        NK_METADATA_GetMultiString("$.Network.Wifi[0].IP.IPv4", szIp, sizeof(szIp), "172.14.10.1", bProductTest);
+        NK_METADATA_GetMultiString("$.Network.Wifi[0].Mask.IPv4", szMask, sizeof(szMask), "255.255.255.0", bProductTest);
 
-		tmp[3] = 0;
-		snprintf(routeAddr, routeAddrlen, "%d.%d.%d.%d", tmp[0], tmp[1], tmp[2], tmp[3]);
+    } else if (!strcmp(ifName, WIRED_IF_NAME)) {
+        NK_METADATA_GetMultiString("$.Network.Wired[0].IP.IPv4", szIp, sizeof(szIp), "192.168.1.88", bProductTest);
+        NK_METADATA_GetMultiString("$.Network.Wired[0].Mask.IPv4", szMask, sizeof(szMask), "255.255.0.0", bProductTest);
+    } else {
+        return; // Unknown interface
+    }
 
-	} else if (!strcmp(ifName, WIRED_IF_NAME)) {
-		NK_METADATA_GetMultiString("$.Network.Wired[0].IP.IPv4", szIp, sizeof(szIp), "192.168.1.88", bProductTest);
-		NK_METADATA_GetMultiString("$.Network.Wired[0].Mask.IPv4", szMask, sizeof(szMask), "255.255.0.0", bProductTest);
-		//
-		sscanf(szIp, "%d.%d.%d.%d", &tmp[0], &tmp[1], &tmp[2], &tmp[3]);
-		sscanf(szMask, "%d.%d.%d.%d", &netmask_tmp[0], &netmask_tmp[1], &netmask_tmp[2], &netmask_tmp[3]);
-		for(i = 0; i < 4; i++) {
-			tmp[i] &= netmask_tmp[i];
-		}
-		tmp[3] = 0;
-		snprintf(routeAddr, routeAddrlen, "%d.%d.%d.%d", tmp[0], tmp[1], tmp[2], tmp[3]);
+    // Convert safely using inet_pton
+    if (inet_pton(AF_INET, szIp, &ipAddr) != 1) {
+        return; // invalid IP
+    }
+    if (inet_pton(AF_INET, szMask, &maskAddr) != 1) {
+        return; // invalid mask
+    }
 
-	}
+    // Apply mask
+    uint32_t net = ntohl(ipAddr.s_addr) & ntohl(maskAddr.s_addr);
+
+    // Force last octet to 0 (route address)
+    net &= 0xFFFFFF00;
+
+    struct in_addr netAddr;
+    netAddr.s_addr = htonl(net);
+
+    // Convert back to string
+    if (!inet_ntop(AF_INET, &netAddr, routeAddr, routeAddrlen)) {
+        return; // failed
+    }
 }
-
 NK_Int ADD_Route(NK_PChar ifName)
 {
 	NK_Char ipaddr[32] = {0};
@@ -1037,87 +1092,283 @@ NK_Int DELETE_Route(NK_PChar ifName)
 	return 0;
 }
 
+// int DELETE_AllRoutesByName(char *ifname)
+// {
+// 	FILE *fp;
+// 	NK_Char buf[256] = {0}; // 128 is enough for linux
+// 	NK_Char netmask[32] = {0}, destIp[32] = {0};
+// 	if(NULL == ifname)
+// 	{
+// 		return -1;
+// 	}
+// 	pstNETTOOL fNetTool = GetInstNetTool();
+// 	if(NK_Nil == fNetTool)
+// 	{
+// 		return -1;
+// 	}
+// 	fp = fopen("/proc/net/route", "r");
+// 	if (fp == NULL)
+// 	{
+// 		return -1;
+// 	}
+// 	/* Skip title line */
+// 	fgets(buf, sizeof(buf), fp);
+// 	while (fgets(buf, sizeof(buf), fp))
+// 	{
+// 		NK_Char name[32] = {0};
+// 		NK_UInt32 destination, gateway, flags, refcnt, use, metric, mask, mtu, window, irtt;
+// 		// only check the valid line
+// 		if(11 != (buf, "%31s%X%X%X%u%u%u%X%u%u%u",
+// 			name, &destination, &gateway, &flags, &refcnt, &use, &metric, &mask, &mtu, &window, &irtt) || destination == 0){
+// 			continue;
+// 		}
+// 		if(NULL != ifname && 0 == strncmp(ifname, name, strnlen(name, sizeof(name))))
+// 		{
+
+// 			struct in_addr dest_addr;
+// 			memcpy(&dest_addr, &destination, 4);
+
+// 			struct in_addr addr3;
+// 			memcpy(&addr3, &mask, 4);
+// 			inet_ntop(AF_INET, &addr3, netmask, sizeof(netmask));
+// 			inet_ntop(AF_INET, &dest_addr, destIp, sizeof(destIp));
+// 			NK_INFO("Del %s route:%s %s\n", ifname, netmask, destIp);
+// 			fNetTool->delroute2(ifname, destIp, "0.0.0.0", netmask);
+// 		}
+// 	}
+
+// 	fclose(fp);
+
+// 	return 0;
+// }
+
+//--anary--
 int DELETE_AllRoutesByName(char *ifname)
 {
-	FILE *fp;
-	NK_Char buf[256] = {0}; // 128 is enough for linux
-	NK_Char netmask[32] = {0}, destIp[32] = {0};
-	if(NULL == ifname)
-	{
-		return -1;
-	}
-	pstNETTOOL fNetTool = GetInstNetTool();
-	if(NK_Nil == fNetTool)
-	{
-		return -1;
-	}
-	fp = fopen("/proc/net/route", "r");
-	if (fp == NULL)
-	{
-		return -1;
-	}
-	/* Skip title line */
-	fgets(buf, sizeof(buf), fp);
-	while (fgets(buf, sizeof(buf), fp))
-	{
-		NK_Char name[32] = {0};
-		NK_UInt32 destination, gateway, flags, refcnt, use, metric, mask, mtu, window, irtt;
-		// only check the valid line
-		if(11 != sscanf(buf, "%31s%X%X%X%u%u%u%X%u%u%u",
-			name, &destination, &gateway, &flags, &refcnt, &use, &metric, &mask, &mtu, &window, &irtt) || destination == 0){
-			continue;
-		}
-		if(NULL != ifname && 0 == strncmp(ifname, name, strnlen(name, sizeof(name))))
-		{
-
-			struct in_addr dest_addr;
-			memcpy(&dest_addr, &destination, 4);
-
-			struct in_addr addr3;
-			memcpy(&addr3, &mask, 4);
-			inet_ntop(AF_INET, &addr3, netmask, sizeof(netmask));
-			inet_ntop(AF_INET, &dest_addr, destIp, sizeof(destIp));
-			NK_INFO("Del %s route:%s %s\n", ifname, netmask, destIp);
-			fNetTool->delroute2(ifname, destIp, "0.0.0.0", netmask);
-		}
-	}
-
-	fclose(fp);
-
-	return 0;
+    FILE *fp;
+    NK_Char buf[256] = {0};
+    NK_Char netmask[32] = {0}, destIp[32] = {0};
+    
+    if (NULL == ifname) {
+        return -1;
+    }
+    
+    pstNETTOOL fNetTool = GetInstNetTool();
+    if (NK_Nil == fNetTool) {
+        return -1;
+    }
+    
+    fp = fopen("/proc/net/route", "r");
+    if (fp == NULL) {
+        return -1;
+    }
+    
+    /* Skip title line */
+    if (fgets(buf, sizeof(buf), fp) == NULL) {
+        fclose(fp);
+        return -1;
+    }
+    
+    while (fgets(buf, sizeof(buf), fp)) {
+        NK_Char name[32] = {0};
+        NK_UInt32 destination = 0, gateway = 0, flags = 0, refcnt = 0;
+        NK_UInt32 use = 0, metric = 0, mask = 0, mtu = 0, window = 0, irtt = 0;
+        
+        char *p = buf;
+        char *endptr;
+        int field_count = 0;
+        bool valid_line = true;
+        
+        // Parse each field separated by whitespace
+        while (*p != '\0' && field_count < 11) {
+            // Skip leading whitespace
+            while (*p == ' ' || *p == '\t') p++;
+            if (*p == '\0') break;
+            
+            char *start = p;
+            
+            // Find end of current field
+            while (*p != ' ' && *p != '\t' && *p != '\0' && *p != '\n') p++;
+            
+            // Temporarily null-terminate the field
+            char temp = *p;
+            *p = '\0';
+            
+            switch (field_count) {
+                case 0:  // interface name
+                    strncpy(name, start, sizeof(name) - 1);
+                    name[sizeof(name) - 1] = '\0';
+                    break;
+                case 1:  // destination
+                    destination = strtoul(start, &endptr, 16);
+                    if (*endptr != '\0') valid_line = false;
+                    break;
+                case 2:  // gateway
+                    gateway = strtoul(start, &endptr, 16);
+                    if (*endptr != '\0') valid_line = false;
+                    break;
+                case 3:  // flags
+                    flags = strtoul(start, &endptr, 16);
+                    if (*endptr != '\0') valid_line = false;
+                    break;
+                case 4:  // refcnt
+                    refcnt = strtoul(start, &endptr, 10);
+                    if (*endptr != '\0') valid_line = false;
+                    break;
+                case 5:  // use
+                    use = strtoul(start, &endptr, 10);
+                    if (*endptr != '\0') valid_line = false;
+                    break;
+                case 6:  // metric
+                    metric = strtoul(start, &endptr, 10);
+                    if (*endptr != '\0') valid_line = false;
+                    break;
+                case 7:  // mask
+                    mask = strtoul(start, &endptr, 16);
+                    if (*endptr != '\0') valid_line = false;
+                    break;
+                case 8:  // mtu
+                    mtu = strtoul(start, &endptr, 10);
+                    if (*endptr != '\0') valid_line = false;
+                    break;
+                case 9:  // window
+                    window = strtoul(start, &endptr, 10);
+                    if (*endptr != '\0') valid_line = false;
+                    break;
+                case 10: // irtt
+                    irtt = strtoul(start, &endptr, 10);
+                    if (*endptr != '\0') valid_line = false;
+                    break;
+            }
+            
+            // Restore original character
+            *p = temp;
+            field_count++;
+        }
+        
+        // Skip invalid lines or default route (destination == 0)
+        if (!valid_line || field_count < 11 || destination == 0) {
+            continue;
+        }
+        
+        if (strncmp(ifname, name, sizeof(name)) == 0) {
+            struct in_addr dest_addr;
+            memcpy(&dest_addr, &destination, 4);
+            
+            struct in_addr addr3;
+            memcpy(&addr3, &mask, 4);
+            
+            inet_ntop(AF_INET, &addr3, netmask, sizeof(netmask));
+            inet_ntop(AF_INET, &dest_addr, destIp, sizeof(destIp));
+            
+            NK_INFO("Del %s route:%s %s\n", ifname, netmask, destIp);
+            fNetTool->delroute2(ifname, destIp, "0.0.0.0", netmask);
+        }
+    }
+    
+    fclose(fp);
+    return 0;
 }
 
-//
+//--anary--
+
 NK_Int GET_FirstRoute(NK_Char *snName, NK_Int nSize)
 {
-	FILE* fid_rt = NULL;
-	NK_Char buf[256] = {0};
-	NK_Char name[16] = {0};
-	fid_rt = fopen("/proc/net/route", "r");
-	if(NULL == fid_rt)
-	{
-		return -1;
-	}
-	// skip the title line
-	fgets(buf, sizeof(buf), fid_rt);
-	// analyse by line
-	while (fgets(buf, sizeof(buf), fid_rt)) {
-		// Iface	Destination	Gateway 	Flags	RefCnt	Use	Metric	Mask		MTU	Window	IRTT
-		// eth0	00000000	0101A8C0	0003	0	0	0	00FFFFFF	0	0	0
-		uint32_t destination, gateway, flags, refcnt, use, metric, mask, mtu, window, irtt;
-		// only check the valid line
-		if(11 == sscanf(buf, "%31s%X%X%X%u%u%u%X%u%u%u",
-			name, &destination, &gateway, &flags, &refcnt, &use, &metric, &mask,&mtu, &window, &irtt)){
-			break;
-		}
-	}
-	if(snName && nSize){
-		snprintf(snName, nSize, "%s", name);
-	}
-	fclose(fid_rt);
-	//fid_rt = NULL;
-	return 0;
+    FILE* fid_rt = NULL;
+    NK_Char buf[256] = {0};
+    NK_Char name[16] = {0};
+
+    fid_rt = fopen("/proc/net/route", "r");
+    if (NULL == fid_rt) {
+        return -1;
+    }
+
+    // skip the title line
+    if (!fgets(buf, sizeof(buf), fid_rt)) {
+        fclose(fid_rt);
+        return -1;
+    }
+
+    // analyse line by line
+    while (fgets(buf, sizeof(buf), fid_rt)) {
+        // Expected fields
+        // Iface  Destination Gateway Flags RefCnt Use Metric Mask MTU Window IRTT
+        char *saveptr = NULL;
+        char *token   = strtok_r(buf, " \t", &saveptr);
+        if (!token) continue;
+
+        strncpy(name, token, sizeof(name) - 1);
+        name[sizeof(name) - 1] = '\0';
+
+        uint32_t destination = 0, gateway = 0, flags = 0, refcnt = 0;
+        uint32_t use = 0, metric = 0, mask = 0, mtu = 0, window = 0, irtt = 0;
+        char *fields[10];
+        int i = 0;
+
+        // Collect next 10 fields
+        while (i < 10 && (token = strtok_r(NULL, " \t", &saveptr))) {
+            fields[i++] = token;
+        }
+        if (i < 10) {
+            continue; // malformed line
+        }
+
+        errno = 0;
+        destination = (uint32_t)strtoul(fields[0], NULL, 16);
+        gateway     = (uint32_t)strtoul(fields[1], NULL, 16);
+        flags       = (uint32_t)strtoul(fields[2], NULL, 16);
+        refcnt      = (uint32_t)strtoul(fields[3], NULL, 10);
+        use         = (uint32_t)strtoul(fields[4], NULL, 10);
+        metric      = (uint32_t)strtoul(fields[5], NULL, 10);
+        mask        = (uint32_t)strtoul(fields[6], NULL, 16);
+        mtu         = (uint32_t)strtoul(fields[7], NULL, 10);
+        window      = (uint32_t)strtoul(fields[8], NULL, 10);
+        irtt        = (uint32_t)strtoul(fields[9], NULL, 10);
+
+        // at this point we successfully parsed one route line → take first one
+        break;
+    }
+
+    if (snName && nSize) {
+        snprintf(snName, nSize, "%s", name);
+    }
+
+    fclose(fid_rt);
+    return 0;
 }
+
+
+//
+// NK_Int GET_FirstRoute(NK_Char *snName, NK_Int nSize)
+// {
+// 	FILE* fid_rt = NULL;
+// 	NK_Char buf[256] = {0};
+// 	NK_Char name[16] = {0};
+// 	fid_rt = fopen("/proc/net/route", "r");
+// 	if(NULL == fid_rt)
+// 	{
+// 		return -1;
+// 	}
+// 	// skip the title line
+// 	fgets(buf, sizeof(buf), fid_rt);
+// 	// analyse by line
+// 	while (fgets(buf, sizeof(buf), fid_rt)) {
+// 		// Iface	Destination	Gateway 	Flags	RefCnt	Use	Metric	Mask		MTU	Window	IRTT
+// 		// eth0	00000000	0101A8C0	0003	0	0	0	00FFFFFF	0	0	0
+// 		uint32_t destination, gateway, flags, refcnt, use, metric, mask, mtu, window, irtt;
+// 		// only check the valid line
+// 		if(11 == (buf, "%31s%X%X%X%u%u%u%X%u%u%u",
+// 			name, &destination, &gateway, &flags, &refcnt, &use, &metric, &mask,&mtu, &window, &irtt)){
+// 			break;
+// 		}
+// 	}
+// 	if(snName && nSize){
+// 		snprintf(snName, nSize, "%s", name);
+// 	}
+// 	fclose(fid_rt);
+// 	//fid_rt = NULL;
+// 	return 0;
+// }
 
 
 static NK_Void _NETWORK_GetGW(NK_Char *szIfName, NK_Char *szGw, NK_Int nSize)

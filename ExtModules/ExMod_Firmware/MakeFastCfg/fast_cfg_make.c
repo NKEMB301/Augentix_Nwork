@@ -64,26 +64,46 @@ __fail_exit:
     return NK_Nil;
 }
 
+//--anary--
 static NK_Int _fastcfg_replace_json_path(NK_PChar k, NK_PChar kreplace)
 {
     NK_EXPECT_VERBOSE_RETURN_VAL(NK_Nil != k, -1);
     NK_EXPECT_VERBOSE_RETURN_VAL(NK_Nil != kreplace, -1);
 
-    NK_Char temp[128-4] = {0, };
+    NK_Char temp[128-4] = {0};
+    NK_Int temp_index = 0;
 
     while (k[0]) {
         if ('/' == k[0]) {
-            if (1 == sscanf(k + 1, "%123[^/]", temp) && (NK_IsStringNumber(temp))) {
-                kreplace[0] = '[';
-                kreplace++;
-                strncpy(kreplace, temp, strnlen(temp, sizeof(temp)));
-                kreplace += strnlen(temp, sizeof(temp));
-                kreplace[0] = ']';
-                kreplace++;
-                k += strnlen(temp, sizeof(temp));
-                k++;
+            // Find the next '/' or end of string
+            const NK_PChar next_slash = strchr(k + 1, '/');
+            NK_Int copy_len;
+            
+            if (next_slash) {
+                copy_len = next_slash - (k + 1);
+            } else {
+                copy_len = strnlen(k + 1, sizeof(k + 1));
             }
-            else {
+
+            // Copy the segment between slashes
+            if (copy_len > 0 && copy_len < sizeof(temp)) {
+                strncpy(temp, k + 1, copy_len);
+                temp[copy_len] = '\0';
+                
+                if (NK_IsStringNumber(temp)) {
+                    kreplace[0] = '[';
+                    kreplace++;
+                    strncpy(kreplace, temp, copy_len);
+                    kreplace += copy_len;
+                    kreplace[0] = ']';
+                    kreplace++;
+                    k += copy_len + 1;
+                } else {
+                    kreplace[0] = '.';
+                    kreplace++;
+                    k++;
+                }
+            } else {
                 kreplace[0] = '.';
                 kreplace++;
                 k++;
@@ -96,8 +116,44 @@ static NK_Int _fastcfg_replace_json_path(NK_PChar k, NK_PChar kreplace)
         }
     }
 
+    *kreplace = '\0'; // Ensure null termination
     return 0;
 }
+
+// static NK_Int _fastcfg_replace_json_path(NK_PChar k, NK_PChar kreplace)
+// {
+//     NK_EXPECT_VERBOSE_RETURN_VAL(NK_Nil != k, -1);
+//     NK_EXPECT_VERBOSE_RETURN_VAL(NK_Nil != kreplace, -1);
+
+//     NK_Char temp[128-4] = {0, };
+
+//     while (k[0]) {
+//         if ('/' == k[0]) {
+//             if (1 == (k + 1, "%123[^/]", temp) && (NK_IsStringNumber(temp))) {
+//                 kreplace[0] = '[';
+//                 kreplace++;
+//                 strncpy(kreplace, temp, strnlen(temp, sizeof(temp)));
+//                 kreplace += strnlen(temp, sizeof(temp));
+//                 kreplace[0] = ']';
+//                 kreplace++;
+//                 k += strnlen(temp, sizeof(temp));
+//                 k++;
+//             }
+//             else {
+//                 kreplace[0] = '.';
+//                 kreplace++;
+//                 k++;
+//             }
+//         }
+//         else {
+//             kreplace[0] = k[0];
+//             kreplace++;
+//             k++;
+//         }
+//     }
+
+//     return 0;
+// }
 
 static NK_Int _fastcfg_syncDefaultToTemplate(NK_JSON *pOdmObj, NK_JSON *pTemplateObj)
 {

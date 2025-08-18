@@ -34,7 +34,7 @@ NK_Int NET_Curl_formpost_Add(NK_Char **szStr, NK_Int numStrings, struct curl_htt
         memset(szBgn, 0, CURL_FORMPOST_BUF_SIZE);
         memset(szEnd, 0, CURL_FORMPOST_BUF_SIZE);
 
-        // Manual parsing instead of sscanf(szStr[i], "%1023[^&]&%1023s", szBgn, szEnd)
+       
         char *amp_pos = strchr(szStr[i], '&');
         if (amp_pos != NULL)
         {

@@ -350,69 +350,184 @@ NK_Int TFFILE_PareFileName(NK_PChar pstrFileName, NK_Size* nSecStart, NK_Size* n
 
     return NK_TRUE;
 }
+//--anary--
 #if defined(SUPPORT_INDIA_PROJECT)
-// 
+
 static int convertToSeconds(const char *timeStr)
 {
-	int hour, minute, second;
-	sscanf(timeStr, "%2d%2d%2d", &hour, &minute, &second);
-	return hour * 3600 + minute * 60 + second;
+    if (!timeStr) return -1; // null check
+
+    // Ensure the string has at least 6 digits (HHMMSS format)
+    for (int i = 0; i < 6; i++) {
+        if (timeStr[i] == '\0' || !isdigit((unsigned char)timeStr[i])) {
+            return -1; // invalid input
+        }
+    }
+
+    int hour   = (timeStr[0] - '0') * 10 + (timeStr[1] - '0');
+    int minute = (timeStr[2] - '0') * 10 + (timeStr[3] - '0');
+    int second = (timeStr[4] - '0') * 10 + (timeStr[5] - '0');
+
+    // Optional: validate ranges
+    if (hour < 0 || hour > 23 ||
+        minute < 0 || minute > 59 ||
+        second < 0 || second > 59) {
+        return -1; // invalid time
+    }
+
+    return hour * 3600 + minute * 60 + second;
 }
-NK_Int TFFILE_PareFileName2(NK_PChar pstrFileName, NK_Size* nSecStart ,NK_Size* nUsedTime, NK_Int* nFileMode,NK_Int* nFileType)
+// 
+// static int convertToSeconds(const char *timeStr)
+// {
+// 	int hour, minute, second;
+// 	(timeStr, "%2d%2d%2d", &hour, &minute, &second);
+// 	return hour * 3600 + minute * 60 + second;
+// }
+
+//--anary--
+static NK_Int TFFILE_PareFileName2(NK_PChar pstrFileName,
+                                   NK_Size* nSecStart,
+                                   NK_Size* nUsedTime,
+                                   NK_Int* nFileMode,
+                                   NK_Int* nFileType)
 {
-	////130443-00017-T-0001.TS  CP4GJ00001_151259_151521.mp
-	if(NK_Nil == pstrFileName)
-	{
-		return NK_FALSE;
-	}
-	if (strnlen(pstrFileName, PSTR_FileName__MAX) < 6)
-	{
-		return NK_FALSE;
-	}
-	int startTime, endTime;
-	if (sscanf(pstrFileName, "%*[^_]_%d_%d", &startTime, &endTime) != 2)
-	{
-		return NK_FALSE;
-	}
+    //// Example formats:
+    //// 130443-00017-T-0001.TS  
+    //// CP4GJ00001_151259_151521.mp
 
-	char *saveptr; // strtok_r
-	char *token; // 
-	char *startTimeStr, *endTimeStr; // 
-	int nSecEnd; // 
+    if (pstrFileName == NK_Nil) {
+        return NK_FALSE;
+    }
 
-	token = strtok_r(pstrFileName, "_", &saveptr); //userKey
-	if(NK_Nil == token)
-	{
-		return NK_FALSE;
-	}
+    if (strnlen(pstrFileName, PSTR_FileName__MAX) < 6) {
+        return NK_FALSE;
+    }
 
-	token = strtok_r(NULL, "_", &saveptr); // 
-	if(NK_Nil == token || strnlen("HHMMSS", sizeof("HHMMSS")) != strnlen(token, NAME_MAX))
-	{
-		return NK_FALSE;
-	}
-	startTimeStr = token;
+    char *saveptr = NK_Nil;
+    char *token   = NK_Nil;
+    char *startTimeStr = NK_Nil;
+    char *endTimeStr   = NK_Nil;
+    int nSecEnd;
 
-	// 
-	token = strtok_r(NULL, "_", &saveptr);
-	if(NK_Nil == token)
-	{
-		return NK_FALSE;
-	}
-	endTimeStr = token;
+    // First token (userKey or prefix before '_')
+    token = strtok_r(pstrFileName, "_", &saveptr);
+    if (NK_Nil == token) {
+        return NK_FALSE;
+    }
 
-	// 
-	*nSecStart = convertToSeconds(startTimeStr);
-	nSecEnd = convertToSeconds(endTimeStr);
+    // Second token = start time string (HHMMSS expected)
+    token = strtok_r(NK_Nil, "_", &saveptr);
+    if (NK_Nil == token) {
+        return NK_FALSE;
+    }
 
-	// 
-	*nUsedTime = nSecEnd - *nSecStart;
+    // Validate length (must be exactly 6 digits)
+    size_t len = strnlen(token, 16);
+    if (len != 6) {
+        return NK_FALSE;
+    }
+    for (size_t i = 0; i < 6; i++) {
+        if (!isdigit((unsigned char)token[i])) {
+            return NK_FALSE;
+        }
+    }
+    startTimeStr = token;
 
-	//
-	*nFileType = 1;
+    // Third token = end time string
+    token = strtok_r(NK_Nil, "_", &saveptr);
+    if (NK_Nil == token) {
+        return NK_FALSE;
+    }
+    len = strnlen(token, 16);
+    if (len != 6) {
+        return NK_FALSE;
+    }
+    for (size_t i = 0; i < 6; i++) {
+        if (!isdigit((unsigned char)token[i])) {
+            return NK_FALSE;
+        }
+    }
+    endTimeStr = token;
 
-	return NK_TRUE;
+    // Convert safely using the new convertToSeconds
+    *nSecStart = convertToSeconds(startTimeStr);
+    nSecEnd    = convertToSeconds(endTimeStr);
+
+    // Ensure result is valid
+    if (*nSecStart < 0 || nSecEnd < 0) {
+        return NK_FALSE;
+    }
+
+    *nUsedTime = nSecEnd - *nSecStart;
+    if (*nUsedTime < 0) {
+        return NK_FALSE; // sanity check
+    }
+
+    *nFileType = 1;  // Example: set file type (custom logic?)
+    if (nFileMode) {
+        *nFileMode = 0; // Default mode unless you parse it later
+    }
+
+    return NK_TRUE;
 }
+
+
+// NK_Int TFFILE_PareFileName2(NK_PChar pstrFileName, NK_Size* nSecStart ,NK_Size* nUsedTime, NK_Int* nFileMode,NK_Int* nFileType)
+// {
+// 	////130443-00017-T-0001.TS  CP4GJ00001_151259_151521.mp
+// 	if(NK_Nil == pstrFileName)
+// 	{
+// 		return NK_FALSE;
+// 	}
+// 	if (strnlen(pstrFileName, PSTR_FileName__MAX) < 6)
+// 	{
+// 		return NK_FALSE;
+// 	}
+// 	int startTime, endTime;
+// 	if ((pstrFileName, "%*[^_]_%d_%d", &startTime, &endTime) != 2)
+// 	{
+// 		return NK_FALSE;
+// 	}
+
+// 	char *saveptr; // strtok_r
+// 	char *token; // 
+// 	char *startTimeStr, *endTimeStr; // 
+// 	int nSecEnd; // 
+
+// 	token = strtok_r(pstrFileName, "_", &saveptr); //userKey
+// 	if(NK_Nil == token)
+// 	{
+// 		return NK_FALSE;
+// 	}
+
+// 	token = strtok_r(NULL, "_", &saveptr); // 
+// 	if(NK_Nil == token || strnlen("HHMMSS", sizeof("HHMMSS")) != strnlen(token, NAME_MAX))
+// 	{
+// 		return NK_FALSE;
+// 	}
+// 	startTimeStr = token;
+
+// 	// 
+// 	token = strtok_r(NULL, "_", &saveptr);
+// 	if(NK_Nil == token)
+// 	{
+// 		return NK_FALSE;
+// 	}
+// 	endTimeStr = token;
+
+// 	// 
+// 	*nSecStart = convertToSeconds(startTimeStr);
+// 	nSecEnd = convertToSeconds(endTimeStr);
+
+// 	// 
+// 	*nUsedTime = nSecEnd - *nSecStart;
+
+// 	//
+// 	*nFileType = 1;
+
+// 	return NK_TRUE;
+// }
 #endif
 
 ////

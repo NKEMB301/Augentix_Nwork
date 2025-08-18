@@ -173,48 +173,95 @@ static NK_Void *_s_network_pingThr(void *arg)
     return NK_Nil;
 }
 
+//--anary--
 static void get_ip_callback(char *origin_ip, char *origin_netmask, char *szip, char *szmac)
 {
-	printf("liry get_ip_callback origin_ip %s  origin_netmask %s   szip %s   szmac %s\n",
-	origin_ip,origin_netmask,szip,szmac);
+    printf("liry get_ip_callback origin_ip %s  origin_netmask %s   szip %s   szmac %s\n",
+           origin_ip, origin_netmask, szip, szmac);
 
-	//
-	unsigned int my_ip[4];
-	char gateway[64]={0};
-	if (4 != sscanf(szip, "%u.%u.%u.%u", &my_ip[0], &my_ip[1], &my_ip[2], &my_ip[3]))
-	{
-		return;
-	}
-	unsigned char ip[4] = {my_ip[0], my_ip[1], my_ip[2], my_ip[3]};
-	//vaild addr
-	if((4 > ip[0]) || (127 == ip[0])|| (224 <= ip[0]) || (0 >= ip[3]) || (255 <= ip[3]))
-	{
-		return ;
-	}
-	my_ip[3] = 1; //set last field as 1, for gateway
-	bzero(gateway, sizeof(gateway));
-	snprintf(gateway, sizeof(gateway), "%u.%u.%u.%u", my_ip[0], my_ip[1], my_ip[2], my_ip[3]);
+    unsigned char ip[4];
+    char gateway[64] = {0};
 
-	NK_Int netWorkStatus = NK_CONFIG_GetStatus(SYS_STATUS_TYPE_NETWORK_STATUS);
-	if(EN_SYS_STATUS_NETWORK_LINK_RUNNING == netWorkStatus)
-	{
-		NK_METADATA_SaveAndSetString("$.Network.Wired[0].IP.IPv4", szip, "*");
-		NK_METADATA_SaveAndSetString("$.Network.Wired[0].Mask.IPv4", origin_netmask, "*");
-		NK_METADATA_SaveAndSetString("$.Network.Wired[0].Gateway.IPv4", gateway, "*");
-	}
-	else
-	{
-		stWIFIPARAM stWifi[NET_WIFI_MAX];
-		memset(&stWifi, 0, sizeof(stWifi));
-		NK_REGSDK_GetParam(EN_CFG_CMD_SYS_NETWORKCFG, &stWifi, sizeof(stWifi), 0);
-		stWifi[0].stEthernet.ipAddress.v4.s_addr = inet_addr(szip);
-		stWifi[0].stEthernet.ipMask.v4.s_addr = inet_addr(origin_netmask);
-		//gateway
-		stWifi[0].stEthernet.ipGatway.v4.s_addr = inet_addr(gateway);
-		NK_REGSDK_SetParam(EN_CFG_CMD_NET_METADATE_SET, &stWifi, sizeof(stWifi),0);
-		NK_REGSDK_SetParam(EN_OPT_CMD_NET_WIRELESS_MODE_SWITCH, &stWifi[0], sizeof(stWIFIPARAM), 0);
-	}
+    struct in_addr addr;
+    if (inet_pton(AF_INET, szip, &addr) != 1) {
+        return; // invalid IP string
+    }
+
+    memcpy(ip, &addr.s_addr, 4);
+
+    // Validate IP address ranges
+    if ((ip[0] < 4) || (ip[0] == 127) || (ip[0] >= 224) ||
+        (ip[3] == 0) || (ip[3] == 255)) {
+        return;
+    }
+
+    // Force last octet = 1 (gateway)
+    ip[3] = 1;
+
+    snprintf(gateway, sizeof(gateway), "%u.%u.%u.%u",
+             ip[0], ip[1], ip[2], ip[3]);
+
+    NK_Int netWorkStatus = NK_CONFIG_GetStatus(SYS_STATUS_TYPE_NETWORK_STATUS);
+    if (EN_SYS_STATUS_NETWORK_LINK_RUNNING == netWorkStatus) {
+        NK_METADATA_SaveAndSetString("$.Network.Wired[0].IP.IPv4", szip, "*");
+        NK_METADATA_SaveAndSetString("$.Network.Wired[0].Mask.IPv4", origin_netmask, "*");
+        NK_METADATA_SaveAndSetString("$.Network.Wired[0].Gateway.IPv4", gateway, "*");
+    } else {
+        stWIFIPARAM stWifi[NET_WIFI_MAX];
+        memset(&stWifi, 0, sizeof(stWifi));
+
+        NK_REGSDK_GetParam(EN_CFG_CMD_SYS_NETWORKCFG, &stWifi, sizeof(stWifi), 0);
+        stWifi[0].stEthernet.ipAddress.v4.s_addr = inet_addr(szip);
+        stWifi[0].stEthernet.ipMask.v4.s_addr    = inet_addr(origin_netmask);
+        stWifi[0].stEthernet.ipGatway.v4.s_addr  = inet_addr(gateway);
+
+        NK_REGSDK_SetParam(EN_CFG_CMD_NET_METADATE_SET, &stWifi, sizeof(stWifi), 0);
+        NK_REGSDK_SetParam(EN_OPT_CMD_NET_WIRELESS_MODE_SWITCH, &stWifi[0], sizeof(stWIFIPARAM), 0);
+    }
 }
+
+// static void get_ip_callback(char *origin_ip, char *origin_netmask, char *szip, char *szmac)
+// {
+// 	printf("liry get_ip_callback origin_ip %s  origin_netmask %s   szip %s   szmac %s\n",
+// 	origin_ip,origin_netmask,szip,szmac);
+
+// 	//
+// 	unsigned int my_ip[4];
+// 	char gateway[64]={0};
+// 	if (4 != (szip, "%u.%u.%u.%u", &my_ip[0], &my_ip[1], &my_ip[2], &my_ip[3]))
+// 	{
+// 		return;
+// 	}
+// 	unsigned char ip[4] = {my_ip[0], my_ip[1], my_ip[2], my_ip[3]};
+// 	//vaild addr
+// 	if((4 > ip[0]) || (127 == ip[0])|| (224 <= ip[0]) || (0 >= ip[3]) || (255 <= ip[3]))
+// 	{
+// 		return ;
+// 	}
+// 	my_ip[3] = 1; //set last field as 1, for gateway
+// 	bzero(gateway, sizeof(gateway));
+// 	snprintf(gateway, sizeof(gateway), "%u.%u.%u.%u", my_ip[0], my_ip[1], my_ip[2], my_ip[3]);
+
+// 	NK_Int netWorkStatus = NK_CONFIG_GetStatus(SYS_STATUS_TYPE_NETWORK_STATUS);
+// 	if(EN_SYS_STATUS_NETWORK_LINK_RUNNING == netWorkStatus)
+// 	{
+// 		NK_METADATA_SaveAndSetString("$.Network.Wired[0].IP.IPv4", szip, "*");
+// 		NK_METADATA_SaveAndSetString("$.Network.Wired[0].Mask.IPv4", origin_netmask, "*");
+// 		NK_METADATA_SaveAndSetString("$.Network.Wired[0].Gateway.IPv4", gateway, "*");
+// 	}
+// 	else
+// 	{
+// 		stWIFIPARAM stWifi[NET_WIFI_MAX];
+// 		memset(&stWifi, 0, sizeof(stWifi));
+// 		NK_REGSDK_GetParam(EN_CFG_CMD_SYS_NETWORKCFG, &stWifi, sizeof(stWifi), 0);
+// 		stWifi[0].stEthernet.ipAddress.v4.s_addr = inet_addr(szip);
+// 		stWifi[0].stEthernet.ipMask.v4.s_addr = inet_addr(origin_netmask);
+// 		//gateway
+// 		stWifi[0].stEthernet.ipGatway.v4.s_addr = inet_addr(gateway);
+// 		NK_REGSDK_SetParam(EN_CFG_CMD_NET_METADATE_SET, &stWifi, sizeof(stWifi),0);
+// 		NK_REGSDK_SetParam(EN_OPT_CMD_NET_WIRELESS_MODE_SWITCH, &stWifi[0], sizeof(stWIFIPARAM), 0);
+// 	}
+// }
 
 #ifdef SUPPORT_GSM
 static NK_Int NETWORK_GSM_SetbPrompt(NK_Boolean bPrompt);
@@ -2179,174 +2226,177 @@ NK_Int NETWORK_XSDK_Exit()
 	return NK_True;
 }
 
+// Helper function for hex conversion - moved to top of file
+static int hexval(char c)
+{
+    if (c >= '0' && c <= '9') return c - '0';
+    if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+    if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+    return 0;
+}
+
 NK_Int NETWORK_BASE_Init()
 {
-	stCFG_NETINFO stNetInfo;
-	memset(&stNetInfo, 0, sizeof(stNetInfo));
-	NK_CONFIG_GetParam(EN_CFG_CMD_SYS_NETWORKCFG, &stNetInfo, sizeof(stCFG_NETINFO));
-	pstCFG_NETINFO pNetInfo = &stNetInfo;
+    stCFG_NETINFO stNetInfo;
+    memset(&stNetInfo, 0, sizeof(stNetInfo));
+    NK_CONFIG_GetParam(EN_CFG_CMD_SYS_NETWORKCFG, &stNetInfo, sizeof(stCFG_NETINFO));
+    pstCFG_NETINFO pNetInfo = &stNetInfo;
 
-	////MAC
-	////WIFI
-	////
-	////NTP
+    pstNETTOOL pNetTool = GetInstNetTool();
+    NK_Char mac[32];
+    NK_Char rand_serialNumber[32] = "H1250100000000";
+    
+    // Initialize device serial number if needed
+    stCFG_DEVINFO ConfigSysCaps;
+    memset(&ConfigSysCaps, 0, sizeof(stCFG_DEVINFO));
+    NK_CONFIG_GetParam(EN_CFG_CMD_SYS_DEVICECFG, &ConfigSysCaps, sizeof(stCFG_DEVINFO));
 
-
-	////
-	////MAC
-	pstNETTOOL pNetTool = GetInstNetTool();
-	////IDMAC
-	NK_Char mac[32];
-	NK_Char rand_serialNumber[32] = "H1250100000000";
-	NK_Int mac_max = sizeof(mac);
-	//ID sn
-	memset(mac, 0, sizeof(mac));
-
-	stCFG_DEVINFO ConfigSysCaps;
-	memset(&ConfigSysCaps , 0 , sizeof(stCFG_DEVINFO));
-	NK_CONFIG_GetParam(EN_CFG_CMD_SYS_DEVICECFG, &ConfigSysCaps, sizeof(stCFG_DEVINFO));
-
-	if(0 < strnlen(ConfigSysCaps.strDevSerialId, TEMP_MAX_LEN))
-	{
-		//
-	}else{
-		//
-		struct timespec timetic;
-		clock_gettime(CLOCK_MONOTONIC, &timetic);
-		srand((unsigned) timetic.tv_nsec);
-		NK_Int i = 0;
-		for(i = 14 - 7; i < 14; ++i){
-			rand_serialNumber[i] = rand() % 10 + '0';
-		}
-		snprintf(ConfigSysCaps.strDevSerialId, sizeof(ConfigSysCaps.strDevSerialId), "%s", rand_serialNumber);
-		//
-		NK_CONFIG_SetParam(EN_CFG_CMD_SYS_DEVICECFG, &ConfigSysCaps, sizeof(stCFG_DEVINFO));
-	}
+    if (strnlen(ConfigSysCaps.strDevSerialId, TEMP_MAX_LEN) == 0) {
+        struct timespec timetic;
+        clock_gettime(CLOCK_MONOTONIC, &timetic);
+        srand((unsigned) timetic.tv_nsec);
+        
+        for (int i = 14 - 7; i < 14; ++i) {
+            rand_serialNumber[i] = rand() % 10 + '0';
+        }
+        
+        strncpy(ConfigSysCaps.strDevSerialId, rand_serialNumber, sizeof(ConfigSysCaps.strDevSerialId) - 1);
+        ConfigSysCaps.strDevSerialId[sizeof(ConfigSysCaps.strDevSerialId) - 1] = '\0';
+        NK_CONFIG_SetParam(EN_CFG_CMD_SYS_DEVICECFG, &ConfigSysCaps, sizeof(stCFG_DEVINFO));
+    }
 
 #ifdef SUPPORT_AES_ENCRYPT
-	//keyID
-	stCFG_USERINFO User;
-	memset(&User, 0 ,sizeof(stCFG_USERINFO));
-	NK_CONFIG_GetParam(EN_CFG_CMD_SYS_USERCFG, &User, sizeof(stCFG_USERINFO));
+    stCFG_USERINFO User;
+    memset(&User, 0, sizeof(stCFG_USERINFO));
+    NK_CONFIG_GetParam(EN_CFG_CMD_SYS_USERCFG, &User, sizeof(stCFG_USERINFO));
 
-	//ID
-	if(0 != strcmp(User.stEncrypt.strDevID, ConfigSysCaps.strDevSerialId))
-	{
-		snprintf(User.stEncrypt.strDevID, sizeof(User.stEncrypt.strDevID), "%s", ConfigSysCaps.strDevSerialId);
-		NK_CONFIG_SetParam(EN_CFG_CMD_SYS_USERCFG, &User, sizeof(stCFG_USERINFO));
-	}
+    if (strcmp(User.stEncrypt.strDevID, ConfigSysCaps.strDevSerialId) != 0) {
+        strncpy(User.stEncrypt.strDevID, ConfigSysCaps.strDevSerialId, sizeof(User.stEncrypt.strDevID) - 1);
+        User.stEncrypt.strDevID[sizeof(User.stEncrypt.strDevID) - 1] = '\0';
+        NK_CONFIG_SetParam(EN_CFG_CMD_SYS_USERCFG, &User, sizeof(stCFG_USERINFO));
+    }
 #endif
 
 #ifndef SUPPORT_BATIPC
     stAUTH_PARAM stAuthInfo;
     memset(&stAuthInfo, 0, sizeof(stAUTH_PARAM));
-	stAuthInfo.AuthType = EN_AUTH_FLASH;
-	if(XAPI_SUCCESS != NK_XAPI_GetIoctrl(NULL,
-                                    EN_XAPI_CMD_SYS_AUTH_PARAM,
-                                    0,
-                                    &stAuthInfo,
-                                    sizeof(stAUTH_PARAM)))
-	{
-		NK_DEBUG("NK_XAPI_GetIoctrl EN_XAPI_CMD_SYS_AUTH_PARAM ERROR !");
-	}
-	// MAC60IDMACMAC
-	if(stAuthInfo.stSData.nUserMac[0] == 0 && stAuthInfo.stSData.nUserMac[1] == 0 && stAuthInfo.stSData.nUserMac[2] == 0
-		 && stAuthInfo.stSData.nUserMac[3] == 0 && stAuthInfo.stSData.nUserMac[4] == 0 && stAuthInfo.stSData.nUserMac[5] == 0)
-	{
-		//IDMAC
-		SN_TO_MAC(ConfigSysCaps.strDevSerialId, mac, sizeof(mac));
-	}
-	else
-	{
-		snprintf(mac, sizeof(mac), "%02x:%02x:%02x:%02x:%02x:%02x", stAuthInfo.stSData.nUserMac[0], stAuthInfo.stSData.nUserMac[1],
-					stAuthInfo.stSData.nUserMac[2], stAuthInfo.stSData.nUserMac[3], stAuthInfo.stSData.nUserMac[4], stAuthInfo.stSData.nUserMac[5]);
-	}
-	NK_Char szTmp[32] = {0};
-	NK_METADATA_GetString("$.Product.Default.Network/Wired/0/MAC", szTmp, sizeof(szTmp), "");
-	if(strnlen(szTmp, sizeof(szTmp)) > 0)
-	{
-		NK_Int nMacVal[6] = {0}, nRet = 0;
-		nRet = sscanf(szTmp, "%02X:%02X:%02X:%02X:%02X:%02X",
-					&nMacVal[0], &nMacVal[1], &nMacVal[2], &nMacVal[3], &nMacVal[4], &nMacVal[5]);
-		if(nRet == 6)
-		{
-			memset(mac, 0, sizeof(mac));
-			snprintf(mac, sizeof(mac), "%02X:%02X:%02X:%02X:%02X:%02X",
-							nMacVal[0], nMacVal[1], nMacVal[2], nMacVal[3], nMacVal[4], nMacVal[5]);
-			if(0 != strcmp(mac, pNetInfo->stEthernet[0].macAddr))
-			{
-				NK_METADATA_SaveString("$.Network.Wired[0].MAC",mac);
-			}
-		}
-	}
-	if(EN_SYS_STATUS_PHYID_NONE != NK_CONFIG_GetStatus(SYS_STATUS_TYPE_PHY_ID))
-	{
-		if(0 != strnlen(mac, sizeof(mac)))
-		{
-			pNetTool->sethwaddr(WIRED_IF_NAME, mac);
-		}
-		if(0 == pNetInfo->stEthernet[0].mtu)
-		{
-			pNetInfo->stEthernet[0].mtu = 1400;
-		}
-		pNetTool->setmtu(WIRED_IF_NAME, pNetInfo->stEthernet[0].mtu);
-		pNetInfo->stEthernet[0].bEnable = NK_TRUE;
-		if(NET_Is_Valid_Parm(&pNetInfo->stEthernet[0]))
-		{
-			if(NK_FALSE == NET_SetEthernet(WIRED_IF_NAME, &pNetInfo->stEthernet[0]))
-			{
-				NK_ERROR("Set etchernet error!\n");
-				return NK_FALSE;
-			}
-		}
-		else
-		{
-			NK_Char szIp[24] = {0}, szMask[24] = {0}, szGw[24] = {0};
-			NK_Char Ip[4] = {0}, Mask[4] = {0}, Gw[4] = {0}, outGw[4] = {0};
-			if(!NET_Is_Valid_Addr(&pNetInfo->stEthernet[0].ipAddress))
-			{
-				snprintf(szIp, sizeof(szIp), "192.168.1.88");
-				inet_aton(szIp, &pNetInfo->stEthernet[0].ipAddress.v4);
-			}
-			if(!NET_Is_Valid_Mask(&pNetInfo->stEthernet[0].ipMask))
-			{
-				snprintf(szMask, sizeof(szMask), "255.255.0.0");
-				inet_aton(szMask, &pNetInfo->stEthernet[0].ipMask.v4);
-			}
-			if(!NET_Is_Valid_Addr(&pNetInfo->stEthernet[0].ipGatway))
-			{
-				inet_ntop(AF_INET, &pNetInfo->stEthernet[0].ipAddress.v4, szIp, sizeof(szIp));
-				inet_ntop(AF_INET, &pNetInfo->stEthernet[0].ipMask.v4, szMask, sizeof(szMask));
-				NK_VAL_IPV4_ATON(Ip, szIp);
-				NK_VAL_IPV4_ATON(Mask, szMask);
-				NET_ModifyGateWay(Ip, Mask, Gw, outGw);
-				NK_VAL_IPV4_NTOA(outGw, szGw, sizeof(szGw));
-				NK_INFO("modify gw:%s", szGw);
-				inet_pton(AF_INET, szGw, &pNetInfo->stEthernet[0].ipGatway.v4);
-			}
-			if(NK_FALSE == NET_SetEthernet(WIRED_IF_NAME, &pNetInfo->stEthernet[0]))
-			{
-				NK_ERROR("Set etchernet error!\n");
-				return NK_FALSE;
-			}
-			NK_CONFIG_SetParam(EN_CFG_CMD_SYS_NETWORKCFG, &stNetInfo, sizeof(stCFG_NETINFO));
-		}
-		if(NK_FALSE == NET_GetEthernet(WIRED_IF_NAME, &pNetInfo->stEthernet[0]))
-		{
-			NK_ERROR("get etchernet error!\n");
-			return NK_FALSE;
-		}
-	}
-#endif
-	memset(mac, 0, sizeof(mac));
-	pNetTool->gethwaddr(WIRED_IF_NAME, mac);
-	NK_METADATA_SaveString("$.Network.Wired[0].MAC", mac);
+    stAuthInfo.AuthType = EN_AUTH_FLASH;
+    
+    if (NK_XAPI_GetIoctrl(NULL, EN_XAPI_CMD_SYS_AUTH_PARAM, 0, &stAuthInfo, sizeof(stAUTH_PARAM)) != XAPI_SUCCESS) {
+        NK_DEBUG("NK_XAPI_GetIoctrl EN_XAPI_CMD_SYS_AUTH_PARAM ERROR !");
+    }
 
-	////DDNS
-	////EMAIL
-	////
-	NET_Adapt_Ip_Enable(pNetInfo->bIpadapt);
-	return NK_TRUE;
+    // Generate MAC address
+    memset(mac, 0, sizeof(mac));
+    if (stAuthInfo.stSData.nUserMac[0] == 0 && stAuthInfo.stSData.nUserMac[1] == 0 &&
+        stAuthInfo.stSData.nUserMac[2] == 0 && stAuthInfo.stSData.nUserMac[3] == 0 &&
+        stAuthInfo.stSData.nUserMac[4] == 0 && stAuthInfo.stSData.nUserMac[5] == 0) {
+        SN_TO_MAC(ConfigSysCaps.strDevSerialId, mac, sizeof(mac));
+    } else {
+        snprintf(mac, sizeof(mac), "%02x:%02x:%02x:%02x:%02x:%02x",
+                stAuthInfo.stSData.nUserMac[0], stAuthInfo.stSData.nUserMac[1],
+                stAuthInfo.stSData.nUserMac[2], stAuthInfo.stSData.nUserMac[3],
+                stAuthInfo.stSData.nUserMac[4], stAuthInfo.stSData.nUserMac[5]);
+    }
+
+    // Check for default MAC in metadata
+    NK_Char szTmp[32] = {0};
+    NK_METADATA_GetString("$.Product.Default.Network/Wired/0/MAC", szTmp, sizeof(szTmp), "");
+    
+    if (strnlen(szTmp, sizeof(szTmp)) > 0) {
+        NK_Int nMacVal[6] = {0};
+        char *p = szTmp;
+        bool valid_mac = true;
+        
+        for (int i = 0; i < 6 && valid_mac; i++) {
+            if (i > 0) {
+                if (*p != ':') valid_mac = false;
+                p++;
+            }
+            
+            if (isxdigit(p[0]) && isxdigit(p[1])) {
+                nMacVal[i] = (hexval(p[0]) << 4) | hexval(p[1]);
+                p += 2;
+            } else {
+                valid_mac = false;
+            }
+        }
+        
+        if (valid_mac && *p == '\0') {
+            memset(mac, 0, sizeof(mac));
+            snprintf(mac, sizeof(mac), "%02X:%02X:%02X:%02X:%02X:%02X",
+                    nMacVal[0], nMacVal[1], nMacVal[2],
+                    nMacVal[3], nMacVal[4], nMacVal[5]);
+            
+            if (strcmp(mac, pNetInfo->stEthernet[0].macAddr) != 0) {
+                NK_METADATA_SaveString("$.Network.Wired[0].MAC", mac);
+            }
+        }
+    }
+
+    if (NK_CONFIG_GetStatus(SYS_STATUS_TYPE_PHY_ID) != EN_SYS_STATUS_PHYID_NONE) {
+        if (strnlen(mac, sizeof(mac)) > 0) {
+            pNetTool->sethwaddr(WIRED_IF_NAME, mac);
+        }
+        
+        if (pNetInfo->stEthernet[0].mtu == 0) {
+            pNetInfo->stEthernet[0].mtu = 1400;
+        }
+        
+        pNetTool->setmtu(WIRED_IF_NAME, pNetInfo->stEthernet[0].mtu);
+        pNetInfo->stEthernet[0].bEnable = NK_TRUE;
+        
+        if (NET_Is_Valid_Parm(&pNetInfo->stEthernet[0])) {
+            if (!NET_SetEthernet(WIRED_IF_NAME, &pNetInfo->stEthernet[0])) {
+                NK_ERROR("Set ethernet error!\n");
+                return NK_FALSE;
+            }
+        } else {
+            NK_Char szIp[24] = {0}, szMask[24] = {0}, szGw[24] = {0};
+            NK_Char Ip[4] = {0}, Mask[4] = {0}, Gw[4] = {0}, outGw[4] = {0};
+            
+            if (!NET_Is_Valid_Addr(&pNetInfo->stEthernet[0].ipAddress)) {
+                strncpy(szIp, "192.168.1.88", sizeof(szIp));
+                inet_aton(szIp, &pNetInfo->stEthernet[0].ipAddress.v4);
+            }
+            
+            if (!NET_Is_Valid_Mask(&pNetInfo->stEthernet[0].ipMask)) {
+                strncpy(szMask, "255.255.0.0", sizeof(szMask));
+                inet_aton(szMask, &pNetInfo->stEthernet[0].ipMask.v4);
+            }
+            
+            if (!NET_Is_Valid_Addr(&pNetInfo->stEthernet[0].ipGatway)) {
+                inet_ntop(AF_INET, &pNetInfo->stEthernet[0].ipAddress.v4, szIp, sizeof(szIp));
+                inet_ntop(AF_INET, &pNetInfo->stEthernet[0].ipMask.v4, szMask, sizeof(szMask));
+                NK_VAL_IPV4_ATON(Ip, szIp);
+                NK_VAL_IPV4_ATON(Mask, szMask);
+                NET_ModifyGateWay(Ip, Mask, Gw, outGw);
+                NK_VAL_IPV4_NTOA(outGw, szGw, sizeof(szGw));
+                NK_INFO("modify gw:%s", szGw);
+                inet_pton(AF_INET, szGw, &pNetInfo->stEthernet[0].ipGatway.v4);
+            }
+            
+            if (!NET_SetEthernet(WIRED_IF_NAME, &pNetInfo->stEthernet[0])) {
+                NK_ERROR("Set ethernet error!\n");
+                return NK_FALSE;
+            }
+            
+            NK_CONFIG_SetParam(EN_CFG_CMD_SYS_NETWORKCFG, &stNetInfo, sizeof(stCFG_NETINFO));
+        }
+        
+        if (!NET_GetEthernet(WIRED_IF_NAME, &pNetInfo->stEthernet[0])) {
+            NK_ERROR("get ethernet error!\n");
+            return NK_FALSE;
+        }
+    }
+#endif
+
+    memset(mac, 0, sizeof(mac));
+    pNetTool->gethwaddr(WIRED_IF_NAME, mac);
+    NK_METADATA_SaveString("$.Network.Wired[0].MAC", mac);
+
+    NET_Adapt_Ip_Enable(pNetInfo->bIpadapt);
+    return NK_TRUE;
 }
 NK_Int NETWORK_BASE_Exit()
 {

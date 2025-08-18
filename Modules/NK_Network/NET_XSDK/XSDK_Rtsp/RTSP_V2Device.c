@@ -1015,7 +1015,7 @@ static NK_Int _playback_stream_open(lpMINIRTSP_STREAM stream, const NK_Char *nam
 
     snprintf(stream->name, sizeof(stream->name), "%s", name);
 
-    // Manual parsing instead of sscanf:
+   
     // Expected format: <type>_ch<channel>_<quality>_Time<begin_time>_<end_time>
     {
         const char *pos = name;

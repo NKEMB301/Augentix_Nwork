@@ -408,53 +408,125 @@ int NK_WIFI_Set_Wlan_Mode(char *szIfname, unsigned int mode)
 	return set_wlan_mode(szIfname, mode);
 }
 
+// int NK_WIFI_Get_All_Linked_Sta_Mac(char *szIfName, int nMax, unsigned char u8Mac[][6], int *nCount)
+// {
+// 	FILE * fp = NK_Nil;
+// 	int res = 0;
+// 	char szBuf[256] = {0};
+// 	int index = 0;
+// 	snprintf(szBuf, sizeof(szBuf), "hostapd_cli -p /tmp/hostapd/ -i%s all_sta", szIfName ? szIfName : "wlan0");
+// 	//printf("\033[31m \n [INFO] [%s:%d]:%s\n \033[0m",__func__,__LINE__, szBuf);
+// 	if((fp = popen(szBuf, "r")) == NULL)
+// 	{
+// 		perror("[popen] hostapd_cli -iwlan0 all_sta");
+// 		return -1;
+// 	}
+// 	else
+// 	{
+// 		memset(szBuf, 0, sizeof(szBuf));
+// 		while(fgets(szBuf, sizeof(szBuf), fp))
+// 		{
+// 			if(strnlen(szBuf, sizeof(szBuf)) > 0 && strcmp(szBuf, "00:00:00:00:00:00") != 0)
+// 			{
+// 				if(u8Mac[index])
+// 				{
+// 					res = (szBuf, "%02hhx:%02hhx:%02hhx:%02hhx:%02hhx:%02hhx",
+// 						&u8Mac[index][0], &u8Mac[index][1], &u8Mac[index][2], &u8Mac[index][3], &u8Mac[index][4], &u8Mac[index][5]);
+// 				}
+// 				if(res == 6)
+// 				{
+// 					index++;
+// 				}
+// 			}
+// 			if(index >= nMax)
+// 			{
+// 				break;
+// 			}
+// 			memset(szBuf, 0, sizeof(szBuf));
+// 		}
+// 		if(nCount)
+// 		{
+// 			*nCount = index;
+// 		}
+// 		if (pclose(fp) == -1)
+// 		{
+// 			printf("close popen file pointer fp error!\n");
+// 			return -1;
+// 		}
+// 	}
+// 	return index > 0 ? 0 : -1;
+// }
+
+//--anary--
+
+static int hex_to_int(char c) {
+    if (c >= '0' && c <= '9') return c - '0';
+    if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+    if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+    return -1; // invalid
+}
+
+// safer MAC string parser
+static int parse_mac(const char *str, unsigned char mac[6]) {
+    if (!str) return -1;
+
+    for (int i = 0; i < 6; i++) {
+        int hi = hex_to_int(str[i*3]);
+        int lo = hex_to_int(str[i*3 + 1]);
+        if (hi < 0 || lo < 0) return -1;
+        mac[i] = (unsigned char)((hi << 4) | lo);
+
+        if (i < 5) {
+            if (str[i*3 + 2] != ':') return -1;
+        }
+    }
+    return 0; // success
+}
+
 int NK_WIFI_Get_All_Linked_Sta_Mac(char *szIfName, int nMax, unsigned char u8Mac[][6], int *nCount)
 {
-	FILE * fp = NK_Nil;
-	int res = 0;
-	char szBuf[256] = {0};
-	int index = 0;
-	snprintf(szBuf, sizeof(szBuf), "hostapd_cli -p /tmp/hostapd/ -i%s all_sta", szIfName ? szIfName : "wlan0");
-	//printf("\033[31m \n [INFO] [%s:%d]:%s\n \033[0m",__func__,__LINE__, szBuf);
-	if((fp = popen(szBuf, "r")) == NULL)
-	{
-		perror("[popen] hostapd_cli -iwlan0 all_sta");
-		return -1;
-	}
-	else
-	{
-		memset(szBuf, 0, sizeof(szBuf));
-		while(fgets(szBuf, sizeof(szBuf), fp))
-		{
-			if(strnlen(szBuf, sizeof(szBuf)) > 0 && strcmp(szBuf, "00:00:00:00:00:00") != 0)
-			{
-				if(u8Mac[index])
-				{
-					res = sscanf(szBuf, "%02hhx:%02hhx:%02hhx:%02hhx:%02hhx:%02hhx",
-						&u8Mac[index][0], &u8Mac[index][1], &u8Mac[index][2], &u8Mac[index][3], &u8Mac[index][4], &u8Mac[index][5]);
-				}
-				if(res == 6)
-				{
-					index++;
-				}
-			}
-			if(index >= nMax)
-			{
-				break;
-			}
-			memset(szBuf, 0, sizeof(szBuf));
-		}
-		if(nCount)
-		{
-			*nCount = index;
-		}
-		if (pclose(fp) == -1)
-		{
-			printf("close popen file pointer fp error!\n");
-			return -1;
-		}
-	}
-	return index > 0 ? 0 : -1;
+    FILE *fp = NK_Nil;
+    int index = 0;
+    char szBuf[256] = {0};
+
+    snprintf(szBuf, sizeof(szBuf),
+             "hostapd_cli -p /tmp/hostapd/ -i%s all_sta",
+             szIfName ? szIfName : "wlan0");
+
+    if ((fp = popen(szBuf, "r")) == NULL) {
+        perror("[popen] hostapd_cli -iwlan0 all_sta");
+        return -1;
+    }
+
+    memset(szBuf, 0, sizeof(szBuf));
+    while (fgets(szBuf, sizeof(szBuf), fp)) {
+        // skip empty and dummy MAC
+        if (strnlen(szBuf, sizeof(szBuf)) > 0 &&
+            strncmp(szBuf, "00:00:00:00:00:00", 17) != 0) 
+        {
+            if (index < nMax) {
+                if (parse_mac(szBuf, u8Mac[index]) == 0) {
+                    index++;
+                }
+            }
+        }
+
+        if (index >= nMax) {
+            break;
+        }
+        memset(szBuf, 0, sizeof(szBuf));
+    }
+
+    if (nCount) {
+        *nCount = index;
+    }
+
+    if (pclose(fp) == -1) {
+        printf("close popen file pointer fp error!\n");
+        return -1;
+    }
+
+    return index > 0 ? 0 : -1;
 }
 
 static int nk_wifi_net_interface_monitor(char *nic_name)

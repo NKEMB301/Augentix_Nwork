@@ -78,7 +78,7 @@ int Func_393ad57103c4adc2(lpNK_WifiHotSpot pList, int nNum, lpNK_WifiAttr retAtt
 
 memset(u8Bssid, 0, sizeof(u8Bssid));
 
-/* --- Safer MAC parsing using strtok_r instead of sscanf --- */
+
 unsigned int mac_tmp[6] = {0};
 char bssid_copy[32]; // big enough for MAC + safety
 strncpy(bssid_copy, stList[i].bssid, sizeof(bssid_copy) - 1);

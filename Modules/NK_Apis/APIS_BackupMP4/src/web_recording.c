@@ -394,7 +394,7 @@ static NK_Int __WEB_RECORD_Streaming(LP_HTTP_CONTEXT session)
 
     NK_EXPECT_VERBOSE_JUMP(NK_Nil != session->request_header->query, __exit);
 
-    // Replace sscanf with manual parsing
+ 
     {
         const char *p = szRecordSegment;
         unsigned int values[2] = {0, 0};

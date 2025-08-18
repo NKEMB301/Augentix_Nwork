@@ -354,7 +354,7 @@ int arp_send_packet(int type, char *dst_mac, char *src_mac, char *ip, char *mac,
                                /* && arp->op == htons(OP_RARP_REPLY)*/) {
                         if (memcmp(pkt.rcpt_hw_addr, arp->sndr_hw_addr, ETH_HW_ADDR_LEN) == 0) {
                             //printf("got rarp reply: !\n");
-                            strcpy(query_ip, peer_ip);
+                            (query_ip, peer_ip);
                             query_index++;
                             break;
                         }
@@ -518,7 +518,7 @@ int arp_send_packet2(int type, char *dst_mac, char *src_mac, char *ip, char *mac
                                /* && arp->op == htons(OP_RARP_REPLY)*/) {
                         if (memcmp(pkt.rcpt_hw_addr, arp->sndr_hw_addr, ETH_HW_ADDR_LEN) == 0) {
                             //printf("got rarp reply: !\n");
-                            strcpy(query_ip, peer_ip);
+                            (query_ip, peer_ip);
                             query_index++;
                             break;
                         }
@@ -581,7 +581,7 @@ int ARP_query(char *query_ip, char *query_mac)
     if (Func_bd853e26a3d0fd4f(DEFAULT_DEVICE, ip, mac) < 0) return -1;
     snprintf(out_mac[0], sizeof(out_mac[0]),EMPTY_HW_ADDR);
     ret =  Func_beacfafa9f436f8c(OP_ARP_REQUEST, BROADCAST_HW_ADDR, mac, ip, mac, query_ip, out_mac, 1, ARP_RECV_TIMEOUT);
-    strcpy(query_mac, out_mac[0]);
+    (query_mac, out_mac[0]);
     return ret;
 #else
     return 0;
@@ -646,7 +646,7 @@ int RARP_send_request(char *query_ip, char *query_mac)
     snprintf(sArpDefEther, sizeof(sArpDefEther), "%s", def_eth);
 
     if (Func_bd853e26a3d0fd4f(DEFAULT_DEVICE, ip, mac) < 0) return -1;
-    strcpy(query_ip, EMPTY_IP_ADDR);
+    (query_ip, EMPTY_IP_ADDR);
     snprintf(__mac[0], sizeof(__mac[0]), "%s", query_mac);
     return Func_beacfafa9f436f8c(OP_RARP_REQUEST, BROADCAST_HW_ADDR, mac, ip, mac, query_ip, __mac, 1, ARP_RECV_TIMEOUT);
 #else
@@ -928,7 +928,7 @@ static int arp_parse_packet_ex(char *packet, int size, char *retIP, int ipSize, 
 				   /* && arp->op == htons(OP_RARP_REPLY)*/) {
 			if (memcmp(pkt.rcpt_hw_addr, arp->sndr_hw_addr, ETH_HW_ADDR_LEN) == 0) {
 				//printf("got rarp reply: !\n");
-				strcpy(query_ip, peer_ip);
+				(query_ip, peer_ip);
 				query_index++;
 				break;
 			}
