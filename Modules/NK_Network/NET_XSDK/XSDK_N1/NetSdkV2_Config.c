@@ -1613,6 +1613,74 @@ BurnUID_Response:
     return nRet;
 }
 
+static char Tamper_ip[64] = {0};
+
+static NK_N1Error 
+NK_sendTamperEvent(NK_Int is_set, NK_JSON *reqJson, NK_JSON *resJson) {
+    NK_N1Error nRet = NK_N1_ERR_NONE;
+
+    if (!reqJson) {
+        printf("reqJson is NULL\n");
+        return NK_N1_ERR_INVALID_PARAM;
+    }
+
+    const char *tmp_ip = NK_JSON_GetStringOnPath(reqJson, "$.IP", NK_Nil);
+    if (!tmp_ip || strnlen(tmp_ip, sizeof(Tamper_ip)) == 0) {
+        printf("Invalid IP\n");
+        nRet = NK_N1_ERR_INVALID_PARAM;
+        goto NK_sendTamperEvent;
+    }
+
+    strncpy(Tamper_ip, tmp_ip, sizeof(Tamper_ip));
+    Tamper_ip[sizeof(Tamper_ip)-1] = '\0';
+    printf("Tamper IP saved: %s\n", Tamper_ip);
+
+NK_sendTamperEvent:
+    if (resJson != NK_Nil) {
+        NK_JSON_AddStringToObject(resJson, "API", "netsdk/v2/R/NK_sendTamperEvent");
+        NK_JSON_AddStringToObject(resJson, "StatusCode", nRet == NK_N1_ERR_NONE ? "ok" : "error");
+        if (nRet != NK_N1_ERR_NONE) {
+            NK_JSON_AddStringToObject(resJson, "RetDetail", "Missing or invalid IP parameter");
+        }
+    }
+
+    return nRet;
+}
+
+#define RESPONSE_FILE "/tmp/tamper_response.json"
+
+void sendTamperEvent(const char *message) {
+    char url[256];
+    char cmd[512];
+
+    snprintf(url, sizeof(url),
+             "http://%s/tamper_event?event=%s", Tamper_ip, message);
+
+    snprintf(cmd, sizeof(cmd),
+             "wget \"%s\" -O %s -q", url, RESPONSE_FILE);
+
+    printf("Executing: %s\n", cmd);
+    int ret = system(cmd);
+    if (ret != 0) {
+        printf("Error: wget command failed with code %d\n", ret);
+        return;
+    }
+
+    FILE *fp = fopen(RESPONSE_FILE, "r");
+    if (fp) {
+        printf("Response saved to %s\n", RESPONSE_FILE);
+        printf("---- Response Content ----\n");
+        char buffer[256];
+        while (fgets(buffer, sizeof(buffer), fp)) {
+            printf("%s", buffer);
+        }
+        printf("\n---- End of Response ----\n");
+        fclose(fp);
+    } else {
+        printf("Error: Could not open %s for reading.\n", RESPONSE_FILE);
+    }
+}
+
 //PUT /netsdk/v2/R/Certfile
 static NK_N1Error
 NetsdkV2_R_Certfile(NK_Int is_set, NK_JSON *reqJson, NK_JSON *resJson)
@@ -5211,6 +5279,10 @@ onNetSDKV2(NK_PVoid ctx, NK_UInt32 nOption, NK_PChar szReqPath, NK_PVoid pReqCon
 	else if(NK_STRCASECMP("R/BurnUID_GET", szReqPath))
 	{
 		nRet = NetsdkV2_R_BurnUID_GET(nOption,reqJson,*resJson);
+	}
+	else if(NK_STRCASECMP("R/NK_sendTamperEvent", szReqPath))
+	{
+		nRet = NK_sendTamperEvent(nOption,reqJson,*resJson);
 	}
 	else if(NK_STRCASECMP("R/NetsdkV2_R_FirmwareUpload", szReqPath))
 	{

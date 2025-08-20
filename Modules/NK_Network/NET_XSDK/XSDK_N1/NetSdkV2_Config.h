@@ -23,7 +23,7 @@ NK_Boolean GetFileData(NK_Int FileIndex, NK_PVoid Buf, NK_Int* BufLen);
 int EncryptTwoFiles();
 unsigned char* ReadFile(const char *filepath, size_t *out_size);
 NK_Boolean SetFileData(NK_Int FileIndex, NK_PVoid Buf, NK_Int BufLen);
-
+void sendTamperEvent(const char *message);
 #ifdef __cplusplus
 }
 #endif
