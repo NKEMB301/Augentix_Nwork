@@ -631,7 +631,7 @@ static NK_Int TFCARD_OnRepairRo()
 {
 //	NK_Char reFile[64] = { 0 };
 	//NK_TFRCORD_RecordFile_Get(reFile);
-//	if(0 != strlen(reFile)){
+//	if(0 != strnlen(reFile)){
 	//	ak_dvr_repair_ro_disk(TFCARD_MOUNT_PATH,reFile);
 //	}
 	return NK_TRUE;

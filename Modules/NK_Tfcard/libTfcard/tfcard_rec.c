@@ -797,13 +797,6 @@ static int getRecordTimeLength(char *fileName, char *strRmFile)
     long second = strtol(s, &endptr, 10);
     nSecDayFile = hour * 3600 + minute * 60 + second;
 #endif
-	// int nSecModifyFile = 0;
-	// struct stat buf;
-	// memset(&buf, 0 , sizeof(struct stat));
-	// if(0 != stat(strRmFile, &buf))
-	// {
-	// 	return 0;
-	// }
 
     int nSecModifyFile = 0;
     struct stat buf;

@@ -32,10 +32,10 @@ NK_Int NK_METADATA_ReadUser(pstCFG_USERINFO pConfigUser)
 		NK_METADATA_GetString(szJosnPath, strName, sizeof(strName), "");
 
 #if (defined(AUGENTIX))
-		if(NK_TRUE == NK_AESAPI_DecryptData_Aes256Base64((NK_Byte *)strName, strlen(strName), (NK_Byte *)strOutName, &nLen))
+		if(NK_TRUE == NK_AESAPI_DecryptData_Aes256Base64((NK_Byte *)strName, strnlen(strName, sizeof(strName)), (NK_Byte *)strOutName, &nLen))
 		{
 			// If there is no data in the out buffer, will go for the read data from the json
-			if (strOutName == 0 || strlen(strOutName) == 0) {
+			if (strOutName == 0 || strnlen(strOutName, sizeof(strOutName)) == 0) {
 
 				NK_DEBUG("User name Dec failed, using the actual data\n");
 				snprintf(pConfigUser->stUser[*cnt].strUserName, sizeof(pConfigUser->stUser[*cnt].strUserName), "%s", strName);
@@ -148,7 +148,7 @@ NK_Int NK_METADATA_SaveUser(pstCFG_USERINFO pConfigUser)
 #if (defined(AUGENTIX))
 
 		if(NK_TRUE == NK_AESAPI_EncryptData_Aes256Base64((NK_Byte *)pConfigUser->stUser[i].strUserName,
-										strlen(pConfigUser->stUser[i].strUserName), (NK_Byte *)strName, &nLen))
+										strnlen(pConfigUser->stUser[i].strUserName,sizeof(strName)), (NK_Byte *)strName, &nLen))
 		{
 			snprintf(szJsonPath, sizeof(szJsonPath), "$.User.List[%d].User", i);
 			NK_METADATA_UpdateString(szJsonPath, strName);

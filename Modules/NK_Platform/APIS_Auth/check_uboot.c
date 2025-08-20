@@ -91,7 +91,7 @@ unsigned int NK_Check_UbootCustom()
 	else
 	{
 		printf("\033[31m [ERROR] [%s:%d]:md5 source %c:%c:%c:%c.\n \033[0m", __func__, __LINE__, md5[0], md5[1], md5[2], md5[3]);
-		printf("\033[31m [ERROR] [%s:%d]:md5:%s strlen:%zu.\n \033[0m", __func__, __LINE__, szMd, strnlen(szMd, sizeof(szMd)));
+		printf("\033[31m [ERROR] [%s:%d]:md5:%s\n \033[0m", __func__, __LINE__, szMd);
 		printf("\033[31m [ERROR] [%s:%d]:check md5 error.\n \033[0m", __func__, __LINE__);
 	}
 	free(p);

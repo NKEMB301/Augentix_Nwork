@@ -65,7 +65,6 @@ NK_Base64_Decode(NK_PChar base64, NK_PVoid stack, NK_Size *stacklen)
 	NK_Byte dtable[256], *out, *pos, in[4], block[4], tmp;
 	size_t i, count, olen;
 	NK_Size len = 0;
-
 	NK_EXPECT_RETURN_VAL(NK_Nil != base64, -1);
 	len = strnlen(base64,TEMP_MAX_LEN);
 	NK_EXPECT_RETURN_VAL(len > 0, -1);
