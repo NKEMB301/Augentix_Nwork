@@ -1,7 +1,7 @@
 
 #include "NK_Export.h"
 
-//#define TEMP_MAX_LEN 256
+#define TEMP_MAX_LEN 3000
 
 static const NK_UInt8 base64_table[65] =
 	"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
@@ -67,7 +67,7 @@ NK_Base64_Decode(NK_PChar base64, NK_PVoid stack, NK_Size *stacklen)
 	NK_Size len = 0;
 
 	NK_EXPECT_RETURN_VAL(NK_Nil != base64, -1);
-	len = strlen(base64);
+	len = strnlen(base64,TEMP_MAX_LEN);
 	NK_EXPECT_RETURN_VAL(len > 0, -1);
 	NK_EXPECT_RETURN_VAL(NK_Nil != stack, -1);
 	NK_EXPECT_RETURN_VAL(NK_Nil != stacklen, -1);

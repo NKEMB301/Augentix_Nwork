@@ -1,6 +1,8 @@
 
 #include "tfcard_export.h"
 
+#define TEMP_MAX_LEN 256
+
 typedef enum enTFPLAYSTATUS_
 {
 	TF_PLAY_START = (0x0),
@@ -57,7 +59,7 @@ typedef struct tagPLAYINFO {
  NK_Boolean TFPLAY_HasFile(NK_PChar path)
  {
 	 NK_Boolean hasFile = NK_FALSE;
-	 if(NK_Nil == path || strlen(path) <= 0)
+	 if(NK_Nil == path || strnlen(path, TEMP_MAX_LEN) <= 0)
 	 {
 		 return NK_FALSE;
 	 }

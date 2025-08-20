@@ -1614,11 +1614,10 @@ BurnUID_Response:
 }
 
 static char Tamper_ip[64] = {0};
-
 static NK_N1Error 
 NK_sendTamperEvent(NK_Int is_set, NK_JSON *reqJson, NK_JSON *resJson) {
-    NK_N1Error nRet = NK_N1_ERR_NONE;
 
+    NK_N1Error nRet = NK_N1_ERR_NONE;
     if (!reqJson) {
         printf("reqJson is NULL\n");
         return NK_N1_ERR_INVALID_PARAM;

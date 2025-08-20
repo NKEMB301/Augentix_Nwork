@@ -132,6 +132,8 @@ int Wifi_PskWpaPassphrase(const char *ssid, const char *password, char *szOut, i
 //wpa setup STA configure file
 int STA_setConfig(pstSTAINFO tssta, char ConfigueFile[200])
 {
+	NK_DEBUG("%s\n",__FUNCTION__);
+
 	FILE *fp = NULL;
 	char str[512] = {0};
 	char szTmpGbk[128] = {0}, szPwdUsed[128] = {0};
@@ -197,6 +199,7 @@ int STA_setConfig(pstSTAINFO tssta, char ConfigueFile[200])
 		{
 			if(!tssta->bSupWPA3)
 			{
+				NK_DEBUG(" -> It is Not a WPA3\n");
 				if(NK_FALSE == Wifi_PskWpaPassphrase((const char *)tssta->ap_info[i].essid, (const char *)tssta->ap_info[i].key, szPwdUsed, sizeof(szPwdUsed)))
 				{
 					snprintf(szPwdUsed, sizeof(szPwdUsed), "\"%s\"", tssta->ap_info[i].key);
@@ -230,6 +233,7 @@ int STA_setConfig(pstSTAINFO tssta, char ConfigueFile[200])
 			}
 			else
 			{
+				NK_DEBUG(" ->It is a WPA3 config\n");
 				snprintf(szPwdUsed, sizeof(szPwdUsed), "\"%s\"", tssta->ap_info[i].key);
 				snprintf(str, sizeof(str),
 								"network={\n"

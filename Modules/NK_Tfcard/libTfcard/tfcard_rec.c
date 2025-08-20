@@ -17,6 +17,8 @@
 
 #define TFCARD_FILTER_TIME (3000) //
 
+#define TEMP_MAX_LEN 256
+
 typedef struct tagTFRECORDATTR {
 	NK_Int nChnId;////ID, 1
 	NK_Int nRecStreamId;///
@@ -702,7 +704,7 @@ static NK_Boolean _IsAdminHavePwd()
 	{
 		for (i = 0; i < User.nUserCount; i++) {
 			if (0 == strcmp(User.stUser[i].strUserName, "admin")) {
-				if (strlen(User.stUser[i].strUserpaswd) > 0)
+				if (strnlen(User.stUser[i].strUserpaswd, TEMP_MAX_LEN) > 0)
 				{
 					return NK_TRUE;
 				}
@@ -712,7 +714,7 @@ static NK_Boolean _IsAdminHavePwd()
 	stCFG_SYSMISCINFO stSysmisc;
 	memset(&stSysmisc, 0 , sizeof(stCFG_SYSMISCINFO));
 	NK_CONFIG_GetParam(EN_CFG_CMD_SYS_SYSMISCCFG, &stSysmisc, sizeof(stCFG_SYSMISCINFO));
-	if(stSysmisc.stMonoply.bMonopoly && strlen(stSysmisc.stMonoply.strDevicePsk) > 0)
+	if(stSysmisc.stMonoply.bMonopoly && strnlen(stSysmisc.stMonoply.strDevicePsk, TEMP_MAX_LEN) > 0)
 	{
 		return NK_TRUE;
 	}
@@ -732,47 +734,91 @@ static NK_Boolean _IsAdminHavePwd()
  */
 static int getRecordTimeLength(char *fileName, char *strRmFile)
 {
-	if (strlen(fileName) < 6)
-	{
-		return 0;
-	}
+    if (strnlen(fileName, TEMP_MAX_LEN) < 6)
+    {
+        return 0;
+    }
 
 #if defined(SUPPORT_INDIA_PROJECT)
-	int nSecDayFile = 0;
-	int startTime, endTime;
-	if (sscanf(fileName, "%*[^_]_%d_%d.mp4", &startTime, &endTime) != 2)
-	{
-		return 0;
-	}
-	int h, m, s;
-	h = startTime / 10000; //
-	m = (startTime % 10000) / 100; //
-	s = startTime % 100; //
-	nSecDayFile = h * 3600 + m * 60 + s;
-#else
-	int nSecDayFile = 0;
-	char h[8] = {0};
-	char m[8] = {0};
-	char s[8] = {0};
-	strncpy(h, fileName, 2);
-	strncpy(m, fileName+2, 2);
-	strncpy(s, fileName+4, 2);
-	nSecDayFile = atoi(h)*3600 + atoi(m)*60 + atoi(s);
-#endif
-	int nSecModifyFile = 0;
-	struct stat buf;
-	memset(&buf, 0 , sizeof(struct stat));
-	if(0 != stat(strRmFile, &buf))
-	{
-		return 0;
-	}
+    int nSecDayFile = 0;
+    int startTime = 0, endTime = 0;
+    // Manually parse startTime and endTime from fileName, pattern: <anything>_<startTime>_<endTime>.mp4
+    {
+        char *p = strchr(fileName, '_');
+        if (!p) return 0;
+        p++; // skip '_'
 
-	struct tm *tm = localtime(&buf.st_mtime);
-	if(tm != NULL)
-	{
-		nSecModifyFile = tm->tm_hour*3600 + tm->tm_min*60 + tm->tm_sec;
-	}
-	return nSecModifyFile-nSecDayFile;
+        int val = 0;
+        // parse startTime digits
+        while (*p >= '0' && *p <= '9')
+        {
+            val = val * 10 + (*p - '0');
+            p++;
+        }
+        startTime = val;
+
+        if (*p != '_')
+            return 0;
+        p++; // skip '_'
+
+        val = 0;
+        // parse endTime digits
+        while (*p >= '0' && *p <= '9')
+        {
+            val = val * 10 + (*p - '0');
+            p++;
+        }
+        endTime = val;
+
+        // after endTime should be ".mp4"
+        if (strncmp(p, ".mp4", 4) != 0)
+            return 0;
+    }
+
+    int h, m, s;
+    h = startTime / 10000;
+    m = (startTime % 10000) / 100;
+    s = startTime % 100;
+    nSecDayFile = h * 3600 + m * 60 + s;
+
+#else
+    int nSecDayFile = 0;
+    char h[3] = {0};
+    char m[3] = {0};
+    char s[3] = {0};
+    // Extract 2 chars for hour, min, sec respectively
+    strncpy(h, fileName, 2);
+    strncpy(m, fileName + 2, 2);
+    strncpy(s, fileName + 4, 2);
+
+    char *endptr;
+    long hour = strtol(h, &endptr, 10);
+    long minute = strtol(m, &endptr, 10);
+    long second = strtol(s, &endptr, 10);
+    nSecDayFile = hour * 3600 + minute * 60 + second;
+#endif
+	// int nSecModifyFile = 0;
+	// struct stat buf;
+	// memset(&buf, 0 , sizeof(struct stat));
+	// if(0 != stat(strRmFile, &buf))
+	// {
+	// 	return 0;
+	// }
+
+    int nSecModifyFile = 0;
+    struct stat buf;
+    memset(&buf, 0, sizeof(struct stat));
+    if (0 != stat(strRmFile, &buf))
+    {
+        return 0;
+    }
+
+    struct tm *tm = localtime(&buf.st_mtime);
+    if (tm != NULL)
+    {
+        nSecModifyFile = tm->tm_hour * 3600 + tm->tm_min * 60 + tm->tm_sec;
+    }
+    return nSecModifyFile - nSecDayFile;
 }
 
 /**
@@ -879,7 +925,7 @@ static int RenameRecordFile(char *strRmFile, int filelen, int nMaxDurTime, int b
 	{
 		fileName++; //
 	}
-	if (!fileName || strlen(fileName) < 6)
+	if (!fileName || strnlen(fileName, TEMP_MAX_LEN) < 6)
 	{
 		return -1;
 	}
@@ -932,14 +978,14 @@ static int RenameRecordFile(char *strRmFile, int filelen, int nMaxDurTime, int b
 	char* pos = strstr(strNewFilePath, "-00000");
 	if (pos != NULL && bDelDuration) {
 		//  "-00000"
-		memmove(pos, pos + 6, strlen(pos + 6) + 1);
+		memmove(pos, pos + 6, strnlen(pos + 6, sizeof(pos + 6)) + 1);
 	}
 
 	//
 	char *underscorePos = strrchr(strNewFilePath, '_');
 	if (underscorePos)
 	{
-		memcpy(underscorePos+1, strTimeEnd, strlen(strTimeEnd));
+		memcpy(underscorePos+1, strTimeEnd, strnlen(strTimeEnd, sizeof(strTimeEnd)));
 		if (rename(strRmFile, strNewFilePath) == 0)
 		{
 			printf("rename %s to %s\n", strRmFile, strNewFilePath);
@@ -1170,7 +1216,7 @@ static void* Tfcard_RecLoop(void * lparam)
 
 #ifdef SUPPORT_INDIA_PROJECT
 		////SN
-		if(0 >= strlen(strTmpUserKey))
+		if(0 >= strnlen(strTmpUserKey, sizeof(strTmpUserKey)))
 		{
 			goto CLOSE_RECORD;
 		}

@@ -13,8 +13,8 @@ static inline int build_hour();
 static inline int build_min();
 static inline int build_sec();
 
-//#define NK_TEST_FLAG 1
-//#define NK_DEBUG_FLAG 1
+#define NK_TEST_FLAG 1
+#define NK_DEBUG_FLAG 1
 //#define NK_FORCE_TEST_FLAG   ///
 //#define NK_4GTESTVERSION_FLAG//4G
 //#define NK_ISPTOOL_USE_UART
@@ -31,7 +31,7 @@ static inline int build_sec();
 #if defined(SUPPORT_VM) && defined(SUPPORT_SIGNED_ROM)
 #define SWVER_MAJ (0+6)
 #define SWVER_MIN (0+0)
-#define SWVER_REV (0+13)
+#define SWVER_REV (0+14)
 #define SWVER_ALPHA (0+0)
 #define SWVER_DES_EXT ""
 #else

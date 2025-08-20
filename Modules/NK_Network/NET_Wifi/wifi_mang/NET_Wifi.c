@@ -157,10 +157,12 @@ int NETWORK_WIFI_STA_Stop()
 
 int NETWORK_WIFI_STA_Start(pstSTAPARAM pstStaParam, fSTA_SYSTEM pfSystem, fSTA_GetVender pfGetVender, pstETHERNET pstNetParam)
 {
+	NK_DEBUG("%s -- > SUPPORT_LOS_WIFI\n",__FUNCTION__);
 #if defined(SUPPORT_LOS_WIFI)
 	NETWORK_WIFI_StaStart(pstStaParam->strEthName);
 	return NETWORK_WIFI_StaConnect(pstStaParam->strEthName, pstStaParam->strEssid, pstStaParam->strPassphrase, pstNetParam);
 #else
+	NK_DEBUG("! SUPPORT_LOS_WIFI \n");
 	return WIFI_STA_Start(pstStaParam, pfSystem, pfGetVender);
 #endif
 }
@@ -244,6 +246,7 @@ static NK_Int WIFI_SetApMode(NK_Boolean bBridge, NK_Boolean bSp5G, stWIFI_ARG *p
 	if(NK_METADATA_GetBoolean("$.Product.Capability.WPA3", NK_FALSE))
 	{
 		stApParam.enPskType = EN_WIRELESS_WPA3_PSK;
+		NK_DEBUG("AP WPA3 Setup Successfully \n");
 	}
 	//
 	NK_CONFIG_GetParam(EN_CFG_CMD_SYS_NETWORKCFG, &stCfgNet, sizeof(stCFG_NETINFO));
@@ -424,6 +427,7 @@ static NK_Int WIFI_SetStaApMode(stWIFI_ARG *pArg)
 
 static NK_Int WIFI_SetStaMode(NK_Boolean bBridge, stWIFI_ARG *pArg)
 {
+	NK_DEBUG("%s \n",__FUNCTION__);
 	pstNETTOOL fNetTool = GetInstNetTool();
 	NK_Char szMac[24] = {0}, szTmpMac[24] = {0};
 	stCFG_DEVINFO stDevInfo;
@@ -447,6 +451,18 @@ static NK_Int WIFI_SetStaMode(NK_Boolean bBridge, stWIFI_ARG *pArg)
 	stSta.bBridge = bBridge;
 	stSta.bSupDualSsid = _IsSup_MatchCode_DualSsid(pArg->szStaEssid);
 	stSta.bSupWPA3 = NK_METADATA_GetBoolean("$.Product.Capability.WPA3", NK_FALSE);
+
+	NK_DEBUG("bSupWPA3 valude : %d \n",stSta.bSupWPA3);
+
+
+	if (stSta.bSupWPA3 == 1)
+	{
+    	NK_DEBUG("-> Set to WPA3 config\n");
+	}
+	else
+	{
+    	NK_DEBUG("-> Not settting to WPA3\n");
+	}
 
 	snprintf(stSta.strEthName,sizeof(stSta.strEthName) ,"%s", "wlan0");
 	snprintf(stSta.strIpAddr,sizeof(stSta.strIpAddr), "%s", pArg->szIpAddress);
