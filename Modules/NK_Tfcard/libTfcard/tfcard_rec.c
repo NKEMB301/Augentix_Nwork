@@ -1,4 +1,3 @@
-
 #include "tfcard_export.h"
 #include <NK_Export.h>
 
@@ -332,66 +331,66 @@ NK_Boolean Tfcard_GetRecSwitch(pstTFRECORDATTR pRecAttr)
 }
 
 static HTSWRITE Record_Open(pstTFRECORDATTR pRecAttr,pstTFMEDIAHEAD pstMediaHead)
-{
-	NK_Char strFileName[64] = {0};
-	NK_Char	strFilePath[64] = {0};
-	NK_Char strFileRecord[128] = {0};
-	int nVencType = EN_MPEG_TS_H264;
-	if(NK_Nil == pRecAttr || NK_Nil == pstMediaHead)
 	{
-		NK_INFO("null error!");
+		NK_Char strFileName[64] = {0};
+		NK_Char	strFilePath[64] = {0};
+		NK_Char strFileRecord[128] = {0};
+		int nVencType = EN_MPEG_TS_H264;
+		if(NK_Nil == pRecAttr || NK_Nil == pstMediaHead)
+		{
+			NK_INFO("null error!");
+			return NK_Nil;
+		}
+
+		//4
+		memset(&strFilePath, 0 , sizeof(strFilePath));
+		memset(&strFileName, 0 , sizeof(strFileName));
+		if(NK_FALSE == TFcard_GetFileStart(pstMediaHead,pRecAttr,strFilePath,strFileName))
+		{
+			printf("tfcard Get record path[%s] file[%s] error!\n",strFilePath,strFileName);
+			goto ERROR;
+		}
+		//
+		if(NK_FALSE == TFFILE_MakeDir(strFilePath))
+		{
+			NK_ERROR("create dir[%s] err!\n", strFilePath);
+			goto ERROR;
+		}
+		////
+		snprintf(strFileRecord,sizeof(strFileRecord), "%s/%s", strFilePath, strFileName);
+		if(TFCARD_VCODEC_H264 == pstMediaHead->codec)
+		{
+			nVencType = EN_MPEG_TS_H264;
+		}
+		else if(TFCARD_VCODEC_H265 == pstMediaHead->codec)
+		{
+			nVencType = EN_MPEG_TS_H265;
+		}
+		HTSWRITE hRecord = TSWRITE_Open(strFileRecord, nVencType);
+		if(NK_Nil == hRecord)
+		{
+			NK_ERROR("create record file[%s] err!\n", strFileRecord);
+			goto ERROR;
+		}
+		//
+		if(NK_Nil != pRecAttr->stRecEvent.SetRecStatus)
+		{
+			pRecAttr->stRecEvent.SetRecStatus(pRecAttr->nChnId, pRecAttr->nRecType);
+		}
+
+		//Descrip
+		int nBitRate = 2*1024*1024;
+		TSWRITE_SetDescrip(hRecord, pstMediaHead->width, pstMediaHead->height, nBitRate, pstMediaHead->fps);
+
+		memset(pRecAttr->strFile, 0 , sizeof(pRecAttr->strFile));
+		snprintf(pRecAttr->strFile, sizeof(pRecAttr->strFile), "%s", strFileRecord);
+		pRecAttr->nbgnTimeStamp = pstMediaHead->coderStamp_us;
+		NK_INFO("create record file[%s] ok!\n", pRecAttr->strFile);
+		return hRecord;
+
+	ERROR:
 		return NK_Nil;
 	}
-
-	//4
-	memset(&strFilePath, 0 , sizeof(strFilePath));
-	memset(&strFileName, 0 , sizeof(strFileName));
-	if(NK_FALSE == TFcard_GetFileStart(pstMediaHead,pRecAttr,strFilePath,strFileName))
-	{
-		printf("tfcard Get record path[%s] file[%s] error!\n",strFilePath,strFileName);
-		goto ERROR;
-	}
-	//
-	if(NK_FALSE == TFFILE_MakeDir(strFilePath))
-	{
-		NK_ERROR("create dir[%s] err!\n", strFilePath);
-		goto ERROR;
-	}
-	////
-	snprintf(strFileRecord,sizeof(strFileRecord), "%s/%s", strFilePath, strFileName);
-	if(TFCARD_VCODEC_H264 == pstMediaHead->codec)
-	{
-        nVencType = EN_MPEG_TS_H264;
-	}
-	else if(TFCARD_VCODEC_H265 == pstMediaHead->codec)
-	{
-        nVencType = EN_MPEG_TS_H265;
-	}
-	HTSWRITE hRecord = TSWRITE_Open(strFileRecord, nVencType);
-	if(NK_Nil == hRecord)
-	{
-		NK_ERROR("create record file[%s] err!\n", strFileRecord);
-		goto ERROR;
-	}
-	//
-    if(NK_Nil != pRecAttr->stRecEvent.SetRecStatus)
-    {
-	    pRecAttr->stRecEvent.SetRecStatus(pRecAttr->nChnId, pRecAttr->nRecType);
-    }
-
-	//Descrip
-	int nBitRate = 2*1024*1024;
-	TSWRITE_SetDescrip(hRecord, pstMediaHead->width, pstMediaHead->height, nBitRate, pstMediaHead->fps);
-
-	memset(pRecAttr->strFile, 0 , sizeof(pRecAttr->strFile));
-	snprintf(pRecAttr->strFile, sizeof(pRecAttr->strFile), "%s", strFileRecord);
-	pRecAttr->nbgnTimeStamp = pstMediaHead->coderStamp_us;
-	NK_INFO("create record file[%s] ok!\n", pRecAttr->strFile);
-	return hRecord;
-
-ERROR:
-	return NK_Nil;
-}
 static NK_Int Record_Close(HTSWRITE hWrite, NK_Int nCurRecType, pstTFRECORDATTR pRecAttr)
 {
 	if(NK_Nil == hWrite || NK_Nil == pRecAttr)

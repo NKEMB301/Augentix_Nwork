@@ -60,6 +60,7 @@ typedef struct FwHeader
 			char md5_sum[64]; // clear this bytes when sum check the file
 			char oemNumber[32];
 			char ModuleFwMd5Sum[32];
+				char dev_id[64];
 		};
 	};
 }FwHeader_t,stFWHEADER,*pstFWHEADER;
@@ -89,6 +90,7 @@ typedef struct FwHeader_encrypt //
 			char md5_sum[64]; // clear this bytes when sum check the file
 			char oemNumber[32];
 			char ModuleFwMd5Sum[32];
+				char dev_id[64];
 		};
 	};
 }FwHeader_encrypt_t,stFWHEADER_encrypt,*pstFWHEADER_encrypt;

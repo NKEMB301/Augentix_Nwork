@@ -95,11 +95,28 @@ NK_Int upgarde_check(NK_PVoid pBufFile, NK_UInt32 nFileSize, NK_PChar strSoc, NK
 
 	printf("\033[31m  Soc, Firmware:%s Current:%s \n \033[0m", pfwheader->soc, strSoc);
 	////soc  
-	if(0 != strcmp(strSoc, pfwheader->soc))
-	{
-		*ret_err = FIRMWARE_UPGRADE_ERROR_MISMATCH_SOC;
-		return NK_FALSE;
-	}
+if(0 != strcmp(strSoc, pfwheader->soc))
+		{
+			*ret_err = FIRMWARE_UPGRADE_ERROR_MISMATCH_SOC;
+			return NK_FALSE;
+		}
+
+		// DevID check
+		char current_dev_id[64] = {0};
+		FILE *fp = fopen("/mny/mtd/ipc/BurnUID", "r");
+		if (fp) {
+		    fgets(current_dev_id, sizeof(current_dev_id), fp);
+		    fclose(fp);
+		    // Remove trailing newline if present
+		    current_dev_id[strcspn(current_dev_id, "\n")] = 0;
+		}
+
+		printf("\033[31m  DevID, Firmware:%s Current:%s \n \033[0m", pfwheader->dev_id, current_dev_id);
+		if(0 != strcmp(current_dev_id, pfwheader->dev_id))
+		{
+			*ret_err = FIRMWARE_UPGRADE_ERROR_MISMATCH_DEVID;
+			return NK_FALSE;
+		}
 	////
 	snprintf(szProductId, sizeof(szProductId), "%s", SWVER_EXT);
 	printf("\033[31m Hw Product Id, Firmware:%s Current:%s \n \033[0m", pfwheader->version.extend, szProductId);

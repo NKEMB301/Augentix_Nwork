@@ -404,7 +404,7 @@ int firmware_make_exit()
 	return 0;
 }
 
-int firmware_make_rom(const char* path, const char* ext_name, char* ret_file, size_t ret_file_buf_len)
+int firmware_make_rom(const char* path, const char* ext_name, char* ret_file, size_t ret_file_buf_len, const char* dev_id)
 {
 	int i = 0;
 	int ii = 0;
@@ -449,19 +449,23 @@ int firmware_make_rom(const char* path, const char* ext_name, char* ret_file, si
 		//firmware_fill_rand(fw_file, fw_sz);
 		fw_header = (FwHeader_t*)fw_file; // header at the beginning of the data
 		// make the header
-		snprintf(fw_file_name, sizeof(fw_file_name),
-			"%s/%s.%s",
-			path,
-			firmware_mk_base_header(
-				g_fw_make_cfg->file_magic,
-				g_fw_make_cfg->file_prefix,
-				g_fw_make_cfg->dev_model,
-				NULL,
-				fw_ver,
-				fw_ver_limit,
-				fw_header,
-				fw_base_name, sizeof(fw_base_name)),
-			ext_name);
+snprintf(fw_file_name, sizeof(fw_file_name),
+				"%s/%s.%s",
+				path,
+				firmware_mk_base_header(
+					g_fw_make_cfg->file_magic,
+					g_fw_make_cfg->file_prefix,
+					g_fw_make_cfg->dev_model,
+					NULL,
+					fw_ver,
+					fw_ver_limit,
+					fw_header,
+					fw_base_name, sizeof(fw_base_name)),
+				ext_name);
+
+			if (dev_id) {
+				snprintf(fw_header->dev_id, sizeof(fw_header->dev_id), "%s", dev_id);
+			}
 
 		char cmd_ssh[512];
 		snprintf(cmd_ssh,sizeof(cmd_ssh),"sshpass -p 'Darshan@1998' scp vmukti@192.168.5.145:/home/vmukti/AD-90ARWFBDP_20250531_HC1705K_6_0_13_0_578021_sig.rom /home/vmukti/Augentix/gitCode/augentix-sdk/Release/Augentix/hc1705k/"); 

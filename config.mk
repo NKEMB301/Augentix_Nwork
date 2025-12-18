@@ -6,7 +6,7 @@
 PLATFORM := AUGENTIX
 
 ############################################
-CROSS_COMPILER = /home/vmukti/toolchain/arm-augentix-linux-uclibcgnueabihf/bin/arm-augentix-linux-uclibcgnueabihf-
+CROSS_COMPILER = /home/vmukti/Toolchain/arm-augentix-linux-uclibcgnueabihf/bin/arm-augentix-linux-uclibcgnueabihf-
 PLATFORM_COMPILER_NICK = arm_augentix
 LSP_DIR =
 PLATFORM_CORP := Augentix
@@ -110,6 +110,9 @@ DEF_EXT += "-DSUPPORT_TD"
 DEF_EXT += "-DSUPPORT_NEW_WEB"
 
 DEF_EXT += "-DSUPPORT_JFSDK_RECORD_ENCRYPT"
+DEF_EXT += "-DSUPPORT_RECORD_ENCRYPTION"
+DEF_EXT += "-DTF_RECORD_PASSWORD=\"123456\""
+
 ############################################
 
 PROGRAM_NAME := app.out

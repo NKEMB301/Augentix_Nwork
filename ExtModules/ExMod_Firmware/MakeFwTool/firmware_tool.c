@@ -31,9 +31,9 @@
 #include "firmware_make.h"
 
 static void usage(const char* cmd)
-{
-	fprintf(stderr, "%s conf.ini imgpath outpath\r\n", cmd);
-}
+	{
+		fprintf(stderr, "%s conf.ini imgpath outpath [dev_id]\r\n", cmd);
+	}
 
 int main(int argc,char *argv[])
 {
@@ -44,6 +44,8 @@ int main(int argc,char *argv[])
 		usage(argv[0]);
 		exit(1);
 	}
+
+	const char* dev_id = (argc > 4) ? argv[4] : NULL;
 	if(firmware_make_init(argv[1], argv[2]) < 0)
 	{
 		fprintf(stderr, "%s not found!\r\n", argv[1]);
@@ -58,7 +60,7 @@ int main(int argc,char *argv[])
 	snprintf(bin_model_ext, sizeof(bin_model_ext), "%s", BUILD_BIN_MODEL_EXT);
 #endif
 
-	firmware_make_rom(argv[3], "rom", fw_file, sizeof(fw_file));
+	firmware_make_rom(argv[3], "rom", fw_file, sizeof(fw_file), dev_id);
 
 #ifdef BUILD_ENCRYPTED_ROM
 	firmware_make_encrypted_rom(argv[3], "rom", fw_file, sizeof(fw_file));

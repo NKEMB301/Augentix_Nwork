@@ -29,7 +29,7 @@ static inline int build_sec();
 #define HWVER_EXT ""
 
 #if defined(SUPPORT_VM) && defined(SUPPORT_SIGNED_ROM)
-#define SWVER_MAJ (0+6)
+#define SWVER_MAJ (0+6)	
 #define SWVER_MIN (0+0)
 #define SWVER_REV (0+14)
 #define SWVER_ALPHA (0+0)
